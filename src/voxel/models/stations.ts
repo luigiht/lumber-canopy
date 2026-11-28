@@ -1,6 +1,6 @@
 import { PALETTE as P } from '../palette';
 import { VoxelModel, shades } from '../VoxelModel';
-import { irange, makeRng, type Rng } from '../rng';
+import { hash3, irange, makeRng, type Rng } from '../rng';
 import type { SpeciesId } from '@/game/plants';
 import { FIELD } from '@/config/field';
 
@@ -152,8 +152,11 @@ const PLANT_H = 32;
 /** How much a wooden plant stand lifts the pot, in voxels. */
 const STAND_H = 5;
 
-/** Pots and stands a displayed plant can sit in. Each spot keeps one style, so a room mixes them. */
-export type PotStyle = 'terracotta' | 'cream' | 'charcoal' | 'basket' | 'stand';
+/**
+ * Pots and stands a displayed plant can sit in. Each spot keeps one style, so a room mixes them.
+ * 'planter' is the wooden box that hangs on the porch railing (porch spots only).
+ */
+export type PotStyle = 'terracotta' | 'cream' | 'charcoal' | 'basket' | 'stand' | 'planter';
 export const POT_STYLES: PotStyle[] = ['cream', 'terracotta', 'basket', 'charcoal', 'stand'];
 
 /** The pot style for a display spot; spots on furniture skip the stand. */
@@ -162,7 +165,7 @@ export function potStyleFor(slot: number, onFurniture = false): PotStyle {
   return onFurniture && style === 'stand' ? 'cream' : style;
 }
 
-const POT_COLORS: Record<Exclude<PotStyle, 'stand'>, { body: number; dark: number; rim: number }> = {
+const POT_COLORS: Record<Exclude<PotStyle, 'stand' | 'planter'>, { body: number; dark: number; rim: number }> = {
   terracotta: { body: P.terracotta, dark: P.terracottaDark, rim: P.terracottaLight },
   cream: { body: P.ceramic, dark: P.ceramicDark, rim: P.ceramicLight },
   charcoal: { body: P.charcoal, dark: P.charcoalDark, rim: P.charcoalLight },
@@ -171,6 +174,7 @@ const POT_COLORS: Record<Exclude<PotStyle, 'stand'>, { body: number; dark: numbe
 
 /** Draws the pot (on a stand if asked) and returns the soil height, where foliage starts. */
 function pot(m: VoxelModel, style: PotStyle): number {
+  if (style === 'planter') return railPlanter(m);
   const o = (PLANT_W - POT) / 2;
   let y0 = 0;
   if (style === 'stand') {
@@ -192,6 +196,35 @@ function pot(m: VoxelModel, style: PotStyle): number {
   return y0 + 5;
 }
 
+/**
+ * A small wooden planter box that hangs on the outside of the porch's front railing: plank sides with
+ * a honey rim, and two iron hooks behind it (-z) that reach up and over the handrail. The railing's
+ * two-voxel top sits at z 4..5, y 6, just under the hooks. Returns the soil height.
+ */
+function railPlanter(m: VoxelModel): number {
+  const x0 = 4;
+  const x1 = 13;
+  const z0 = 7;
+  const z1 = 11;
+  m.box(x0 + 1, 0, z0 + 1, x1 - 1, 0, z1 - 1, P.walnutDark); // bottom
+  m.box(x0, 1, z0, x1, 3, z1, (x, y) => (y === 2 ? P.walnut : x % 3 === 0 ? P.walnutDark : P.honey));
+  m.box(x0, 4, z0, x1, 4, z1, P.honeyLight); // rim
+  m.box(x0 + 1, 4, z0 + 1, x1 - 1, 4, z1 - 1, P.potSoil);
+  for (const x of [x0 + 1, x1 - 1]) {
+    m.box(x, 1, z0 - 1, x, 7, z0 - 1, P.charcoal); // up the back
+    m.box(x, 7, z0 - 3, x, 7, z0 - 2, P.charcoal); // over the handrail
+    m.box(x, 5, z0 - 4, x, 7, z0 - 4, P.charcoalDark); // and down behind it
+  }
+  return 5;
+}
+
+/** An empty hanging planter of soil: the placeholder for a free porch spot. */
+export function emptyRailPlanter(): VoxelModel {
+  const m = new VoxelModel(PLANT_W, 8, PLANT_W, { x: PLANT_W / 2, y: 0, z: PLANT_W / 2 });
+  railPlanter(m);
+  return m;
+}
+
 const C = PLANT_W / 2 - 0.5;
 /** Soil line of a plain pot: foliage starts here (a stand lifts it by STAND_H). */
 const TOP = 5;
@@ -200,164 +233,532 @@ const BED_SOIL = 3;
 
 const set = (m: VoxelModel, x: number, y: number, z: number, col: number) => m.set(x, Math.max(0, y), z, col);
 
-/** A blade that arches out from the centre along (dx,dz): `col` along the edge, `mid` down the middle. */
-function blade(m: VoxelModel, top: number, dx: number, dz: number, len: number, lift: number, col: number, mid = col, tip = col) {
-  for (let i = 0; i <= len; i++) {
-    const t = i / len;
-    const y = top + Math.round(lift * Math.sin(t * Math.PI * 0.9));
-    const x = C + dx * i;
-    const z = C + dz * i;
-    set(m, x, y, z, i >= len - 1 ? tip : mid);
-    // A second, offset row makes the blade two voxels wide until the tip.
-    if (i < len - 1) set(m, x - dz, y, z + dx, col);
-  }
-}
+type Rnd = () => number;
 
-/** A small leaf: a 2×2 patch with a light edge, the way the reference draws foliage clusters. */
-function leaf(m: VoxelModel, x: number, y: number, z: number, col: number, light: number) {
-  set(m, x, y, z, col);
-  set(m, x + 1, y, z, light);
-  set(m, x, y, z + 1, col);
-  set(m, x + 1, y, z + 1, col);
+/** Leaf shades, from outline to highlight: older leaves are darker, new growth brighter. */
+interface LeafTones {
+  edge: number;
+  body: number;
+  lit: number;
+  rib: number;
+}
+const LEAF_TONES: LeafTones[] = [
+  { edge: P.leafDeep, body: P.leafDark, lit: P.leaf, rib: P.leafLight }, // old, low leaves
+  { edge: P.leafDeep, body: P.leaf, lit: P.leafLight, rib: P.leafLight }, // most leaves
+  { edge: P.leafDark, body: P.leafLight, lit: P.leafBright, rib: P.leafBright }, // new growth
+];
+
+interface LeafSpec {
+  /** Base of the leaf (where it meets its stem). */
+  x: number;
+  y: number;
+  z: number;
+  /** Direction on the ground, in radians. */
+  angle: number;
+  len: number;
+  /** Half-width at the widest point. */
+  width: number;
+  /** How far it lifts along its length, and how much the tip then droops. */
+  rise: number;
+  droop: number;
+  tones: LeafTones;
+  /** Optional recolouring for patterned leaves; return undefined to keep the shaded colour. */
+  paint?: (i: number, j: number, w: number, t: number) => number | undefined;
+  /** Extra voxel under the edge (a coloured underside), if given. */
+  under?: number;
+  /** Skip this voxel (splits, holes, tears). */
+  hole?: (i: number, j: number, w: number, t: number) => boolean;
 }
 
 /**
- * A houseplant at a growth stage, drawn after the pixel-art houseplant collection: layered leaves in
- * two or three greens with light edges, variegation, trailing vines and runners. Potted, it sits in
- * a pot of the given style; otherwise it grows straight from the soil, with the soil line at y = TOP
- * (see GROUND_PLANT_SINK).
+ * An organic leaf, the way the reference sheets draw them: narrow at the stem, widest past the middle,
+ * pointed; it lifts, then droops at the tip, and bends a little to one side. Each voxel is shaded: a
+ * dark outline, a lighter half on the side facing the light, a lighter midrib, and the odd fleck.
+ */
+function organicLeaf(m: VoxelModel, l: LeafSpec, rnd: Rnd) {
+  const dx = Math.cos(l.angle);
+  const dz = Math.sin(l.angle);
+  const bend = (rnd() - 0.5) * 0.6; // sideways curve along the leaf
+  const lean = rnd() < 0.5 ? 1 : 0; // one half is a voxel narrower near the tip: asymmetry
+  // The half facing the light (towards +x+z, the camera's side) is lit.
+  const litSign = -dz + dx >= 0 ? 1 : -1;
+  for (let i = 0; i <= l.len; i++) {
+    const t = i / Math.max(1, l.len);
+    const shape = Math.pow(Math.sin(Math.PI * (0.08 + 0.9 * t)), 0.8);
+    const w = Math.max(0, Math.round(l.width * shape));
+    const y = Math.round(l.y + l.rise * Math.sin(Math.min(1, t * 1.5) * (Math.PI / 2)) - l.droop * Math.pow(t, 2.5));
+    const off = bend * i * t;
+    const cx = l.x + dx * i - dz * off;
+    const cz = l.z + dz * i + dx * off;
+    for (let j = -w; j <= w; j++) {
+      if (lean && j === w && t > 0.6) continue;
+      if (l.hole?.(i, j, w, t)) continue;
+      const x = cx - dz * j;
+      const z = cz + dx * j;
+      const edge = Math.abs(j) === w && w > 0;
+      let col = edge ? l.tones.edge : j === 0 && t < 0.92 ? l.tones.rib : j * litSign > 0 ? l.tones.lit : l.tones.body;
+      if (!edge && rnd() < 0.07) col = col === l.tones.lit ? l.tones.body : l.tones.lit; // flecks
+      col = l.paint?.(i, j, w, t) ?? col;
+      // Broad leaves droop at the edges, which gives them volume.
+      const ey = edge && w >= 2 ? y - 1 : y;
+      set(m, x, ey, z, col);
+      if (edge && l.under !== undefined) set(m, x, ey - 1, z, l.under);
+    }
+  }
+}
+
+/** A stem from (x,y,z) rising `h` while leaning out along `angle` by `out` voxels, with a slight curve. */
+function stem(m: VoxelModel, x: number, y: number, z: number, angle: number, h: number, out: number, col: number) {
+  const dx = Math.cos(angle);
+  const dz = Math.sin(angle);
+  for (let k = 0; k <= h; k++) {
+    const t = k / Math.max(1, h);
+    const o = out * Math.pow(t, 1.4);
+    set(m, x + dx * o, y + k, z + dz * o, col);
+  }
+  const o = out;
+  return { x: x + dx * o, y: y + h, z: z + dz * o };
+}
+
+/** Leaf tones for a leaf by how high/central it is: low outer leaves are older, top ones newer. */
+function toneFor(level: number, rnd: Rnd): LeafTones {
+  const r = level + (rnd() - 0.5) * 0.8;
+  return LEAF_TONES[r < 0.6 ? 0 : r < 1.5 ? 1 : 2];
+}
+
+/** A stable seed per species and stage (names of equal length mustn't share a layout). */
+function plantSeed(species: string, stage: number) {
+  let h = 7;
+  for (let i = 0; i < species.length; i++) h = (h * 31 + species.charCodeAt(i)) | 0;
+  return Math.abs(h) + stage * 1013;
+}
+
+/** A small flower: a ring of petals in two tones around a centre, at (x,y,z). */
+function flower(m: VoxelModel, x: number, y: number, z: number, petal: number, shade: number, centre: number, rnd: Rnd) {
+  const petals: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (const [ox, oz] of petals) set(m, x + ox, y, z + oz, rnd() < 0.35 ? shade : petal);
+  if (rnd() < 0.6) set(m, x + (rnd() < 0.5 ? 1 : -1), y + 1, z, petal);
+  set(m, x, y, z, centre);
+}
+
+/**
+ * A houseplant at a growth stage, drawn after the pixel-art houseplant sheets: overlapping,
+ * irregular leaves in several greens (old leaves low and dark, new growth bright), each shaded with
+ * an outline, a lit side and a midrib, plus flowers, vines and runners. Potted, it sits in a pot of
+ * the given style; otherwise it grows straight from the soil, with the soil line at y = TOP (see
+ * GROUND_PLANT_SINK).
  */
 function plantModel(species: SpeciesId, stage: 1 | 2 | 3, style: PotStyle | null = 'terracotta'): VoxelModel {
   const m = new VoxelModel(PLANT_W, PLANT_H, PLANT_W, { x: PLANT_W / 2, y: 0, z: PLANT_W / 2 });
   const top = style ? pot(m, style) : TOP;
-  const rng = makeRng(species.length * 97 + stage);
+  const rnd = makeRng(plantSeed(species, stage));
   const s = [0.45, 0.72, 1][stage - 1];
-  const dirs = (n: number, off = 0) =>
-    Array.from({ length: n }, (_, i) => {
-      const a = ((i + off) / n) * Math.PI * 2 + rng() * 0.35;
-      return [Math.cos(a), Math.sin(a)] as const;
-    });
+  /** n angles around the plant, unevenly spaced. */
+  const angles = (n: number, off = rnd()) =>
+    Array.from({ length: n }, (_, i) => ((i + off) / n) * Math.PI * 2 + (rnd() - 0.5) * 0.9);
+  const jit = (v: number, f = 0.3) => v * (1 + (rnd() - 0.5) * 2 * f);
 
   switch (species) {
     case 'pothos': {
-      // A mound of small heart leaves, some splashed with cream, with vines spilling over the rim.
-      const r = 2 + 2.4 * s;
-      const n = Math.round(10 + 22 * s);
+      // A loose mound of small heart-shaped leaves at every angle, splashed with cream, and vines
+      // trailing over the rim with leaves along them.
+      const n = Math.round(9 + 16 * s);
       for (let i = 0; i < n; i++) {
-        const a = rng() * Math.PI * 2;
-        const d = Math.sqrt(rng()) * r;
-        const x = Math.round(C + Math.cos(a) * d - 0.5);
-        const z = Math.round(C + Math.sin(a) * d - 0.5);
-        const y = top + Math.round((1 - d / r) * (1 + 2.5 * s) + rng());
-        const t = rng();
-        leaf(m, x, y, z, t < 0.12 ? P.variegated : t < 0.55 ? P.leaf : P.leafBright, P.leafLight);
+        const a = rnd() * Math.PI * 2;
+        const d = Math.sqrt(rnd()) * (1 + 2.6 * s);
+        const level = 2 * (1 - d / (1 + 2.6 * s));
+        const tones = toneFor(level, rnd);
+        organicLeaf(m, {
+          x: C + Math.cos(a) * d * 0.6,
+          y: top + Math.round(level * (0.8 + 1.4 * s)) + (rnd() < 0.3 ? 1 : 0),
+          z: C + Math.sin(a) * d * 0.6,
+          angle: a + (rnd() - 0.5),
+          len: Math.round(jit(2 + 1.5 * s)),
+          width: jit(1.1 + 0.4 * s, 0.2),
+          rise: 0.5,
+          droop: 1,
+          tones,
+          paint: (_i, j, w) => (j !== 0 && Math.abs(j) < w + 1 && rnd() < 0.16 ? P.variegated : undefined),
+        }, rnd);
       }
       if (stage >= 2)
-        for (const [dx, dz] of dirs(stage === 3 ? 6 : 3)) {
-          const ex = Math.round(C + dx * 4);
-          const ez = Math.round(C + dz * 4);
-          const len = 3 + stage * 3;
+        for (const a of angles(stage === 3 ? 5 : 3)) {
+          const dx = Math.cos(a);
+          const dz = Math.sin(a);
+          let x = C + dx * 3.2;
+          let z = C + dz * 3.2;
+          const len = Math.round(jit(3 + stage * 3, 0.4));
           for (let k = 0; k < len; k++) {
-            const y = top - k;
-            const sway = k % 4 < 2 ? 0 : 1;
-            const vx = ex + (dx > 0 ? sway : -sway);
-            set(m, vx, y, ez, P.leafDark);
-            // Leaves sit right beside the vine, alternating sides, so none float loose.
-            if (k % 2 === 0) set(m, vx, y, ez + (k % 4 === 0 ? 1 : -1), k % 6 === 0 ? P.leafBright : P.leaf);
+            x += dx * (k < 2 ? 0.6 : 0.15) + (rnd() - 0.5) * 0.5;
+            z += dz * (k < 2 ? 0.6 : 0.15) + (rnd() - 0.5) * 0.5;
+            const y = top + 1 - k;
+            set(m, x, y, z, P.leafDark);
+            // Little heart leaves along the vine, alternating sides.
+            if (k % 2 === 1) {
+              const side = k % 4 === 1 ? 1 : -1;
+              const lx = x - dz * side;
+              const lz = z + dx * side;
+              const t = rnd();
+              set(m, lx, y, lz, t < 0.2 ? P.variegated : t < 0.6 ? P.leaf : P.leafBright);
+              set(m, lx + dx * 0.8, y, lz + dz * 0.8, P.leafDark);
+              if (rnd() < 0.5) set(m, lx, y - 1, lz, P.leafDeep);
+            }
           }
         }
       break;
     }
     case 'spider': {
-      // Arching striped blades with a cream centre; mature plants send out runners with babies.
-      for (const [dx, dz] of dirs(stage * 2 + 6)) blade(m, top, dx, dz, Math.round(2 + 5.5 * s), 2 + 3 * s, P.leaf, P.variegated, P.leafLight);
-      for (const [dx, dz] of dirs(4, 0.5)) blade(m, top, dx * 0.6, dz * 0.6, Math.round(2 + 3 * s), 3 + 4 * s, P.leafBright, P.leafLight);
+      // Arching, striped blades of uneven length spilling outward; runners with babies when mature.
+      const n = stage * 3 + 7;
+      for (const a of angles(n)) {
+        const inner = rnd() < 0.35;
+        const len = Math.round(jit(inner ? 2 + 3 * s : 3 + 5.5 * s, 0.25));
+        organicLeaf(m, {
+          x: C + Math.cos(a) * 0.5,
+          y: top + (inner ? 1 : 0),
+          z: C + Math.sin(a) * 0.5,
+          angle: a,
+          len,
+          width: 0.6,
+          rise: jit(inner ? 3 + 3 * s : 2 + 2.5 * s),
+          droop: inner ? 1 : jit(3 + 3 * s),
+          tones: { edge: P.leaf, body: P.leafLight, lit: P.leafBright, rib: P.variegated },
+        }, rnd);
+      }
       if (stage === 3)
-        for (const [dx, dz] of dirs(3, 0.25)) {
-          const ex = Math.round(C + dx * 7);
-          const ez = Math.round(C + dz * 7);
-          for (let y = top; y >= top - 4; y--) set(m, Math.round(C + dx * 6), y, Math.round(C + dz * 6), P.leafDark);
-          set(m, ex, top - 5, ez, P.leafLight);
-          set(m, ex + 1, top - 4, ez, P.variegated);
-          set(m, ex - 1, top - 4, ez, P.leafLight);
-          set(m, ex, top - 4, ez + 1, P.leafLight);
+        for (const a of angles(3)) {
+          const dx = Math.cos(a);
+          const dz = Math.sin(a);
+          let x = C + dx * 4;
+          let z = C + dz * 4;
+          for (let k = 0; k < 6; k++) {
+            x += dx * 0.6;
+            z += dz * 0.6;
+            set(m, x, top - Math.floor(k / 2), z, P.leafDark);
+          }
+          const by = top - 4;
+          for (const b of angles(5)) {
+            organicLeaf(m, { x, y: by, z, angle: b, len: 2, width: 0.5, rise: 1.5, droop: 1, tones: LEAF_TONES[2] }, rnd);
+          }
         }
       break;
     }
     case 'fern': {
-      // Feathery fronds: a midrib with leaflets either side, light at the tips, drooping at the end.
+      // Feathery fronds of uneven length: a midrib with leaflets that are longest mid-frond, arching
+      // out and drooping at the ends; young fronds curl up in the centre.
       const fronds = stage * 3 + 5;
-      for (const [dx, dz] of dirs(fronds)) {
-        const len = Math.round(3 + 5 * s);
-        const lift = 3 + 4 * s;
+      for (const a of angles(fronds)) {
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+        const len = Math.round(jit(4 + 5 * s, 0.3));
+        const lift = jit(2.5 + 3 * s);
+        const dark = rnd() < 0.25;
         for (let i = 0; i <= len; i++) {
           const t = i / len;
-          const y = top + Math.round(lift * Math.sin(t * Math.PI * 0.95));
+          const y = top + Math.round(lift * Math.sin(Math.min(1, t * 1.6) * (Math.PI / 2)) - 3 * s * Math.pow(t, 2.2));
           const x = C + dx * i;
           const z = C + dz * i;
-          set(m, x, y, z, P.pineMid);
-          if (i > 0 && i < len) {
-            const col = t > 0.6 ? P.pineTip : i % 2 ? P.leafLight : P.pineLight;
-            set(m, x - dz, y, z + dx, col);
-            set(m, x + dz, y, z - dx, col);
-          }
+          set(m, x, y, z, dark ? P.leafDark : P.leaf);
+          // Leaflets on every other step, longest mid-frond, so each frond reads as a feather.
+          const leaflet = i % 2 === 1 ? Math.round(Math.sin(Math.PI * t) * (1 + s)) : 0;
+          for (let j = 1; j <= leaflet; j++)
+            for (const side of [1, -1]) {
+              if (rnd() < 0.12) continue;
+              const col = j === leaflet ? (t > 0.6 ? P.leafBright : P.leafLight) : dark ? P.leaf : side > 0 ? P.leafLight : P.leaf;
+              set(m, x - dz * j * side, y - (j === leaflet ? 1 : 0), z + dx * j * side, col);
+            }
         }
       }
-      m.ellipsoid(C, top + 1, C, 1.5 + s, 1.2 * s + 0.6, 1.5 + s, shades([P.pineLight, P.pineMid, P.pineTip]));
+      // Fiddleheads: tight bright curls in the middle.
+      for (const a of angles(stage)) set(m, C + Math.cos(a), top + 2 + stage, C + Math.sin(a), P.leafBright);
+      m.ellipsoid(C, top + 1, C, 1 + s, 0.5 + s, 1 + s, shades([P.leaf, P.leafLight, P.leafDark]));
       break;
     }
     case 'snake': {
-      // Upright sword leaves, banded in dark green, with yellow margins and pointed tips.
-      const blades = [[0, 0], [-2, 1], [2, -1], [1, 2], [-1, -2], [2, 2], [-2, -1]].slice(0, stage + 3);
-      for (const [bx, bz] of blades) {
-        const h = Math.round(4 + 10 * s * (0.75 + rng() * 0.35));
-        const lean = bx === 0 && bz === 0 ? 0 : 0.12;
-        for (let y = top; y < top + h; y++) {
-          const k = y - top;
-          const x = Math.round(C + bx + bx * lean * k);
-          const z = Math.round(C + bz + bz * lean * k);
-          const band = (y + bx * 2 + bz) % 3 === 0 ? P.pineDark : P.pineMid;
-          const tip = k >= h - 1;
-          set(m, x, y, z, tip ? P.variegated : band);
-          if (k < h - 2) {
-            set(m, x + 1, y, z, k % 3 === 1 ? P.leafLight : band);
-            set(m, x + 2, y, z, P.variegated); // yellow margin on the outer edge
+      // Upright sword leaves of uneven height, some leaning or twisting, banded in dark green with
+      // yellow margins.
+      const n = stage + 4;
+      for (let b = 0; b < n; b++) {
+        const a = (b / n) * Math.PI * 2 + rnd() * 0.8;
+        const r = b === 0 ? 0 : 1.4 + rnd() * 1.4;
+        const bx = C + Math.cos(a) * r;
+        const bz = C + Math.sin(a) * r;
+        const h = Math.round(jit(4 + 10 * s, 0.35));
+        const lean = 0.05 + rnd() * 0.12;
+        const face = a + Math.PI / 2 + (rnd() - 0.5) * 0.8; // blades face outward, roughly tangent
+        const marginSide = rnd() < 0.5 ? 1 : -1;
+        const fx = Math.cos(face);
+        const fz = Math.sin(face);
+        for (let k = 0; k < h; k++) {
+          const t = k / h;
+          const w = t > 0.85 ? 0 : 1;
+          const x = bx + Math.cos(a) * k * lean;
+          const z = bz + Math.sin(a) * k * lean;
+          for (let j = -w; j <= w; j++) {
+            // Wavy dark cross-bands on mid green, a thin yellow margin on one edge, a pale tip.
+            const band = (k + Math.round(Math.sin(j + b) * 1.5)) % 3 === 0 ? P.pineDark : hash3(k, b, j + 3) < 0.25 ? P.leafDark : P.pineMid;
+            const col = j === marginSide && t > 0.12 ? P.variegated : t > 0.92 ? P.leafLight : band;
+            set(m, x + fx * j, top + k, z + fz * j, col);
           }
         }
       }
       break;
     }
     case 'monstera': {
-      // Stems rising out of the pot to big split leaves: deep green, a lighter rim and midrib,
-      // and holes in the mature leaves.
-      const leaves = stage + 2;
-      const around = dirs(leaves);
-      for (let i = 0; i < leaves; i++) {
-        const [dx, dz] = around[i];
-        const h = Math.round(3 + 7 * s + (i % 3));
-        const reach = 2 + 3.5 * s;
-        for (let k = 0; k <= h; k++) set(m, C + dx * k * (reach / h), top + k, C + dz * k * (reach / h), P.leafDark);
-        const lx = C + dx * (reach + 1);
-        const lz = C + dz * (reach + 1);
-        const ly = top + h;
-        const r = 1.8 + 2.4 * s;
-        for (let ox = -Math.ceil(r); ox <= Math.ceil(r); ox++)
-          for (let oz = -Math.ceil(r); oz <= Math.ceil(r); oz++) {
-            const d = Math.hypot(ox, oz) / r;
-            if (d > 1) continue;
-            const along = (ox * dx + oz * dz) / r; // towards the leaf tip
-            const across = ox * -dz + oz * dx; // signed distance from the midrib
-            // A flat leaf, its outer half dipping one voxel, so it stays one solid sheet.
-            const y = along > 0.35 ? ly - 1 : ly;
-            // Mature leaves are split: a few slits run in from the edge, between the veins.
-            if (stage === 3 && d > 0.55 && d < 0.9 && Math.abs(across) > 1 && Math.round(Math.abs(across) + along * 2) % 3 === 0) continue;
-            // Skip lone rim voxels that would stick out on their own.
-            const onRim = (v: number) => Math.abs(v) === Math.ceil(r);
-            if (d > 0.92 && onRim(ox) !== onRim(oz)) continue;
-            const col = Math.abs(across) < 0.6 ? P.leafLight : d > 0.8 ? P.leafDark : (ox * 3 + oz) % 4 === 0 ? P.leafDeep : P.leaf;
-            set(m, Math.round(lx + ox), y, Math.round(lz + oz), col);
-          }
+      // Curving stems to big, drooping split leaves at different heights, deep green with a lighter
+      // midrib and veins, splits and holes on mature leaves.
+      const n = stage + 4;
+      const as = angles(n);
+      for (let i = 0; i < n; i++) {
+        const a = as[i];
+        // Layered: some leaves low and spreading, others high in the middle.
+        const level = i / (n - 1);
+        const h = Math.round(jit(2 + 5 * s, 0.25) + level * (3 + 5 * s));
+        const p = stem(m, C, top, C, a, h, (2 + 2.5 * s) * (1.2 - level * 0.6), P.leafDark);
+        const width = jit(2 + 2.4 * s, 0.15);
+        const len = Math.round(jit(3 + 5 * s, 0.2));
+        organicLeaf(m, {
+          ...p,
+          angle: a + (rnd() - 0.5) * 0.4,
+          len,
+          width,
+          rise: 1,
+          droop: 3 + 3 * s,
+          tones: level > 0.7 ? { edge: P.leafDark, body: P.leaf, lit: P.leafBright, rib: P.leafLight } : rnd() < 0.4 ? LEAF_TONES[0] : { edge: P.leafDeep, body: P.leafDark, lit: P.leaf, rib: P.leafLight },
+          paint: (ii, j) => (j !== 0 && ii % 2 === 0 && Math.abs(j) > 1 && rnd() < 0.5 ? P.leaf : undefined), // veins
+          hole: (ii, j, w, t) =>
+            stage === 3 && Math.abs(j) >= Math.max(1, w - 1) && t > 0.25 && t < 0.85 && (ii + Math.abs(j)) % 3 === 0,
+        }, rnd);
       }
+      break;
+    }
+    case 'lily': {
+      // Peace lily: a clump of glossy, drooping pointed leaves at many heights, with white hooded
+      // flowers held above on tall stalks.
+      const n = stage * 3 + 5;
+      for (const a of angles(n)) {
+        const level = rnd() * 2;
+        const p = stem(m, C + Math.cos(a) * 0.6, top, C + Math.sin(a) * 0.6, a, Math.round(jit(1 + 3 * s) + level), 1 + 1.5 * s, P.leafDark);
+        organicLeaf(m, {
+          ...p,
+          angle: a + (rnd() - 0.5) * 0.5,
+          len: Math.round(jit(3 + 4 * s, 0.25)),
+          width: jit(1 + 1.1 * s, 0.2),
+          rise: 1 + s,
+          droop: 2 + 2 * s,
+          tones: toneFor(level, rnd),
+        }, rnd);
+      }
+      if (stage >= 2)
+        for (const a of angles(stage === 3 ? 3 : 1)) {
+          const fx = C + Math.cos(a) * 1.4;
+          const fz = C + Math.sin(a) * 1.4;
+          const fh = top + Math.round(jit(7 + 6 * s, 0.15));
+          const dx = Math.cos(a);
+          const dz = Math.sin(a);
+          for (let y = top; y < fh; y++) set(m, fx + dx * (y - top) * 0.05, y, fz + dz * (y - top) * 0.05, P.leafDark);
+          const x0 = fx + dx * (fh - top) * 0.05;
+          const z0 = fz + dz * (fh - top) * 0.05;
+          // A cupped white hood, shaded at the back, around a cream-yellow spike.
+          for (let y = fh; y <= fh + 4; y++) {
+            const w = y === fh ? 0 : y === fh + 4 ? 0 : y === fh + 3 ? 1 : 1;
+            for (let o = -w; o <= w; o++) set(m, x0 - dz * o - dx * 0.6, y, z0 + dx * o - dz * 0.6, o === 0 ? P.ceramic : P.lilyWhite);
+            if (y > fh && y < fh + 4) for (const o of [-1, 1]) set(m, x0 - dz * o * 1.5, y, z0 + dx * o * 1.5, P.lilyWhite);
+          }
+          set(m, x0, fh + 1, z0, P.flowerYellow);
+          set(m, x0, fh + 2, z0, P.flowerYellow);
+          set(m, x0 - dx * 0.6, fh + 5, z0 - dz * 0.6, P.lilyWhite); // the hood's tip
+        }
+      break;
+    }
+    case 'paradise': {
+      // Bird of paradise: tall stalks fanning out, each with an upright paddle leaf that leans and
+      // curves, tears at the edges and a pale midrib; an orange and blue crane flower when mature.
+      const n = stage + 4;
+      for (const a of angles(n)) {
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+        const hs = Math.round(jit(2 + 5 * s, 0.35));
+        const p = stem(m, C + Math.cos(a) * 0.8, top, C + Math.sin(a) * 0.8, a, hs, 2 + 2 * s, P.leafDark);
+        const len = Math.round(jit(4 + 7 * s, 0.2));
+        const width = jit(1 + 1.4 * s, 0.15);
+        const tilt = 0.25 + rnd() * 0.3; // how far the leaf leans out as it rises
+        const tones = toneFor(1 + rnd(), rnd);
+        const twist = (rnd() - 0.5) * 0.8;
+        for (let i = 0; i <= len; i++) {
+          const t = i / len;
+          const w = Math.round(width * Math.pow(Math.sin(Math.PI * (0.1 + 0.88 * t)), 0.8));
+          const y = p.y + i;
+          const cx = p.x + dx * i * tilt * (1 + t);
+          const cz = p.z + dz * i * tilt * (1 + t);
+          const px = -dz + dx * twist * t;
+          const pz = dx + dz * twist * t;
+          for (let j = -w; j <= w; j++) {
+            if (Math.abs(j) === w && w > 1 && rnd() < 0.22) continue; // torn edge
+            const col = j === 0 ? tones.rib : Math.abs(j) === w ? tones.edge : j > 0 ? tones.lit : tones.body;
+            set(m, cx + px * j, y, cz + pz * j, col);
+          }
+        }
+      }
+      if (stage === 3) {
+        const a = rnd() * Math.PI * 2;
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+        const fx = C + dx;
+        const fz = C + dz;
+        const fh = top + 12;
+        for (let y = top; y < fh; y++) set(m, fx, y, fz, P.leafDark);
+        for (let k = 0; k < 5; k++) set(m, fx + dx * k, fh - (k > 3 ? 1 : 0), fz + dz * k, k === 4 ? P.calatheaPurple : P.leafDark); // beak
+        for (let k = 0; k < 4; k++) {
+          set(m, fx + dx * (k + 1), fh + 1 + Math.min(k, 2), fz + dz * (k + 1), P.flowerOrange); // crest
+          if (k < 3) set(m, fx + dx * (k + 1) - dz, fh + 1 + k, fz + dz * (k + 1) + dx, k === 2 ? P.flowerYellow : P.flowerOrange);
+        }
+        set(m, fx + dx * 2 + dz, fh + 1, fz + dz * 2 - dx, P.flowerBlue);
+        set(m, fx + dx * 3 + dz, fh + 1, fz + dz * 3 - dx, P.flowerBlue);
+      }
+      break;
+    }
+    case 'calathea': {
+      // Painted calathea: broad, oval leaves on stems at uneven heights, feathered light and dark
+      // green, a pink midrib fading out, and plum undersides showing at the edges.
+      const n = stage * 2 + 6;
+      for (const a of angles(n)) {
+        const level = rnd() * 2;
+        const p = stem(m, C, top, C, a, Math.round(jit(1 + 2 * s) + level), 1 + s, P.leafDark);
+        const len = Math.round(jit(3 + 4 * s, 0.2));
+        organicLeaf(m, {
+          ...p,
+          angle: a + (rnd() - 0.5) * 0.4,
+          len,
+          width: jit(1.3 + 1.5 * s, 0.15),
+          rise: 1 + s,
+          droop: 1.5 + s,
+          tones: { edge: P.leafDark, body: P.leafDeep, lit: P.leafDark, rib: P.calatheaPink },
+          under: P.calatheaPurple,
+          paint: (i, j, w, t) => {
+            if (j === 0) return t < 0.6 ? P.calatheaPink : P.leafLight;
+            // Feathered bands slanting out from the midrib.
+            if (Math.abs(j) < w && (i + Math.abs(j)) % 3 === 0) return t < 0.8 ? P.leafLight : P.leaf;
+            return undefined;
+          },
+        }, rnd);
+      }
+      break;
+    }
+    case 'cactus': {
+      // A ribbed column, leaning a touch, with white spines, an irregular arm or two, a pup at the
+      // base, and a pink flower when mature.
+      const h = Math.round(jit(4 + 9 * s, 0.15));
+      const r = 1.4 + 1.1 * s;
+      const leanX = (rnd() - 0.5) * 0.12;
+      const column = (cx: number, cz: number, y0: number, y1: number, rad: number, lx = 0) => {
+        for (let y = y0; y <= y1; y++) {
+          const dome = y1 - y < 2 ? (y1 - y + 1) / 3 : 1;
+          const rr = rad * Math.sqrt(dome);
+          const ox0 = (y - y0) * lx;
+          for (let ox = -Math.ceil(rr); ox <= Math.ceil(rr); ox++)
+            for (let oz = -Math.ceil(rr); oz <= Math.ceil(rr); oz++) {
+              const d = Math.hypot(ox, oz);
+              if (d > rr + 0.2) continue;
+              const rib = Math.round(((Math.atan2(oz, ox) + Math.PI) / (Math.PI * 2)) * 8) % 2;
+              const surface = d > rr - 1;
+              let col: number = rib ? P.cactusDark : ox + oz > 0 ? P.cactusLight : P.cactus;
+              if (surface && rib && hash3(y, ox + 9, oz + 9) < 0.22) col = P.spine; // areoles, scattered
+              if (y === y1) col = P.cactusLight;
+              set(m, cx + ox + ox0, y, cz + oz, col);
+            }
+        }
+      };
+      column(C, C, top, top + h, r, leanX);
+      const arms = stage === 3 ? 2 : stage === 2 ? 1 : 0;
+      for (let k = 0; k < arms; k++) {
+        const a = rnd() * Math.PI * 2;
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+        const ay = top + Math.round(h * (0.35 + rnd() * 0.25));
+        const reach = r + 1.5;
+        for (let q = 0; q <= Math.ceil(reach); q++) set(m, C + dx * q, ay, C + dz * q, P.cactus); // elbow
+        column(C + dx * reach, C + dz * reach, ay, ay + Math.round(jit(2 + 3 * s)), 1);
+      }
+      if (stage >= 2) {
+        const a = rnd() * Math.PI * 2;
+        column(C + Math.cos(a) * (r + 1.5), C + Math.sin(a) * (r + 1.5), top, top + 2, 0.9); // a pup
+      }
+      if (stage === 3) {
+        const fy = top + h + 1;
+        const fx = C + h * leanX;
+        flower(m, fx, fy, C, P.flowerPink, P.calatheaPink, P.flowerYellow, rnd);
+        set(m, fx, fy + 1, C, P.flowerPink);
+      }
+      break;
+    }
+    case 'lavender': {
+      // Lavender: a low, uneven cushion of grey-green leaves and many thin stems at different heights
+      // and angles, topped with purple spikes and loose buds.
+      for (let k = 0; k < 8 + 6 * s; k++) {
+        const a = rnd() * Math.PI * 2;
+        const d = rnd() * (1.5 + 1.5 * s);
+        organicLeaf(m, {
+          x: C + Math.cos(a) * d * 0.5,
+          y: top + (rnd() < 0.4 ? 1 : 0),
+          z: C + Math.sin(a) * d * 0.5,
+          angle: a,
+          len: Math.round(jit(1.5 + 1.5 * s)),
+          width: 0.5,
+          rise: 1,
+          droop: 1,
+          tones: { edge: P.sage, body: P.sage, lit: P.leafLight, rib: P.leafLight },
+        }, rnd);
+      }
+      const stems = stage * 4 + 7;
+      for (let n = 0; n < stems; n++) {
+        const a = rnd() * Math.PI * 2;
+        const d = 0.5 + rnd() * (1 + 1.5 * s);
+        const bx = C + Math.cos(a) * d;
+        const bz = C + Math.sin(a) * d;
+        const h = Math.round(4 + 9 * s + rnd() * 4);
+        const lean = 0.18 + rnd() * 0.22; // fanning out
+        const spike = stage === 1 ? 0 : Math.round(2 + 2 * s + rnd() * 2);
+        for (let k = 0; k <= h; k++) {
+          const x = bx + Math.cos(a) * k * lean;
+          const z = bz + Math.sin(a) * k * lean;
+          const inSpike = k > h - spike;
+          if (!inSpike && k > 2 && rnd() < 0.35) continue; // thin, wiry stems: gaps read as fine lines
+          set(m, x, top + k, z, inSpike ? (rnd() < 0.5 ? P.lavender : P.lavenderDark) : k < 3 ? P.sage : P.leafDark);
+          if (inSpike && rnd() < 0.55) set(m, x + (rnd() < 0.5 ? 1 : -1) * 0.6, top + k, z + (rnd() - 0.5), P.lavender); // buds
+        }
+      }
+      break;
+    }
+    case 'begonia': {
+      // Ruby begonia: lopsided, wing-shaped leaves at uneven heights, dark and silver-speckled with red
+      // undersides, and clusters of small red flowers held above them on red stems.
+      const n = stage * 2 + 6;
+      for (const a of angles(n)) {
+        const level = rnd() * 2;
+        const p = stem(m, C, top, C, a, Math.round(level + 1), 1 + s, P.flowerRed);
+        organicLeaf(m, {
+          ...p,
+          angle: a + (rnd() - 0.5) * 0.6,
+          len: Math.round(jit(2 + 3.5 * s, 0.25)),
+          width: jit(1 + 1.3 * s, 0.2),
+          rise: 1,
+          droop: 1 + s,
+          tones: { edge: P.leafDeep, body: P.leafDeep, lit: P.leafDark, rib: P.leafDark },
+          under: P.flowerRed,
+          paint: (_i, j, w) => (j !== 0 && Math.abs(j) < w && rnd() < 0.18 ? P.flowerWhite : undefined), // silver spots
+        }, rnd);
+      }
+      if (stage >= 2)
+        for (const a of angles(stage === 3 ? 5 : 2)) {
+          const d = 1 + s + rnd() * 1.5;
+          const fh = top + Math.round(jit(4 + 3 * s, 0.2));
+          const dx = Math.cos(a);
+          const dz = Math.sin(a);
+          for (let y = top + 1; y < fh; y++) set(m, C + dx * d * ((y - top) / (fh - top)), y, C + dz * d * ((y - top) / (fh - top)), P.flowerRed);
+          flower(m, C + dx * d, fh, C + dz * d, P.flowerRed, P.flowerPink, P.flowerYellow, rnd);
+          if (rnd() < 0.6) flower(m, C + dx * d + dz * 1.5, fh - 1, C + dz * d - dx * 1.5, P.flowerRed, P.flowerPink, P.flowerYellow, rnd);
+        }
       break;
     }
   }
@@ -440,7 +841,7 @@ export function fieldBed(): VoxelModel {
 
 // ---- Hand tools: origin at the grip, handle hanging down, head forward (+z). --------------------
 
-const TOOL = { handle: 0x8a5a31, steel: 0xa9acb0, edge: 0xe2e4e6, line: 0xe8e2d0, reel: 0x3a3d45, cork: 0xc79a62 };
+const TOOL = { handle: 0x8a5a31, grip: 0x5a3a22, steel: 0xa9acb0, edge: 0xe2e4e6, line: 0xe8e2d0, reel: 0x3a3d45, cork: 0xc79a62 };
 
 export function hammerTool(): VoxelModel {
   const m = new VoxelModel(1, 9, 5, { x: 0.5, y: 8, z: 1.5 });
@@ -450,16 +851,24 @@ export function hammerTool(): VoxelModel {
   return m;
 }
 
+/**
+ * Pickaxe: the grip is at the top (the pivot) and the head at the far end (y = 0). The head is a
+ * shallow arch, furthest from the hand in the middle, with both pointed tips curving back toward the
+ * grip, like a real pick.
+ */
 export function pickaxeTool(): VoxelModel {
-  const m = new VoxelModel(1, 10, 9, { x: 0.5, y: 9, z: 4.5 });
-  m.box(0, 2, 4, 0, 9, 4, TOOL.handle);
-  m.box(0, 1, 1, 0, 1, 7, TOOL.steel);
-  m.box(0, 0, 0, 0, 0, 1, TOOL.edge);
-  m.box(0, 0, 7, 0, 0, 8, TOOL.edge);
+  const m = new VoxelModel(1, 12, 11, { x: 0.5, y: 11, z: 5.5 });
+  m.box(0, 2, 5, 0, 11, 5, (_x, y) => (y >= 9 ? TOOL.grip : TOOL.handle)); // handle, wrapped at the grip
+  m.box(0, 0, 4, 0, 1, 6, TOOL.steel); // eye around the handle's end
+  m.box(0, 1, 2, 0, 1, 8, TOOL.steel); // the arch's crown
+  m.set(0, 2, 1, TOOL.steel);
+  m.set(0, 2, 9, TOOL.steel);
+  m.set(0, 3, 0, TOOL.edge); // tips, curving back toward the grip
+  m.set(0, 3, 10, TOOL.edge);
   return m;
 }
 
-/** Long rod: the tip is at the bottom (y = 0) so a raised arm points it out over the water. */
+/** Long rod: the tip is at y = 0, away from the grip; held at right angles to the arm, it points out forward. */
 export function rodTool(): VoxelModel {
   const m = new VoxelModel(2, 22, 2, { x: 0.5, y: 18, z: 0.5 });
   m.box(0, 0, 0, 0, 15, 0, TOOL.handle);

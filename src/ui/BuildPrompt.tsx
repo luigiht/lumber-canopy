@@ -7,6 +7,7 @@ import { goBuild, missingFor, stageCost } from '@/game/actions';
 import styles from './hud.module.css';
 import ui from './ui.module.css';
 import { ItemIcon } from './ItemIcon';
+import { t } from '@/i18n';
 
 const HammerIcon = () => <ItemIcon icon="hammer" />;
 
@@ -48,8 +49,8 @@ export function BuildPrompt() {
     if (build.phase === 'done' && wasBuilding.current) {
       wasBuilding.current = false;
       setCelebrate(true);
-      const t = setTimeout(() => setCelebrate(false), 4000);
-      return () => clearTimeout(t);
+      const timer = setTimeout(() => setCelebrate(false), 4000);
+      return () => clearTimeout(timer);
     }
   }, [build.phase]);
 
@@ -61,26 +62,26 @@ export function BuildPrompt() {
         <>
           <button className={styles.worldButton} onClick={goBuild} disabled={build.heading}>
             <HammerIcon />
-            <span>{build.heading ? 'On the way…' : 'Build cabin'}</span>
+            <span>{build.heading ? t('On the way…') : t('Build cabin')}</span>
           </button>
           <div className={`${styles.panel} ${styles.buildCard}`} style={{ marginTop: 12 }}>
-            <span className={ui.small}>First: {formatCost(cost)}</span>
-            {short && <span className={`${ui.small} ${ui.warn}`}>Need {formatCost(missing)} more</span>}
+            <span className={ui.small}>{t('First: {cost}', { cost: formatCost(cost) })}</span>
+            {short && <span className={`${ui.small} ${ui.warn}`}>{t('Need {cost} more', { cost: formatCost(missing) })}</span>}
           </div>
         </>
       )}
       {build.phase === 'building' && (
         <div className={`${styles.panel} ${styles.buildCard}`} role="status" aria-live="polite">
           <div className={styles.buildTitle}>
-            {build.waiting ? 'Needs materials' : build.paused ? 'Paused' : build.stageName}
+            {build.waiting ? t('Needs materials') : build.paused ? t('Paused') : t(build.stageName)}
             <span className={styles.buildStep}>
-              {build.stageNumber} of {build.stageCount}
+              {t('{n} of {total}', { n: build.stageNumber, total: build.stageCount })}
             </span>
           </div>
           <div
             className={styles.progress}
             role="progressbar"
-            aria-label="Cabin progress"
+            aria-label={t('Cabin progress')}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(build.progress * 100)}
@@ -89,18 +90,18 @@ export function BuildPrompt() {
           </div>
           {short && (
             <span className={`${ui.small} ${ui.warn}`}>
-              {build.stageName}: need {formatCost(missing)} more
+              {t('{stage}: need {cost} more', { stage: t(build.stageName), cost: formatCost(missing) })}
             </span>
           )}
           {build.paused && (
             <button className={styles.resume} onClick={goBuild}>
-              Back to work
+              {t('Back to work')}
             </button>
           )}
         </div>
       )}
       {build.phase === 'done' && celebrate && (
-        <div className={`${styles.panel} ${styles.buildCard} ${styles.buildTitle}`}>Cabin built!</div>
+        <div className={`${styles.panel} ${styles.buildCard} ${styles.buildTitle}`}>{t('Cabin built!')}</div>
       )}
     </div>
   );

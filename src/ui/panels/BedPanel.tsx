@@ -1,5 +1,7 @@
 'use client';
 
+import { t } from '@/i18n';
+
 import { useGame } from '@/game/store';
 import { WAKE_HOUR, goToSleep } from '@/game/actions';
 import { Dialog } from '../Dialog';
@@ -15,16 +17,16 @@ export function BedPanel() {
   return (
     <Dialog title="Bed" onClose={() => useGame.setState({ panel: null })}>
       <p className={ui.p}>
-        {night ? 'The cabin is quiet and the stove is warm.' : 'It’s still light out, but a rest sounds nice.'} Sleep until{' '}
-        {pad(WAKE_HOUR)}:00, when the sun is up? That’s about {Math.round(hours)} hours.
+        {night ? t('The cabin is quiet and the fire is warm.') : t('It’s still light out, but a rest sounds nice.')}{' '}
+        {t('Sleep until {time}, when the sun is up? That’s about {n} hours.', { time: `${pad(WAKE_HOUR)}:00`, n: Math.round(hours) })}
       </p>
-      <p className={ui.note}>Your plants keep growing while you sleep, and the river brings new stones.</p>
+      <p className={ui.note}>{t('Your plants keep growing while you sleep, and the river brings new stones.')}</p>
       <div className={ui.row}>
         <button className={`${ui.text} ${ui.primary}`} onClick={goToSleep} autoFocus>
-          Sleep until morning
+          {t('Sleep until morning')}
         </button>
         <button className={ui.text} onClick={() => useGame.setState({ panel: null })}>
-          Not yet
+          {t('Not yet')}
         </button>
       </div>
     </Dialog>
@@ -40,7 +42,7 @@ export function SleepOverlay() {
     <div className={`${ui.sleepOverlay} ${sleep === 'waking' ? ui.waking : ''}`} role="status" aria-live="polite">
       {sleep === 'waking' ? (
         <span className={ui.heading}>
-          Day {day} · {pad(WAKE_HOUR)}:00
+          {t('Day {day} · {time}', { day, time: `${pad(WAKE_HOUR)}:00` })}
         </span>
       ) : (
         <span className={ui.heading}>Zzz…</span>

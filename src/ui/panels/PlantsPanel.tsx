@@ -1,10 +1,12 @@
 'use client';
 
+import { t } from '@/i18n';
+
 import { useGame } from '@/game/store';
 import { DECOR_SLOTS, slotPlace } from '@/config/stations';
 import { itemDef, parsePlantItem, type ItemId } from '@/game/items';
 import { SPECIES, STAGE_NAMES, potHoursLeft, potProgress, potStage, type SpeciesId } from '@/game/plants';
-import { count, pickUpPlant, placePlant, plant, potUp, tableCapacity, takeCuttings } from '@/game/actions';
+import { count, pickUpPlant, plant, potUp, tableCapacity, takeCuttings } from '@/game/actions';
 import { Dialog, Section } from '../Dialog';
 import { ItemIcon } from '../ItemIcon';
 import hud from '../hud.module.css';
@@ -14,7 +16,8 @@ const hours = (h: number) => (h < 1 ? `${Math.max(1, Math.round(h * 60))} min` :
 
 /**
  * Plant management: pots growing on the potting table (with growth stage and time left), mature
- * plants to place, propagate or pot up, and planting new ones when standing at the table.
+ * plants to put in the bag or propagate, and planting new ones when standing at the table. Plants are
+ * placed by walking to a plant spot (see PlacePanel).
  */
 export function PlantsPanel({ atTable }: { atTable: boolean }) {
   const { pots, elapsed, inventory, decor } = useGame();
@@ -27,10 +30,10 @@ export function PlantsPanel({ atTable }: { atTable: boolean }) {
   const placed = decor.filter(Boolean).length;
 
   return (
-    <Dialog title={atTable ? 'Potting table' : 'Plants'} onClose={() => useGame.setState({ panel: null })} wide>
-      <Section title={`On the potting table · ${pots.length} of ${capacity}`}>
+    <Dialog title={atTable ? t('Potting table') : t('Plants')} onClose={() => useGame.setState({ panel: null })} wide>
+      <Section title={t('On the potting table · {n} of {total}', { n: pots.length, total: capacity })}>
         {pots.length === 0 ? (
-          <p className={ui.p}>Nothing growing yet.</p>
+          <p className={ui.p}>{t('Nothing growing yet.')}</p>
         ) : (
           <ul className={ui.list}>
             {pots.map((pot) => {
@@ -44,17 +47,17 @@ export function PlantsPanel({ atTable }: { atTable: boolean }) {
                       <span className={ui.icon}>
                         <ItemIcon icon={stage === 3 ? 'potted' : 'sprout'} />
                       </span>{' '}
-                      {sp.name}
-                      <span className={ui.muted}> · from {pot.from}</span>
+                      {t(sp.name)}
+                      <span className={ui.muted}> · {pot.from === 'seed' ? t('from seed') : t('from cutting')}</span>
                     </span>
                     <span className={stage === 3 ? ui.good : ui.muted}>
-                      Stage {stage}: {STAGE_NAMES[stage]}
+                      {t('Stage {n}: {name}', { n: stage, name: t(STAGE_NAMES[stage]) })}
                     </span>
                   </div>
                   <div
                     className={hud.progress}
                     role="progressbar"
-                    aria-label={`${sp.name} growth`}
+                    aria-label={t('{name} growth', { name: t(sp.name) })}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={Math.round(progress * 100)}
@@ -63,18 +66,15 @@ export function PlantsPanel({ atTable }: { atTable: boolean }) {
                   </div>
                   {stage === 3 ? (
                     <div className={ui.row}>
-                      <button className={`${ui.text} ${ui.primary}`} onClick={() => placePlant(pot.species, pot.id)}>
-                        Place
+                      <button className={`${ui.text} ${ui.primary}`} onClick={() => potUp(pot.id)}>
+                        {t('Put in bag')}
                       </button>
                       <button className={ui.text} onClick={() => takeCuttings(pot.id)}>
-                        Take {sp.cuttings} cuttings
-                      </button>
-                      <button className={ui.text} onClick={() => potUp(pot.id)}>
-                        Put in bag
+                        {t('Take {n} cuttings', { n: sp.cuttings })}
                       </button>
                     </div>
                   ) : (
-                    <p className={ui.note}>Mature in about {hours(potHoursLeft(pot, elapsed))} of game time.</p>
+                    <p className={ui.note}>{t('Mature in about {time} of game time.', { time: hours(potHoursLeft(pot, elapsed)) })}</p>
                   )}
                 </li>
               );
@@ -87,10 +87,10 @@ export function PlantsPanel({ atTable }: { atTable: boolean }) {
         {atTable ? (
           <>
             <p className={ui.note}>
-              Each plant needs a pot ({count('pot')}) and soil ({count('soil')}) plus a seed or cutting.
+              {t('Each plant needs a pot ({pots}) and soil ({soil}) plus a seed or cutting.', { pots: count('pot'), soil: count('soil') })}
             </p>
             {startable.length === 0 ? (
-              <p className={ui.p}>No seeds or cuttings. Take cuttings from a mature plant, or fish for bottles.</p>
+              <p className={ui.p}>{t('No seeds or cuttings. Take cuttings from a mature plant, or fish for bottles.')}</p>
             ) : (
               <ul className={ui.list}>
                 {startable.map((id) => (
@@ -101,7 +101,7 @@ export function PlantsPanel({ atTable }: { atTable: boolean }) {
                       </span> {itemDef(id).name} × {inventory[id]}
                     </span>
                     <button className={ui.text} onClick={() => plant(id)} disabled={pots.length >= capacity}>
-                      Plant
+                      {t('Plant')}
                     </button>
                   </li>
                 ))}
@@ -109,47 +109,42 @@ export function PlantsPanel({ atTable }: { atTable: boolean }) {
             )}
           </>
         ) : (
-          <p className={ui.p}>Visit the potting table to plant seeds and cuttings.</p>
+          <p className={ui.p}>{t('Visit the potting table to plant seeds and cuttings.')}</p>
         )}
       </Section>
 
       <Section title="In your bag">
         {bagPlants.length === 0 ? (
-          <p className={ui.p}>No grown plants in your bag.</p>
+          <p className={ui.p}>{t('No grown plants in your bag.')}</p>
         ) : (
-          <ul className={ui.list}>
-            {bagPlants.map((id) => {
-              const species = parsePlantItem(id)!.species;
-              return (
-                <li key={id} className={ui.spread}>
-                  <span>
-                    <ItemIcon icon="potted" /> {SPECIES[species].name} × {inventory[id]}
-                  </span>
-                  <button className={ui.text} onClick={() => placePlant(species)}>
-                    Place
-                  </button>
+          <>
+            <p className={ui.note}>{t('Walk to an empty plant spot (a saucer, outside or in the cabin) to place one there.')}</p>
+            <ul className={ui.list}>
+              {bagPlants.map((id) => (
+                <li key={id}>
+                  <ItemIcon icon="potted" /> {t(SPECIES[parsePlantItem(id)!.species].name)} × {inventory[id]}
                 </li>
-              );
-            })}
-          </ul>
+              ))}
+            </ul>
+          </>
         )}
       </Section>
 
       {/* Plants on display are managed from the Plants panel (P), not at the potting table. */}
       {!atTable && (
-        <Section title={`In and around your cabin · ${placed} of ${DECOR_SLOTS.length}`}>
-          <p className={ui.note}>Every 4 plants on display makes room for one more pot on the table.</p>
+        <Section title={t('In and around your cabin · {n} of {total}', { n: placed, total: DECOR_SLOTS.length })}>
+          <p className={ui.note}>{t('Every 4 plants on display makes room for one more pot on the table.')}</p>
           {placed > 0 && (
             <ul className={ui.list}>
               {decor.map((sp, i) =>
                 sp ? (
                   <li key={i} className={ui.spread}>
                     <span>
-                      <ItemIcon icon="potted" /> {SPECIES[sp as SpeciesId].name}
-                      <span className={ui.muted}> · {slotPlace(i)}</span>
+                      <ItemIcon icon="potted" /> {t(SPECIES[sp as SpeciesId].name)}
+                      <span className={ui.muted}> · {t(slotPlace(i))}</span>
                     </span>
                     <button className={ui.text} onClick={() => pickUpPlant(i)}>
-                      Pick up
+                      {t('Pick up')}
                     </button>
                   </li>
                 ) : null,

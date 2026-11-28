@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type { SaveState } from '@/game/save';
 
 export interface Account {
@@ -71,10 +72,10 @@ export function cleanName(name: string) {
 
 export function validateSignUp(name: string, email: string, password: string): string | null {
   const n = cleanName(name);
-  if (!n) return 'Please tell us what to call you.';
-  if (n.length > NAME_MAX) return `Names can be up to ${NAME_MAX} characters.`;
-  if (!isEmail(email)) return 'Please enter a valid email address.';
-  if (password.length < PASSWORD_MIN) return `Passwords need at least ${PASSWORD_MIN} characters.`;
+  if (!n) return t('Please tell us what to call you.');
+  if (n.length > NAME_MAX) return t('Names can be up to {n} characters.', { n: NAME_MAX });
+  if (!isEmail(email)) return t('Please enter a valid email address.');
+  if (password.length < PASSWORD_MIN) return t('Passwords need at least {n} characters.', { n: PASSWORD_MIN });
   return null;
 }
 

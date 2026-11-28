@@ -1,5 +1,7 @@
 'use client';
 
+import { t } from '@/i18n';
+
 import { useState } from 'react';
 import { useGame } from '@/game/store';
 import { MATERIAL_IDS, itemDef, parsePlantItem } from '@/game/items';
@@ -31,12 +33,12 @@ export function InventoryPanel() {
         <span className={ui.icon}>
           <ItemIcon icon="coin" />
         </span>{' '}
-        {coins} coins
+        {t('{n} coins', { n: coins })}
       </p>
       {items.length === 0 ? (
-        <p className={ui.p}>Your bag is empty. Fish the river from the bridge to find materials.</p>
+        <p className={ui.p}>{t('Your bag is empty. Fish the river from the bridge to find materials.')}</p>
       ) : (
-        <div className={ui.grid} role="listbox" aria-label="Items">
+        <div className={ui.grid} role="listbox" aria-label={t('Items')}>
           {items.map(([id, n]) => {
             const d = itemDef(id);
             return (
@@ -68,8 +70,8 @@ export function InventoryPanel() {
             </span>
             <span className={ui.count}>× {inventory[selected!]}</span>
           </div>
-          <p className={ui.note}>From: {def.source}</p>
-          <p className={ui.note}>Used for: {def.use}</p>
+          <p className={ui.note}>{t('From: {text}', { text: def.source })}</p>
+          <p className={ui.note}>{t('Used for: {text}', { text: def.use })}</p>
         </div>
       )}
     </Dialog>

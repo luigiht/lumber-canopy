@@ -1,6 +1,17 @@
 /** Houseplants the player can propagate. Growth is measured in in-game hours. */
 
-export type SpeciesId = 'pothos' | 'spider' | 'fern' | 'snake' | 'monstera';
+export type SpeciesId =
+  | 'pothos'
+  | 'spider'
+  | 'fern'
+  | 'snake'
+  | 'monstera'
+  | 'lily'
+  | 'paradise'
+  | 'calathea'
+  | 'cactus'
+  | 'lavender'
+  | 'begonia';
 
 export interface Species {
   id: SpeciesId;
@@ -68,6 +79,66 @@ export const SPECIES: Record<SpeciesId, Species> = {
     cuttings: 2,
     fieldSeeds: 2,
     blurb: 'Big split leaves. The pride of any cabin.',
+  },
+  lily: {
+    id: 'lily',
+    name: 'Peace lily',
+    hours: 9,
+    price: 12,
+    trade: { glass: 2, rope: 1 },
+    cuttings: 2,
+    fieldSeeds: 3,
+    blurb: 'Glossy leaves and white blooms; it droops to tell you it’s thirsty.',
+  },
+  paradise: {
+    id: 'paradise',
+    name: 'Bird of paradise',
+    hours: 16,
+    price: 26,
+    trade: { copper: 2, glass: 1 },
+    cuttings: 1,
+    fieldSeeds: 2,
+    blurb: 'Tall paddle leaves and an orange flower like a crane in flight.',
+  },
+  calathea: {
+    id: 'calathea',
+    name: 'Painted calathea',
+    hours: 11,
+    price: 16,
+    trade: { metal: 2, nails: 2 },
+    cuttings: 2,
+    fieldSeeds: 2,
+    blurb: 'Striped leaves with a pink midrib that fold up at night, like hands in prayer.',
+  },
+  cactus: {
+    id: 'cactus',
+    name: 'Desert cactus',
+    hours: 12,
+    price: 12,
+    trade: { nails: 3 },
+    cuttings: 2,
+    fieldSeeds: 3,
+    blurb: 'Barely needs water, and blooms pink when it feels like it.',
+  },
+  lavender: {
+    id: 'lavender',
+    name: 'Lavender',
+    hours: 7,
+    price: 9,
+    trade: { rope: 1, glass: 1 },
+    cuttings: 3,
+    fieldSeeds: 4,
+    blurb: 'Purple spikes that make the whole cabin smell of summer.',
+  },
+  begonia: {
+    id: 'begonia',
+    name: 'Ruby begonia',
+    hours: 8,
+    price: 11,
+    trade: { metal: 1, rope: 2 },
+    cuttings: 3,
+    fieldSeeds: 3,
+    blurb: 'Wing-shaped leaves and clusters of little red flowers.',
   },
 };
 

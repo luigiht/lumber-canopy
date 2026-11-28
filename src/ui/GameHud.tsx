@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGame } from '@/game/store';
 import { MATERIALS, MATERIAL_IDS, parsePlantItem } from '@/game/items';
 import { TOOLS, TOOL_IDS } from '@/game/tools';
-import { STATIONS } from '@/config/stations';
+import { DECOR_SLOTS, STATIONS } from '@/config/stations';
 import { SPECIES, potStage } from '@/game/plants';
 import { isFriend } from '@/game/otter';
 import {
@@ -19,26 +19,35 @@ import {
 } from '@/game/actions';
 import { keepThisGame, loadNewerSave } from '@/game/session';
 import { ItemIcon } from './ItemIcon';
+import { CloseIcon } from './Dialog';
+import { useTouchLayout } from './useTouchLayout';
+import { t } from '@/i18n';
 import hud from './hud.module.css';
 import ui from './ui.module.css';
 
 /** Key resource counts at a glance. */
+/**
+ * Every collectable item as [icon, label, count], in the bag's order: materials, then seeds,
+ * cuttings and grown plants (totalled across species), then coins.
+ */
+export function bagChips(inventory: Record<string, number>, coins: number): [string, string, number][] {
+  const plantTotal = (kind: 'seed' | 'cutting' | 'plant') =>
+    Object.entries(inventory).reduce((sum, [id, c]) => (parsePlantItem(id)?.kind === kind ? sum + c : sum), 0);
+  return [
+    ...MATERIAL_IDS.map((id): [string, string, number] => [MATERIALS[id].icon, t(MATERIALS[id].name), inventory[id] ?? 0]),
+    ['seed', t('Seeds'), plantTotal('seed')],
+    ['sprout', t('Cuttings'), plantTotal('cutting')],
+    ['potted', t('Grown plants'), plantTotal('plant')],
+    ['coin', t('Coins'), coins],
+  ];
+}
+
 export function ResourceBar() {
   const inventory = useGame((s) => s.inventory);
   const coins = useGame((s) => s.coins);
-  // Seeds, cuttings and grown plants of every species, totalled by kind.
-  const plantTotal = (kind: 'seed' | 'cutting' | 'plant') =>
-    Object.entries(inventory).reduce((sum, [id, c]) => (parsePlantItem(id)?.kind === kind ? sum + c : sum), 0);
-  // Every collectable item, in the bag's order: materials, then planting, then grown plants and coins.
-  const chips: [string, string, number][] = [
-    ...MATERIAL_IDS.map((id): [string, string, number] => [MATERIALS[id].icon, MATERIALS[id].name, inventory[id] ?? 0]),
-    ['seed', 'Seeds', plantTotal('seed')],
-    ['sprout', 'Cuttings', plantTotal('cutting')],
-    ['potted', 'Grown plants', plantTotal('plant')],
-    ['coin', 'Coins', coins],
-  ];
+  const chips = bagChips(inventory, coins);
   return (
-    <div className={`${hud.panel} ${ui.resources}`} aria-label="Materials">
+    <div className={`${hud.panel} ${ui.resources}`} aria-label={t('Materials')}>
       {chips.map(([icon, label, value]) => (
         <span
           key={label}
@@ -61,30 +70,32 @@ export function ToolBar() {
   const selected = useGame((s) => s.selectedTool);
   const tools = useGame((s) => s.tools);
   return (
-    <div className={`${hud.panel} ${ui.toolbar}`} role="toolbar" aria-label="Tools">
+    <div className={`${hud.panel} ${ui.toolbar}`} role="toolbar" aria-label={t('Tools')}>
       {TOOL_IDS.map((id) => {
-        const t = TOOLS[id];
+        const tool = TOOLS[id];
         const level = tools[id];
+        const name = t(tool.name);
+        const effect = t(tool.effects[level - 1]);
         return (
           <button
             key={id}
             className={selected === id ? hud.active : undefined}
             aria-pressed={selected === id}
-            aria-label={`${t.name}, level ${level} (${t.key}): ${t.effects[level - 1]}`}
-            title={`${t.name} L${level}: ${t.effects[level - 1]}`}
+            aria-label={t('{name}, level {level} ({key}): {effect}', { name, level, key: tool.key, effect })}
+            title={t('{name} L{level}: {effect}', { name, level, effect })}
             onClick={() => selectTool(id)}
           >
             <span className={ui.toolKey} aria-hidden="true">
-              {t.key}
+              {tool.key}
             </span>
             <span className={ui.icon} aria-hidden="true">
-              <ItemIcon icon={t.icon} />
+              <ItemIcon icon={tool.icon} />
             </span>
           </button>
         );
       })}
       <span className={ui.divider} aria-hidden="true" />
-      <button aria-label="Inventory (I)" title="Inventory (I)" onClick={() => openPanel('inventory')}>
+      <button aria-label={t('Inventory (I)')} title={t('Inventory (I)')} onClick={() => openPanel('inventory')}>
         <span className={ui.toolKey} aria-hidden="true">
           I
         </span>
@@ -92,7 +103,7 @@ export function ToolBar() {
           <ItemIcon icon="backpack" />
         </span>
       </button>
-      <button aria-label="Plants (P)" title="Plants (P)" onClick={() => openPanel('plants')}>
+      <button aria-label={t('Plants (P)')} title={t('Plants (P)')} onClick={() => openPanel('plants')}>
         <span className={ui.toolKey} aria-hidden="true">
           P
         </span>
@@ -108,9 +119,12 @@ export function Toasts() {
   const toasts = useGame((s) => s.toasts);
   return (
     <div className={ui.toasts} role="status" aria-live="polite">
-      {toasts.map((t) => (
-        <div key={t.id} className={`${hud.panel} ${ui.toast} ${t.tone === 'rare' ? ui.rare : t.tone === 'warn' ? ui.warn : ''}`}>
-          {t.text}
+      {toasts.map((toast) => (
+        <div
+          key={toast.id}
+          className={`${hud.panel} ${ui.toast} ${toast.tone === 'rare' ? ui.rare : toast.tone === 'warn' ? ui.warn : ''}`}
+        >
+          {toast.text}
         </div>
       ))}
     </div>
@@ -127,7 +141,7 @@ const MARKER_ICON: Record<string, string> = {
   fishing: 'rod',
   rocks: 'stone',
   compost: 'soil',
-  potting: 'sprout',
+  potting: 'potted', // a plant in its pot; the garden field keeps the sprout
   workbench: 'hammer',
   delivery: 'box',
   tree: 'seed',
@@ -150,6 +164,8 @@ export function WorldMarkers() {
   const shown = STATIONS.filter((s) => {
     if (s.area === 'inside') return inside && (s.floor ?? 0) === floor;
     if (inside) return false;
+    // The door and the porch plant spots open once the cabin is finished.
+    if (s.kind === 'slot' && DECOR_SLOTS[s.slot ?? -1]?.porch) return cabinDone;
     return s.kind !== 'door' || cabinDone;
   });
   const refs = useRef(new Map<string, HTMLButtonElement>());
@@ -176,9 +192,9 @@ export function WorldMarkers() {
         const empty =
           (s.kind === 'rocks' && rocks[index]?.left <= 0) || (s.kind === 'tree' && elapsed < (seedTrees[index]?.readyAt ?? 0));
         const planted = s.kind === 'slot' && s.slot !== undefined ? decor[s.slot] : null;
-        const hint = s.kind === 'field' && fieldReady ? 'Seeds ready!' : s.hint;
-        const label = planted ? `${SPECIES[planted].name}: pick up or swap` : `${s.name}: ${hint}`;
-        const emptyText = s.kind === 'tree' ? 'no seeds right now, more later' : 'empty, refills over time';
+        const hint = s.kind === 'field' && fieldReady ? t('Seeds ready!') : t(s.hint);
+        const label = planted ? t('{name}: pick up or swap', { name: t(SPECIES[planted].name) }) : `${t(s.name)}: ${hint}`;
+        const emptyText = s.kind === 'tree' ? t('no seeds right now, more later') : t('empty, refills over time');
         return (
           <button
             key={s.id}
@@ -188,14 +204,14 @@ export function WorldMarkers() {
             }}
             className={`${hud.worldButton} ${ui.marker} ${empty ? ui.dim : ''}`}
             style={{ animation: 'none' }}
-            title={empty ? `${s.name}: ${emptyText}` : label}
-            aria-label={empty ? `${s.name} (empty)` : label}
+            title={empty ? `${t(s.name)}: ${emptyText}` : label}
+            aria-label={empty ? t('{name} (empty)', { name: t(s.name) }) : label}
             onClick={() => engine?.goTo(s.id)}
           >
             <span className={ui.icon} aria-hidden="true">
               <ItemIcon icon={planted ? 'potted' : MARKER_ICON[s.kind]} />
             </span>
-            <span className={ui.markerName}>{planted ? SPECIES[planted].name : hint}</span>
+            <span className={ui.markerName}>{planted ? t(SPECIES[planted].name) : hint}</span>
           </button>
         );
       })}
@@ -207,8 +223,10 @@ export function WorldMarkers() {
           }}
           className={`${hud.worldButton} ${ui.marker} ${otterBusy ? ui.dim : ''}`}
           style={{ animation: 'none' }}
-          title={otterBusy ? 'Your otter is diving' : otterFriend ? 'Your otter friend: feed it a seed' : 'River otter: feed it seeds'}
-          aria-label={otterFriend ? 'Your otter friend' : 'River otter'}
+          title={
+            otterBusy ? t('Your otter is diving') : otterFriend ? t('Your otter friend: feed it a seed') : t('River otter: feed it seeds')
+          }
+          aria-label={otterFriend ? t('Your otter friend') : t('River otter')}
           onClick={() => engine?.goToOtter()}
         >
           <span className={ui.icon} aria-hidden="true">
@@ -262,6 +280,14 @@ const TUTORIAL_TEXT: Record<(typeof TUTORIAL_STEPS)[number], { title: string; bo
   tools: { title: 'Tools', body: 'Press 1, 2 or 3, or click a tool below, to switch between hammer, fishing rod and pickaxe.' },
 };
 
+/** The tutorial's wording on phones and touch screens, where there are no keys to press. */
+const TUTORIAL_TOUCH_TEXT: Partial<Record<(typeof TUTORIAL_STEPS)[number], string>> = {
+  move: 'Tap the ground to walk there. Drag to turn the view, pinch to zoom.',
+  interact: 'Floating markers show what you can use. Tap the delivery box by the road (or any marker) to walk over and use it.',
+  inventory: 'Tap the backpack button to open your inventory.',
+  tools: 'Tap a tool below to switch between hammer, fishing rod and pickaxe.',
+};
+
 /** The controls tutorial while it runs, then the current goal. */
 export function Coach() {
   const tutorial = useGame((s) => s.tutorial);
@@ -272,28 +298,35 @@ export function Coach() {
   useGame((s) => s.inventory);
   useGame((s) => s.pots);
   useGame((s) => Math.floor(s.elapsed * 4));
+  // The goal banner can be closed; it comes back once the goal changes.
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const touch = useTouchLayout();
   if (!arrived) return null;
   if (!tutorial.done) {
     const key = TUTORIAL_STEPS[tutorial.step];
-    const step = TUTORIAL_TEXT[key];
+    const step = { ...TUTORIAL_TEXT[key], body: (touch && TUTORIAL_TOUCH_TEXT[key]) || TUTORIAL_TEXT[key].body };
     return (
       <div className={`${hud.panel} ${ui.coach} ${fishingClass}`} role="status" aria-live="polite">
         <div className={ui.spread}>
           <strong className={ui.heading}>
-            {step.title} <span className={ui.muted}>· step {tutorial.step + 1} of {TUTORIAL_STEPS.length}</span>
+            {t(step.title)}{' '}
+            <span className={ui.muted}>{t('· step {n} of {total}', { n: tutorial.step + 1, total: TUTORIAL_STEPS.length })}</span>
           </strong>
           <button className={`${ui.link}`} onClick={() => finishTutorial(true)}>
-            Skip tutorial
+            {t('Skip tutorial')}
           </button>
         </div>
-        <p className={ui.p}>{step.body}</p>
+        <p className={ui.p}>{t(step.body)}</p>
       </div>
     );
   }
   const goal = currentGoal();
-  return goal ? (
+  return goal && goal !== dismissed ? (
     <div className={`${hud.panel} ${ui.goal} ${fishingClass}`} role="status" aria-live="polite">
-      {goal}
+      <span className={ui.goalText}>{goal}</span>
+      <button className={ui.bannerClose} onClick={() => setDismissed(goal)} aria-label={t('Close this tip')}>
+        <CloseIcon />
+      </button>
     </div>
   ) : null;
 }
@@ -301,12 +334,12 @@ export function Coach() {
 /** Short "how long ago" for save times. */
 export function timeAgo(iso: string, now = Date.now()) {
   const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
-  if (s < 10) return 'just now';
-  if (s < 60) return `${s} seconds ago`;
+  if (s < 10) return t('just now');
+  if (s < 60) return t('{n} seconds ago', { n: s });
   const m = Math.round(s / 60);
-  if (m < 60) return m === 1 ? '1 minute ago' : `${m} minutes ago`;
+  if (m < 60) return m === 1 ? t('1 minute ago') : t('{n} minutes ago', { n: m });
   const h = Math.round(m / 60);
-  if (h < 24) return h === 1 ? '1 hour ago' : `${h} hours ago`;
+  if (h < 24) return h === 1 ? t('1 hour ago') : t('{n} hours ago', { n: h });
   return new Date(iso).toLocaleString();
 }
 
@@ -315,17 +348,17 @@ export function NewerSaveNotice() {
   const newer = useGame((s) => s.newerSave);
   if (!newer) return null;
   return (
-    <div className={`${hud.panel} ${ui.saveNotice}`} role="alertdialog" aria-label="Newer save on another device">
+    <div className={`${hud.panel} ${ui.saveNotice}`} role="alertdialog" aria-label={t('Newer save on another device')}>
       <p className={ui.p}>
-        <strong>Your game was saved on another device</strong> {timeAgo(newer.savedAt)}, after your last save here. Saving
-        here is paused until you choose.
+        <strong>{t('Your game was saved on another device')}</strong>{' '}
+        {t('{when}, after your last save here. Saving here is paused until you choose.', { when: timeAgo(newer.savedAt) })}
       </p>
       <div className={ui.row}>
         <button className={`${ui.text} ${ui.primary}`} onClick={loadNewerSave}>
-          Load the newer game
+          {t('Load the newer game')}
         </button>
         <button className={ui.text} onClick={keepThisGame}>
-          Keep playing this one
+          {t('Keep playing this one')}
         </button>
       </div>
     </div>
@@ -388,19 +421,19 @@ export function FishingGame() {
 
   if (!fishing) return null;
   return (
-    <div className={`${hud.panel} ${ui.fishing}`} role="group" aria-label="Fishing">
+    <div className={`${hud.panel} ${ui.fishing}`} role="group" aria-label={t('Fishing')}>
       <div className={ui.spread}>
         <span className={ui.heading}>
-          <ItemIcon icon="rod" /> Fishing for debris
+          <ItemIcon icon="rod" /> {t('Fishing for debris')}
         </span>
         <button className={ui.text} onClick={stopFishing}>
-          Stop
+          {t('Stop')}
         </button>
       </div>
-      {fishing.phase === 'waiting' && <p className={ui.p}>Waiting for something to drift by…</p>}
+      {fishing.phase === 'waiting' && <p className={ui.p}>{t('Waiting for something to drift by…')}</p>}
       {fishing.phase === 'bite' && (
         <>
-          <p className={ui.p}>Something’s floating past! Reel in when the marker is in the green.</p>
+          <p className={ui.p}>{t('Something’s floating past! Reel in when the marker is in the green.')}</p>
           <div className={ui.fishBar} onPointerDown={() => reel(pos.current)}>
             <div
               className={ui.fishZone}
@@ -409,7 +442,7 @@ export function FishingGame() {
             <div ref={cursor} className={ui.fishCursor} />
           </div>
           <button className={`${ui.text} ${ui.primary}`} onClick={() => reel(pos.current)}>
-            Reel in (Space)
+            {t('Reel in (Space)')}
           </button>
         </>
       )}
@@ -419,7 +452,7 @@ export function FishingGame() {
             {fishing.result?.text}
           </p>
           <button className={`${ui.text} ${ui.primary}`} onClick={() => cast()}>
-            Cast again (Space)
+            {t('Cast again (Space)')}
           </button>
         </>
       )}

@@ -70,6 +70,12 @@ const TREE_SEEDS: [ItemId, number][] = [
   ['seed:fern', 2],
   ['seed:snake', 1],
   ['seed:monstera', 0.5],
+  ['seed:lavender', 2],
+  ['seed:begonia', 1.5],
+  ['seed:lily', 1],
+  ['seed:calathea', 0.6],
+  ['seed:cactus', 0.6],
+  ['seed:paradise', 0.3],
 ];
 
 /** Seeds picked from a tree: 1, sometimes 2. */

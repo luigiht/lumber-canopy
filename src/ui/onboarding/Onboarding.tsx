@@ -3,9 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Image from 'next/image';
 import { useGame } from '@/game/store';
-import { CABIN } from '@/config/cabin';
-import { TOOLS, TOOL_IDS } from '@/game/tools';
 import { parsePlantItem } from '@/game/items';
+import { FRIEND_FEEDS, OTTER_LEVELS, nextLevelAt, otterLevel } from '@/game/otter';
 import type { SaveState } from '@/game/save';
 import { accounts, isEmail, NAME_MAX, PASSWORD_MIN, validateSignUp } from '@/services/account';
 import {
@@ -19,17 +18,13 @@ import {
   startPlaying,
 } from '@/game/session';
 import { ItemIcon } from '../ItemIcon';
+import { bagChips } from '../GameHud';
+import { t } from '@/i18n';
 import hud from '../hud.module.css';
 import ui from '../ui.module.css';
 import styles from './onboarding.module.css';
 
 const go = (screen: ReturnType<typeof useGame.getState>['screen']) => useGame.setState({ screen });
-
-const PrivacyLink = ({ children = 'Privacy' }: { children?: ReactNode }) => (
-  <a className={ui.link} href="/privacy" target="_blank" rel="noopener">
-    {children}
-  </a>
-);
 
 function Card({ children, label }: { children: ReactNode; label: string }) {
   return (
@@ -73,7 +68,7 @@ function PasswordField({
   const [show, setShow] = useState(false);
   return (
     <label className={ui.field}>
-      Password
+      {t('Password')}
       <span className={ui.passwordRow}>
         <input
           className={ui.input}
@@ -86,10 +81,10 @@ function PasswordField({
           required
         />
         <button type="button" className={ui.text} onClick={() => setShow(!show)} aria-pressed={show}>
-          {show ? 'Hide' : 'Show'}
+          {show ? t('Hide') : t('Show')}
         </button>
       </span>
-      {autoComplete === 'new-password' && <span className={ui.note}>At least {PASSWORD_MIN} characters.</span>}
+      {autoComplete === 'new-password' && <span className={ui.note}>{t('At least {n} characters.', { n: PASSWORD_MIN })}</span>}
     </label>
   );
 }
@@ -101,19 +96,14 @@ function StartScreen() {
       <h1 className={styles.title}>
         <Image className={styles.logo} src="/brand/logo-parchment.svg" alt="Lumber & Canopy" width={702} height={327} priority />
       </h1>
-      <p className={styles.tagline}>Build a cabin, fill it with plants, and leave the forest as you found it.</p>
+      <p className={styles.tagline}>{t('Build a cabin, fill it with plants, and leave the forest as you found it.')}</p>
       <div className={styles.actions}>
         <button className={ui.primary} onClick={() => go('signup')} autoFocus>
-          New game
+          {t('New game')}
         </button>
-        <button onClick={() => go('signin')}>Sign in</button>
+        <button onClick={() => go('signin')}>{t('Sign in')}</button>
       </div>
-      {local && (
-        <p className={ui.note}>Offline mode: accounts and saves stay in this browser on this device.</p>
-      )}
-      <div className={styles.footer}>
-        <PrivacyLink />
-      </div>
+      {local && <p className={ui.note}>{t('Offline mode: accounts and saves stay in this browser on this device.')}</p>}
     </Card>
   );
 }
@@ -134,11 +124,11 @@ function SignUpScreen() {
   };
 
   return (
-    <Card label="Create your account">
-      <h2 className={styles.heading}>Start a new game</h2>
+    <Card label={t('Create your account')}>
+      <h2 className={styles.heading}>{t('Start a new game')}</h2>
       <form onSubmit={submit} noValidate>
         <label className={ui.field}>
-          What should we call you?
+          {t('What should we call you?')}
           <input
             ref={nameRef}
             className={ui.input}
@@ -150,7 +140,7 @@ function SignUpScreen() {
           />
         </label>
         <label className={ui.field}>
-          Email
+          {t('Email')}
           <input
             className={ui.input}
             type="email"
@@ -161,7 +151,7 @@ function SignUpScreen() {
             required
           />
           <span id="email-note" className={ui.note}>
-            We’ll only use your email to save your game. No newsletters, no sharing. <PrivacyLink />
+            {t('We’ll only use your email to save your game. No newsletters, no sharing.')}
           </span>
         </label>
         <PasswordField value={password} onChange={setPassword} autoComplete="new-password" />
@@ -172,18 +162,18 @@ function SignUpScreen() {
         )}
         <div className={styles.actions}>
           <button type="submit" className={ui.primary} disabled={busy}>
-            {busy ? 'Creating account…' : 'Create account'}
+            {busy ? t('Creating account…') : t('Create account')}
           </button>
         </div>
       </form>
       <div className={styles.footer}>
         <button className={ui.link} onClick={() => go('start')}>
-          Back
+          {t('Back')}
         </button>
         <span>
-          Have an account?{' '}
+          {t('Have an account?')}{' '}
           <button className={ui.link} onClick={() => go('signin')}>
-            Sign in
+            {t('Sign in')}
           </button>
         </span>
       </div>
@@ -200,16 +190,16 @@ function SignInScreen() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!isEmail(email) || !password) return setError('Email or password is incorrect.');
+    if (!isEmail(email) || !password) return setError(t('Email or password is incorrect.'));
     void run(() => signIn(email, password));
   };
 
   return (
-    <Card label="Sign in">
-      <h2 className={styles.heading}>Welcome back</h2>
+    <Card label={t('Sign in')}>
+      <h2 className={styles.heading}>{t('Welcome back')}</h2>
       <form onSubmit={submit} noValidate>
         <label className={ui.field}>
-          Email
+          {t('Email')}
           <input
             ref={emailRef}
             className={ui.input}
@@ -228,23 +218,17 @@ function SignInScreen() {
         )}
         <div className={styles.actions}>
           <button type="submit" className={ui.primary} disabled={busy}>
-            {busy ? 'Signing in…' : 'Sign in'}
+            {busy ? t('Signing in…') : t('Sign in')}
           </button>
         </div>
       </form>
       <div className={styles.footer}>
         <button className={ui.link} onClick={() => go('forgot')}>
-          Forgot password?
+          {t('Forgot password?')}
         </button>
         <button className={ui.link} onClick={() => go('signup')}>
-          Start a new game instead
+          {t('Start a new game instead')}
         </button>
-      </div>
-      <div className={styles.footer}>
-        <button className={ui.link} onClick={() => go('start')}>
-          Back
-        </button>
-        <PrivacyLink />
       </div>
     </Card>
   );
@@ -258,7 +242,7 @@ function ForgotScreen() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!isEmail(email)) return setError('Please enter a valid email address.');
+    if (!isEmail(email)) return setError(t('Please enter a valid email address.'));
     void run(async () => {
       await requestPasswordReset(email);
       setSent(true);
@@ -266,22 +250,23 @@ function ForgotScreen() {
   };
 
   return (
-    <Card label="Reset your password">
-      <h2 className={styles.heading}>Forgot your password?</h2>
+    <Card label={t('Reset your password')}>
+      <h2 className={styles.heading}>{t('Forgot your password?')}</h2>
       {!canReset ? (
         <p className={ui.p}>
-          Password reset needs online accounts, which aren’t set up in this version yet. Your saves are kept in this
-          browser; if you can’t sign in, start a new game.
+          {t(
+            'Password reset needs online accounts, which aren’t set up in this version yet. Your saves are kept in this browser; if you can’t sign in, start a new game.',
+          )}
         </p>
       ) : sent ? (
         <p className={ui.p} role="status">
-          If there’s an account for {email}, we’ve sent it a link to set a new password. Check your inbox.
+          {t('If there’s an account for {email}, we’ve sent it a link to set a new password. Check your inbox.', { email })}
         </p>
       ) : (
         <form onSubmit={submit} noValidate>
-          <p className={ui.p}>Enter your email and we’ll send you a link to set a new password.</p>
+          <p className={ui.p}>{t('Enter your email and we’ll send you a link to set a new password.')}</p>
           <label className={ui.field}>
-            Email
+            {t('Email')}
             <input
               className={ui.input}
               type="email"
@@ -299,14 +284,14 @@ function ForgotScreen() {
           )}
           <div className={styles.actions}>
             <button type="submit" className={ui.primary} disabled={busy}>
-              {busy ? 'Sending…' : 'Send reset link'}
+              {busy ? t('Sending…') : t('Send reset link')}
             </button>
           </div>
         </form>
       )}
       <div className={styles.footer}>
         <button className={ui.link} onClick={() => go('signin')}>
-          Back to sign in
+          {t('Back to sign in')}
         </button>
       </div>
     </Card>
@@ -316,27 +301,26 @@ function ForgotScreen() {
 function ConfirmScreen() {
   const email = useGame((s) => s.pendingEmail);
   return (
-    <Card label="Confirm your email">
-      <h2 className={styles.heading}>Check your inbox</h2>
+    <Card label={t('Confirm your email')}>
+      <h2 className={styles.heading}>{t('Check your inbox')}</h2>
       <p className={ui.p}>
-        We sent a confirmation link to <strong style={{ fontWeight: 'normal' }}>{email}</strong>. Once you confirm, sign in
-        to keep your game safe on any device.
+        {t('We sent a confirmation link to {email}. Once you confirm, sign in to keep your game safe on any device.', {
+          email: email ?? '',
+        })}
       </p>
       <p className={ui.note}>
-        You can play now. Until you confirm and sign in, your progress is saved in this browser, then moves to your
-        account.
+        {t('You can play now. Until you confirm and sign in, your progress is saved in this browser, then moves to your account.')}
       </p>
       <div className={styles.actions}>
         <button className={ui.primary} onClick={playWhileUnconfirmed} autoFocus>
-          Play now
+          {t('Play now')}
         </button>
-        <button onClick={() => go('signin')}>I’ve confirmed: sign in</button>
+        <button onClick={() => go('signin')}>{t('I’ve confirmed: sign in')}</button>
       </div>
       <div className={styles.footer}>
         <button className={ui.link} onClick={backToStart}>
-          Back
+          {t('Back')}
         </button>
-        <PrivacyLink />
       </div>
     </Card>
   );
@@ -346,11 +330,13 @@ function GoalScreen() {
   const name = useGame((s) => s.playerName);
   const ready = useGame((s) => s.ready);
   return (
-    <Card label="Your goal">
-      <h2 className={styles.heading}>Welcome, {name || 'friend'}.</h2>
+    <Card label={t('Your goal')}>
+      <h2 className={styles.heading}>{t('Welcome, {name}.', { name: name || t('friend') })}</h2>
       <p className={ui.p}>
-        Your goal: <strong style={{ fontWeight: 'normal', color: 'var(--amber)' }}>build a cabin, fill it with plants, and
-        propagate them to earn improvements, all without hurting the environment.</strong>
+        {t('Your goal:')}{' '}
+        <strong style={{ fontWeight: 'normal', color: 'var(--amber)' }}>
+          {t('build a cabin, fill it with plants, and propagate them to earn improvements, all without hurting the environment.')}
+        </strong>
       </p>
       <ol className={styles.steps}>
         <li>
@@ -358,7 +344,7 @@ function GoalScreen() {
             <ItemIcon icon="hammer" />
           </span>
           <span>
-            <strong style={{ fontWeight: 'normal' }}>Build</strong> your cabin from reclaimed materials.
+            <strong style={{ fontWeight: 'normal' }}>{t('Build')}</strong> {t('your cabin from reclaimed materials.')}
           </span>
         </li>
         <li>
@@ -366,7 +352,7 @@ function GoalScreen() {
             <ItemIcon icon="potted" />
           </span>
           <span>
-            <strong style={{ fontWeight: 'normal' }}>Fill</strong> it with plants.
+            <strong style={{ fontWeight: 'normal' }}>{t('Fill')}</strong> {t('it with plants.')}
           </span>
         </li>
         <li>
@@ -374,17 +360,19 @@ function GoalScreen() {
             <ItemIcon icon="sprout" />
           </span>
           <span>
-            <strong style={{ fontWeight: 'normal' }}>Propagate</strong> plants to earn upgrades, without harming the land.
+            <strong style={{ fontWeight: 'normal' }}>{t('Propagate')}</strong>{' '}
+            {t('plants to earn upgrades, without harming the land.')}
           </span>
         </li>
       </ol>
       <p className={styles.rules}>
-        Gather only what nature has let go of: driftwood fished from the river, loose stones, cuttings and seeds. No
-        cutting trees, no harming wildlife. Reuse, recycle and regrow.
+        {t(
+          'Gather only what nature has let go of: driftwood fished from the river, loose stones, cuttings and seeds. No cutting trees, no harming wildlife. Reuse, recycle and regrow.',
+        )}
       </p>
       <div className={styles.actions}>
         <button className={ui.primary} onClick={startPlaying} disabled={!ready} autoFocus>
-          {ready ? 'Let’s go' : 'Getting ready…'}
+          {ready ? t('Let’s go') : t('Getting ready…')}
         </button>
       </div>
     </Card>
@@ -396,11 +384,15 @@ function plantsOwned(save: SaveState) {
   return save.pots.length + inBag + save.decor.filter(Boolean).length;
 }
 
-function cabinText(save: SaveState) {
-  const { phase, stageIndex } = save.cabin;
-  if (phase === 'done') return 'Finished';
-  if (phase === 'plot') return 'Not started';
-  return `Stage ${stageIndex + 1} of ${CABIN.stages.length}: ${CABIN.stages[stageIndex].name}`;
+function otterText(feeds: number) {
+  const level = otterLevel(feeds);
+  if (level === 0)
+    return feeds === 0
+      ? t('Not met yet. It lives by the river and loves seeds.')
+      : t('Getting to know you: {n} of {max} seeds shared', { n: feeds, max: FRIEND_FEEDS });
+  const next = nextLevelAt(feeds);
+  const shared = t('{level} · {n} seeds shared', { level: t(OTTER_LEVELS[level - 1].name), n: feeds });
+  return next ? `${shared} ${t('(next level at {n})', { n: next })}` : shared;
 }
 
 function WelcomeScreen() {
@@ -409,41 +401,47 @@ function WelcomeScreen() {
   const ready = useGame((s) => s.ready);
   if (!save) return null;
   return (
-    <Card label="Your progress">
-      <h2 className={styles.heading}>Welcome back, {name}.</h2>
+    <Card label={t('Your progress')}>
+      <h2 className={styles.heading}>{t('Welcome back, {name}.', { name })}</h2>
       <dl className={styles.summary}>
-        <dt>Cabin</dt>
-        <dd>{cabinText(save)}</dd>
-        <dt>Plants</dt>
+        <dt>{t('Materials')}</dt>
         <dd>
-          {plantsOwned(save)} owned · {save.decor.filter(Boolean).length} on display
-        </dd>
-        <dt>Propagated</dt>
-        <dd>{save.stats.propagated} times</dd>
-        <dt>Tools</dt>
-        <dd className={styles.tools}>
-          {TOOL_IDS.map((id) => (
-            <span key={id} className={styles.tool}>
-              {TOOLS[id].name}
-              <span className={styles.levelChip} aria-label={`level ${save.tools[id]}`}>
-                Lv {save.tools[id]}
-              </span>
+          {bagChips(save.inventory, save.coins).some(([, , n]) => n > 0) ? (
+            <span className={styles.tools}>
+              {bagChips(save.inventory, save.coins)
+                .filter(([, , n]) => n > 0)
+                .map(([icon, label, n]) => (
+                  <span key={label} className={styles.tool} title={label} aria-label={`${label}: ${n}`}>
+                    <ItemIcon icon={icon} /> {n}
+                  </span>
+                ))}
             </span>
-          ))}
+          ) : (
+            t('Nothing in your bag right now')
+          )}
         </dd>
-        <dt>Coins</dt>
-        <dd>{save.coins}</dd>
+        <dt>{t('Plants')}</dt>
+        <dd>
+          {t('{planted} planted · {care} in your care · {display} on display', {
+            planted: save.stats.planted,
+            care: plantsOwned(save),
+            display: save.decor.filter(Boolean).length,
+          })}
+        </dd>
+        <dt>{t('Time played')}</dt>
+        <dd>{save.clock.day === 1 ? t('1 day in the valley') : t('{n} days in the valley', { n: save.clock.day })}</dd>
+        <dt>{t('Otter')}</dt>
+        <dd>{otterText(save.otter.feeds)}</dd>
       </dl>
       <div className={styles.actions}>
         <button className={ui.primary} onClick={startPlaying} disabled={!ready} autoFocus>
-          {ready ? 'Continue' : 'Getting ready…'}
+          {ready ? t('Continue') : t('Getting ready…')}
         </button>
       </div>
       <div className={styles.footer}>
         <button className={ui.link} onClick={() => void signOut()}>
-          Not you? Sign out
+          {t('Not you? Sign out')}
         </button>
-        <PrivacyLink />
       </div>
     </Card>
   );

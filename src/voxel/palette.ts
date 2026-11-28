@@ -85,6 +85,22 @@ export const PALETTE = {
   charcoalLight: 0x5e6067,
   leafDeep: 0x2b4523,
   leafBright: 0x86a347,
+  // More houseplants: flowers, cactus, lavender and painted leaves.
+  flowerOrange: 0xe0782e,
+  flowerBlue: 0x4f6fb2,
+  lilyWhite: 0xf3f0e4,
+  lavender: 0x8b72c4,
+  lavenderDark: 0x664f9e,
+  sage: 0x8b9a6c,
+  cactus: 0x5f8a3f,
+  cactusDark: 0x3f672c,
+  cactusLight: 0x80a85a,
+  spine: 0xe9e3c9,
+  calatheaPink: 0xd98aa0,
+  calatheaPurple: 0x5b2f47,
+  // Deeper and paler stone, for bevelled rock blocks.
+  stoneDeep: 0x55554f,
+  stonePale: 0xaeaca4,
 
   // Light
   amber: 0xffb347,

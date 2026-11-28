@@ -4,7 +4,7 @@ import { MODELS, type ModelDef, type ModelKey } from '@/voxel/models';
 import { meshModel } from '@/voxel/greedyMesh';
 import { hash3, makeRng, type Rng } from '@/voxel/rng';
 import { Mat, roadDist, type Terrain } from './terrain';
-import { ARRIVAL, DECOR_SLOTS, STATIONS } from '@/config/stations';
+import { ARRIVAL, DECOR_SLOTS, GROUND_LANTERNS, STATIONS } from '@/config/stations';
 import type { FarTerrain } from './farTerrain';
 import { CABIN } from '@/config/cabin';
 
@@ -66,6 +66,7 @@ export class Props {
         { x: s.spot[0], z: s.spot[1], r: 0.5, except: s.kind === 'tree' ? ('broadleaf' as ModelKey) : undefined },
       ]),
       ...DECOR_SLOTS.filter((d) => !d.interior).map((d) => ({ x: d.x, z: d.z, r: 0.45 })),
+      ...GROUND_LANTERNS.map((l) => ({ x: l.x, z: l.z, r: 0.35 })),
       { x: ARRIVAL.spawn.x, z: ARRIVAL.spawn.z, r: 1.2 },
     ];
     for (const sp of spots)

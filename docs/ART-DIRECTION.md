@@ -21,7 +21,7 @@ Cosy but moody: a misty, overcast forest valley in chunky voxels with ink outlin
   - Saturation 68%, with warm bright light (lamps, windows) kept saturated.
   - Cool shadows and a slight contrast lift.
   - A soft vignette.
-  - Brightness is the player's setting.
+  - Brightness is fixed at the default (there's no player setting).
 - **Light** (`src/engine/DayNight.ts`):
   - Day: overcast grey-blue sky.
   - Dusk: short and amber.

@@ -1,5 +1,7 @@
 'use client';
 
+import { t } from '@/i18n';
+
 import { useGame } from '@/game/store';
 import { FIELD, fieldBeds } from '@/config/field';
 import { formatCost, itemDef, parsePlantItem, type Cost, type ItemId } from '@/game/items';
@@ -16,13 +18,13 @@ const hours = (h: number) => (h < 1 ? `${Math.max(1, Math.round(h * 60))} min` :
 function BuildRow({ label, cost }: { label: string; cost: Cost }) {
   const ok = canAfford(cost);
   return (
-    <div className={ui.spread}>
+    <div className={ui.costRow}>
       <span className={`${ui.small} ${ok ? ui.good : ui.warn}`}>
         {formatCost(cost)}
-        {!ok && ` (need ${formatCost(missingFor(cost))} more)`}
+        {!ok && ` ${t('(need {cost} more)', { cost: formatCost(missingFor(cost)) })}`}
       </span>
       <button className={`${ui.text} ${ok ? ui.primary : ''}`} onClick={buildField} disabled={!ok}>
-        {label}
+        {t(label)}
       </button>
     </div>
   );
@@ -46,28 +48,24 @@ export function FieldPanel() {
       {open === 0 ? (
         <Section title="Build the field">
           <p className={ui.p}>
-            Dig a few raised beds in front of the cabin. Sow seeds there to grow more seeds: no pots needed, just a little
-            soil.
+            {t('Dig a few raised beds in front of the cabin. Sow seeds there to grow more seeds: no pots needed, just a little soil.')}
           </p>
-          {next && <BuildRow label={`Build ${next.beds} beds`} cost={next.cost as Cost} />}
+          {next && <BuildRow label={t('Build {n} beds', { n: next.beds })} cost={next.cost as Cost} />}
         </Section>
       ) : (
         <>
-          <p className={ui.note}>
-            Sowing uses 1 seed and 1 soil (you have {soil}). Each bed gives back more seeds of its kind when it’s ready.
-          </p>
-          <Section title={`Beds · ${field.beds.slice(0, open).filter(Boolean).length} of ${open} sown`}>
+          <Section title={t('Beds · {n} of {total} sown', { n: field.beds.slice(0, open).filter(Boolean).length, total: open })}>
             <ul className={ui.list}>
               {field.beds.slice(0, open).map((bed, i) => {
                 if (!bed)
                   return (
                     <li key={i} className={ui.card}>
                       <div className={ui.cardTitle}>
-                        <span>Bed {i + 1}</span>
-                        <span className={ui.muted}>Empty</span>
+                        <span>{t('Bed {n}', { n: i + 1 })}</span>
+                        <span className={ui.muted}>{t('Empty')}</span>
                       </div>
                       {seeds.length === 0 ? (
-                        <p className={ui.note}>No seeds in your bag. Pick some from the broadleaf trees.</p>
+                        <p className={ui.note}>{t('No seeds in your bag. Pick some from the broadleaf trees.')}</p>
                       ) : (
                         <div className={ui.row}>
                           {seeds.map((id) => {
@@ -78,7 +76,7 @@ export function FieldPanel() {
                                 className={ui.text}
                                 onClick={() => plantBed(i, id)}
                                 disabled={soil < 1}
-                                title={`${sp.fieldSeeds} seeds back in ${Math.round(bedSeedHours(sp.id))} in-game hours`}
+                                title={t('{n} seeds back in {hours} in-game hours', { n: sp.fieldSeeds, hours: Math.round(bedSeedHours(sp.id)) })}
                               >
                                 <ItemIcon icon="seed" /> {itemDef(id).name} ×{inventory[id]}
                               </button>
@@ -98,17 +96,17 @@ export function FieldPanel() {
                         <span className={ui.icon}>
                           <ItemIcon icon={stage === 3 ? 'seed' : 'sprout'} />
                         </span>{' '}
-                        {sp.name}
-                        <span className={ui.muted}> · bed {i + 1}</span>
+                        {t(sp.name)}
+                        <span className={ui.muted}> · {t('bed {n}', { n: i + 1 })}</span>
                       </span>
                       <span className={stage === 3 ? ui.good : ui.muted}>
-                        {stage === 3 ? 'Seeds ready' : STAGE_NAMES[stage]}
+                        {stage === 3 ? t('Seeds ready') : t(STAGE_NAMES[stage])}
                       </span>
                     </div>
                     <div
                       className={hud.progress}
                       role="progressbar"
-                      aria-label={`${sp.name} bed growth`}
+                      aria-label={t('{name} bed growth', { name: t(sp.name) })}
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={Math.round(progress * 100)}
@@ -118,11 +116,11 @@ export function FieldPanel() {
                     {stage === 3 ? (
                       <div className={ui.row}>
                         <button className={`${ui.text} ${ui.primary}`} onClick={() => harvestBed(i)}>
-                          Harvest {sp.fieldSeeds} seeds
+                          {t('Harvest {n} seeds', { n: sp.fieldSeeds })}
                         </button>
                       </div>
                     ) : (
-                      <p className={ui.note}>Seeds in about {hours(potHoursLeft(bed, elapsed))} of game time.</p>
+                      <p className={ui.note}>{t('Seeds in about {time} of game time.', { time: hours(potHoursLeft(bed, elapsed)) })}</p>
                     )}
                   </li>
                 );
@@ -132,12 +130,12 @@ export function FieldPanel() {
           {next ? (
             <Section title="Expand">
               <p className={ui.note}>
-                Add {next.beds - open} more beds ({next.beds} in all).
+                {t('Add {n} more beds ({total} in all).', { n: next.beds - open, total: next.beds })}
               </p>
               <BuildRow label="Add beds" cost={next.cost as Cost} />
             </Section>
           ) : (
-            <p className={`${ui.note} ${ui.good}`}>The field is fully built: {FIELD.builds.at(-1)!.beds} beds.</p>
+            <p className={`${ui.note} ${ui.good}`}>{t('The field is fully built: {n} beds.', { n: FIELD.builds.at(-1)!.beds })}</p>
           )}
         </>
       )}

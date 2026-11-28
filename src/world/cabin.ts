@@ -48,7 +48,8 @@ function meshTight(model: VoxelModel) {
 /**
  * The starter cabin. Starts as a staked-out plot; once building begins, each stage rises one voxel
  * layer at a time (a clipping plane sweeping upward) while the lumberjack works. When finished the
- * windows glow at night, a porch light warms the front, and the chimney smokes.
+ * windows and lanterns glow at night, a porch light warms the front, small stake lanterns light the
+ * ground around the cabin, and the chimney smokes.
  */
 export class Cabin {
   readonly group = new THREE.Group();
@@ -62,6 +63,8 @@ export class Cabin {
   private readonly plot: THREE.Mesh;
   private readonly glowMaterials: THREE.MeshBasicMaterial[] = [];
   private readonly porchLight: THREE.PointLight;
+  /** Small warm pools of light from the stake lanterns around the cabin, on at night. */
+  private readonly lanternLights: THREE.PointLight[] = [];
   private readonly smoke: Smoke;
   private readonly dayGlass = new THREE.Color(0x4a6278);
   private readonly nightGlass = new THREE.Color(0xffc062);
@@ -123,6 +126,12 @@ export class Cabin {
     this.porchLight = new THREE.PointLight(0xffa64d, 0, 7, 1.5);
     this.porchLight.position.set(parts.door.x * V, parts.door.y * V + 1.1, parts.door.z * V + 0.3);
     this.group.add(this.porchLight);
+    for (const l of parts.lanterns) {
+      const light = new THREE.PointLight(0xffb45a, 0, 2.6, 1.8);
+      light.position.set(l.x * V, l.y * V + 0.05, l.z * V);
+      this.lanternLights.push(light);
+      this.group.add(light);
+    }
 
     this.smoke = new Smoke(new THREE.Vector3(parts.chimneyTop.x * V, parts.chimneyTop.y * V, parts.chimneyTop.z * V));
     this.group.add(this.smoke.mesh);
@@ -192,6 +201,7 @@ export class Cabin {
 
     for (const m of this.glowMaterials) m.color.copy(this.dayGlass).lerp(this.nightGlass, nightFactor);
     this.porchLight.intensity = this.phase === 'done' ? nightFactor * 6 : 0;
+    for (const l of this.lanternLights) l.intensity = this.phase === 'done' ? nightFactor * 2.2 : 0;
     this.smoke.update(dt, time, this.phase === 'done', nightFactor);
   }
 }

@@ -9,6 +9,8 @@ import type { NavGrid } from './nav';
 export type WorkMode = 'swing' | 'fish';
 
 const V = PROP_VOXEL;
+/** Tools are held by the handle at right angles to the arm, pointing forward (a quarter turn about x). */
+const GRIP = -Math.PI / 2;
 const SPEED = 2.2; // tiles per second
 const STRIDE = 0.5; // tiles per full walk cycle
 
@@ -70,7 +72,9 @@ export class Character {
     for (const [id, model] of [['hammer', hammerTool()], ['rod', rodTool()], ['pickaxe', pickaxeTool()]] as const) {
       const tool = new THREE.Mesh(meshModel(model), material);
       tool.castShadow = true;
-      tool.position.set(0, -4.5 * V, 1.5 * V);
+      // Gripped by the handle in the fist, the tool sticks out forward, at right angles to the arm.
+      tool.position.set(0, -5 * V, 1 * V);
+      tool.rotation.x = GRIP;
       tool.visible = false;
       this.armR.add(tool);
       this.tools.set(id, tool);
@@ -175,11 +179,14 @@ export class Character {
     const strike = Math.pow((Math.sin(time * 7) + 1) / 2, 2);
     this.armR.rotation.x = this.armR.rotation.x * (1 - wb) + (-2.4 + strike * 1.7) * wb;
     this.armL.rotation.x = this.armL.rotation.x * (1 - wb) + -0.5 * wb;
-    // Fishing: both hands hold the rod out over the water, bobbing gently.
+    // The wrist flicks the head down onto the work at each strike, then cocks it back.
+    const tilt = GRIP + 1.1 * strike * wb;
+    for (const t of this.tools.values()) t.rotation.x = tilt;
+    // Fishing: hands low and forward, the rod angled up and out over the water, bobbing gently.
     const fb = this.fishBlend;
     const bob = Math.sin(time * 1.7) * 0.05;
-    this.armR.rotation.x = this.armR.rotation.x * (1 - fb) + (-2.05 + bob) * fb;
-    this.armL.rotation.x = this.armL.rotation.x * (1 - fb) + (-1.25 + bob) * fb;
+    this.armR.rotation.x = this.armR.rotation.x * (1 - fb) + (-0.6 + bob) * fb;
+    this.armL.rotation.x = this.armL.rotation.x * (1 - fb) + (-0.75 + bob) * fb;
     this.armL.rotation.z = 0.06;
     this.armR.rotation.z = -0.06;
     const breathe = Math.sin(time * 2.2) * 0.012 * (1 - w);

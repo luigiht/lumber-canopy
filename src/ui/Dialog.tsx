@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useGame } from '@/game/store';
 import hud from './hud.module.css';
 import ui from './ui.module.css';
+import { t } from '@/i18n';
 
 /** Pixel-style X drawn on a 9×9 grid so it stays crisp like the font. */
 export const CloseIcon = () => (
@@ -64,9 +65,9 @@ export function Dialog({
       >
         <div className={hud.settingsHeader}>
           <h2 id={id} className={hud.settingsTitle}>
-            {title}
+            {t(title)}
           </h2>
-          <button className={hud.iconButton} onClick={onClose} aria-label={`Close ${title.toLowerCase()}`}>
+          <button className={hud.iconButton} onClick={onClose} aria-label={t('Close {name}', { name: t(title).toLowerCase() })}>
             <CloseIcon />
           </button>
         </div>
@@ -76,13 +77,13 @@ export function Dialog({
   );
 }
 
-/** A titled section inside a dialog. */
+/** A titled section inside a dialog. Titles are translated here (fixed ones); dynamic ones come translated. */
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
     <section className={hud.section} aria-labelledby={id}>
       <h3 id={id} className={hud.sectionTitle}>
-        {title}
+        {t(title)}
       </h3>
       {children}
     </section>

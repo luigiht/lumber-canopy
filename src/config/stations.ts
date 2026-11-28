@@ -164,34 +164,29 @@ export const STATIONS: StationDef[] = [
 export interface DecorSlot {
   x: number;
   z: number;
-  /** On the porch deck: only usable once the cabin is finished. */
+  /** On the porch deck: only usable once the cabin is finished. Every outdoor spot is on the porch. */
   porch?: boolean;
   /** Inside the cabin (x/z are then unused; see the interior slot). */
   interior?: InteriorSlot;
 }
 
-/** Where finished plants go: the porch, around the cabin garden, then inside. Index = save slot. */
+/**
+ * Where finished plants go: four planters hanging on the porch's front railing, two either side of
+ * the steps, then inside. Index = save slot. (Saves from before the garden spots were removed are
+ * migrated in game/save.ts.) Porch z is the planters' line, see CABIN_RAIL_PLANTER.
+ */
 export const DECOR_SLOTS: DecorSlot[] = [
-  { x: -2.85, z: 2.85, porch: true },
-  { x: -2.25, z: 2.85, porch: true },
-  { x: -0.15, z: 2.85, porch: true },
-  { x: 0.45, z: 2.85, porch: true },
-  { x: -3.4, z: 4.3 },
-  { x: 0.7, z: 4.4 },
-  { x: 1.5, z: 4.1 },
-  { x: 1.9, z: -2.6 },
-  { x: 1.9, z: -0.8 },
-  { x: 1.9, z: 1.0 },
-  { x: -4.7, z: -1.6 },
-  { x: -4.7, z: 0.4 },
-  { x: -4.7, z: 2.2 },
+  { x: -2.95, z: 3.19, porch: true },
+  { x: -2.15, z: 3.19, porch: true },
+  { x: -0.25, z: 3.19, porch: true },
+  { x: 0.55, z: 3.19, porch: true },
   ...INTERIOR_SLOTS.map((s) => ({ x: s.x, z: s.z, interior: s })),
 ];
 
 /** Where a decor slot is, in words. */
 export const slotPlace = (i: number) => {
   const s = DECOR_SLOTS[i];
-  return s.interior ? ROOM_NAMES[s.interior.room] : s.porch ? 'Porch' : 'Garden';
+  return s.interior ? ROOM_NAMES[s.interior.room] : 'Porch';
 };
 
 /** Everything inside the cabin: the way out, the stairs and the plant spots. */
@@ -256,6 +251,31 @@ STATIONS.push(
     area: 'inside',
     floor: 1,
   },
+);
+
+/** Porch plant spots: placed from the ground in front of the porch railing. */
+STATIONS.push(
+  ...DECOR_SLOTS.flatMap((d, i): StationDef[] =>
+    d.interior
+      ? []
+      : [
+          {
+            id: `slot:${i}`,
+            kind: 'slot',
+            name: 'Porch plant spot',
+            hint: 'Place a plant here',
+            x: d.x,
+            z: d.z,
+            spot: [d.x, 4.0],
+            face: [d.x, d.z],
+            slot: i,
+          },
+        ],
+  ),
+);
+
+/** Indoor plant spots. */
+STATIONS.push(
   ...DECOR_SLOTS.flatMap((d, i): StationDef[] =>
     d.interior
       ? [
@@ -276,6 +296,18 @@ STATIONS.push(
       : [],
   ),
 );
+
+/**
+ * Stake lanterns out in the world, for light at night: at the outer corners of the workbench and the
+ * potting table, and at the garden field's far corners (away from the cabin). (The bridge's sit on its pillars, see
+ * world/lanterns.ts.) Scattered props keep clear of them.
+ */
+export const GROUND_LANTERNS: { x: number; z: number; light?: boolean }[] = [
+  { x: 4.7, z: -1.25, light: true }, // workbench
+  { x: 4.7, z: 2.45, light: true }, // potting table
+  { x: FIELD.x - FIELD.halfX - 0.3, z: FIELD.z + FIELD.halfZ + 0.2, light: true }, // garden field, far corners
+  { x: FIELD.x + FIELD.halfX + 0.3, z: FIELD.z + FIELD.halfZ + 0.2 },
+];
 
 export const ROCK_NODE_COUNT = ROCK_SPOTS.length;
 

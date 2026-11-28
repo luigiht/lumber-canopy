@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { SPEEDS, useGame } from '@/game/store';
-import { setDisplay } from '@/game/display';
 import { checkEmailConfirmed, deleteAccount, errorText, resendConfirmation, signOut } from '@/game/session';
 import { timeAgo } from './GameHud';
 import { accounts } from '@/services/account';
 import styles from './hud.module.css';
 import ui from './ui.module.css';
 import { ItemIcon } from './ItemIcon';
+import { useTouchLayout } from './useTouchLayout';
+import { LanguageSelect } from './ScreenFooter';
+import { t } from '@/i18n';
 
 interface Section {
   id: string;
@@ -20,7 +22,7 @@ interface Section {
 export function SettingRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className={styles.settingRow}>
-      <span className={styles.settingLabel}>{label}</span>
+      <span className={styles.settingLabel}>{t(label)}</span>
       <div className={styles.settingControl}>{children}</div>
     </div>
   );
@@ -37,13 +39,13 @@ function TimeSettings() {
   return (
     <>
       <SettingRow label="Speed">
-        <div className={styles.segmented} role="group" aria-label="Time speed">
+        <div className={styles.segmented} role="group" aria-label={t('Time speed')}>
           {SPEEDS.map((s, i) => (
             <button
               key={s.label}
               className={i === speedIndex ? styles.active : undefined}
               aria-pressed={i === speedIndex}
-              aria-label={i === 0 ? 'Pause time' : `Speed ${s.label}`}
+              aria-label={i === 0 ? t('Pause time') : t('Speed {speed}', { speed: s.label })}
               onClick={() => {
                 engine?.setSpeed(s.hoursPerSec);
                 useGame.setState({ speedIndex: i });
@@ -54,7 +56,7 @@ function TimeSettings() {
           ))}
         </div>
       </SettingRow>
-      <SettingRow label={`Time of day · ${formatHour(hour)}`}>
+      <SettingRow label={t('Time of day · {time}', { time: formatHour(hour) })}>
         <input
           className={styles.slider}
           type="range"
@@ -62,7 +64,7 @@ function TimeSettings() {
           max={24}
           step={0.05}
           value={hour}
-          aria-label="Time of day"
+          aria-label={t('Time of day')}
           onChange={(e) => engine?.setHour(Number(e.target.value))}
         />
       </SettingRow>
@@ -70,7 +72,7 @@ function TimeSettings() {
   );
 }
 
-/** Every way to control the game, shown in the Controls section. */
+/** Every way to control the game with a mouse and keyboard, shown in the Controls section. */
 const CONTROLS: { keys: string[]; action: string }[] = [
   { keys: ['Click', 'Tap'], action: 'Walk there' },
   { keys: ['Click a marker'], action: 'Walk to it and use it' },
@@ -88,45 +90,21 @@ const CONTROLS: { keys: string[]; action: string }[] = [
   { keys: ['Esc'], action: 'Close a panel or stop fishing' },
 ];
 
-const TEXT_SIZES = [
-  { label: '100%', value: 1 },
-  { label: '115%', value: 1.15 },
-  { label: '130%', value: 1.3 },
+/** The same, for phones and touch screens. */
+const TOUCH_CONTROLS: { keys: string[]; action: string }[] = [
+  { keys: ['Tap'], action: 'Walk there' },
+  { keys: ['Tap a marker'], action: 'Walk to it and use it' },
+  { keys: ['Tool buttons'], action: 'Hammer, fishing rod, pickaxe' },
+  { keys: ['Bag'], action: 'Inventory' },
+  { keys: ['Plant'], action: 'Plants' },
+  { keys: ['Tap the bar', 'Reel in'], action: 'Reel in while fishing' },
+  { keys: ['Drag'], action: 'Rotate the view (snaps to quarter turns)' },
+  { keys: ['Rotate buttons'], action: 'Rotate left or right' },
+  { keys: ['Pinch'], action: 'Zoom' },
+  { keys: ['Two fingers'], action: 'Pan' },
+  { keys: ['✕', 'Stop'], action: 'Close a panel or stop fishing' },
 ];
 
-function DisplaySettings() {
-  const display = useGame((s) => s.display);
-  return (
-    <>
-      <SettingRow label={`Brightness · ${Math.round(display.brightness * 100)}%`}>
-        <input
-          className={styles.slider}
-          type="range"
-          min={0.7}
-          max={1.4}
-          step={0.05}
-          value={display.brightness}
-          aria-label="Brightness"
-          onChange={(e) => setDisplay({ brightness: Number(e.target.value) })}
-        />
-      </SettingRow>
-      <SettingRow label="Text size">
-        <div className={styles.segmented} role="group" aria-label="Text size">
-          {TEXT_SIZES.map((t) => (
-            <button
-              key={t.label}
-              className={display.textScale === t.value ? styles.active : undefined}
-              aria-pressed={display.textScale === t.value}
-              onClick={() => setDisplay({ textScale: t.value })}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </SettingRow>
-    </>
-  );
-}
 
 const RESEND_COOLDOWN = 60;
 
@@ -141,8 +119,8 @@ function EmailStatus() {
 
   useEffect(() => {
     if (cooldown <= 0) return;
-    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
   }, [cooldown]);
 
   // Check quietly when settings open, so the status shown is fresh.
@@ -165,7 +143,7 @@ function EmailStatus() {
     try {
       await resendConfirmation();
       setCooldown(RESEND_COOLDOWN);
-      setMessage({ text: `We sent a new confirmation link to ${email}. Check your spam folder too.`, tone: 'good' });
+      setMessage({ text: t('We sent a new confirmation link to {email}. Check your spam folder too.', { email }), tone: 'good' });
     } catch (e) {
       setMessage({ text: errorText(e), tone: 'error' });
     }
@@ -181,12 +159,12 @@ function EmailStatus() {
       if (ok) setPassword('');
       setMessage(
         ok
-          ? { text: 'Your email is confirmed.', tone: 'good' }
+          ? { text: t('Your email is confirmed.'), tone: 'good' }
           : {
               text:
                 needsPassword && !password
-                  ? 'Not confirmed in this browser yet. If you used the link elsewhere, enter your password to check.'
-                  : 'Not confirmed yet. Open the link in the email we sent, then check again.',
+                  ? t('Not confirmed in this browser yet. If you used the link elsewhere, enter your password to check.')
+                  : t('Not confirmed yet. Open the link in the email we sent, then check again.'),
               tone: 'warn',
             },
       );
@@ -204,7 +182,7 @@ function EmailStatus() {
           {needsPassword && (
             <form className={ui.field} onSubmit={(e) => void check(e)}>
               <label className={ui.note} htmlFor="confirm-password">
-                Password (to check after confirming on another device)
+                {t('Password (to check after confirming on another device)')}
               </label>
               <input
                 id="confirm-password"
@@ -218,10 +196,10 @@ function EmailStatus() {
           )}
           <div className={ui.row}>
             <button className={ui.text} onClick={() => void check()} disabled={!!busy}>
-              {busy === 'check' ? 'Checking…' : 'Check again'}
+              {busy === 'check' ? t('Checking…') : t('Check again')}
             </button>
             <button className={ui.text} onClick={() => void resend()} disabled={!!busy || cooldown > 0}>
-              {busy === 'resend' ? 'Sending…' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend email'}
+              {busy === 'resend' ? t('Sending…') : cooldown > 0 ? t('Resend in {n}s', { n: cooldown }) : t('Resend email')}
             </button>
           </div>
         </>
@@ -244,19 +222,20 @@ function SaveStatus() {
     const id = setInterval(() => setNow(Date.now()), 5000);
     return () => clearInterval(id);
   }, []);
-  const where =
-    lastSave?.where === 'account'
-      ? 'to your account, so you can carry on from any device'
-      : 'in this browser only';
+  const vars = lastSave
+    ? { when: timeAgo(lastSave.at, now), time: new Date(lastSave.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }
+    : null;
   return (
     <p className={ui.note} aria-live="polite">
-        {saving === 'saving'
-          ? 'Saving…'
-          : saving === 'offline' && lastSave
-            ? `You’re offline. Saved ${timeAgo(lastSave.at, now)} in this browser; it syncs to your account as soon as you’re back online.`
-          : lastSave
-            ? `Saved ${timeAgo(lastSave.at, now)} (${new Date(lastSave.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}) ${where}.`
-            : 'Not saved yet.'}
+      {saving === 'saving'
+        ? t('Saving…')
+        : saving === 'offline' && vars
+          ? t('You’re offline. Saved {when} in this browser; it syncs to your account as soon as you’re back online.', vars)
+          : vars
+            ? lastSave?.where === 'account'
+              ? t('Saved {when} ({time}) to your account, so you can carry on from any device.', vars)
+              : t('Saved {when} ({time}) in this browser only.', vars)
+            : t('Not saved yet.')}
     </p>
   );
 }
@@ -290,51 +269,55 @@ function AccountSettings() {
       <p className={ui.p}>
         {name}
         {(account?.email ?? pendingEmail) && <span className={ui.muted}> · {account?.email ?? pendingEmail}</span>}
-        {unconfirmed && <span className={ui.warn}> (Not confirmed)</span>}
+        {unconfirmed && <span className={ui.warn}> {t('(Not confirmed)')}</span>}
       </p>
       {pendingEmail && !account && (
         <p className={ui.note}>
-          Waiting for you to confirm {pendingEmail}. Your game is saved in this browser until you sign in.
+          {t('Waiting for you to confirm {email}. Your game is saved in this browser until you sign in.', { email: pendingEmail })}
         </p>
       )}
       <EmailStatus />
       <SaveStatus />
-      {local && <p className={ui.note}>Offline mode: your account and saves are kept in this browser.</p>}
+      {local && <p className={ui.note}>{t('Offline mode: your account and saves are kept in this browser.')}</p>}
       {saving === 'error' && (
-        <p className={`${ui.note} ${ui.warn}`}>Couldn’t reach your account, so the game is saved in this browser for now. We’ll keep trying.</p>
+        <p className={`${ui.note} ${ui.warn}`}>
+          {t('Couldn’t reach your account, so the game is saved in this browser for now. We’ll keep trying.')}
+        </p>
       )}
       <div className={ui.row}>
         {signedUp && (
           <>
             <button className={ui.text} onClick={() => void signOut()}>
-              Log out
+              {t('Log out')}
             </button>
             {!confirming && (
               <button className={ui.text} onClick={() => setConfirming(true)}>
-                Delete account
+                {t('Delete account')}
               </button>
             )}
           </>
         )}
         {/* Same lettering as the buttons, without the wooden background; pushed to the right. */}
         <a className={ui.plainLink} href="/privacy" target="_blank" rel="noopener">
-          Privacy
+          {t('Privacy')}
         </a>
       </div>
       {confirming && (
-        <div className={ui.card} role="alertdialog" aria-label="Delete account">
+        <div className={ui.card} role="alertdialog" aria-label={t('Delete account')}>
           <p className={ui.p}>
             {account
-              ? 'Delete your account, profile and all your progress? This can’t be undone.'
-              : 'Delete the progress saved in this browser? This can’t be undone. Your email isn’t confirmed yet, so there’s no account online to remove: to remove the sign-up itself, confirm your email, sign in and delete it here.'}
+              ? t('Delete your account, profile and all your progress? This can’t be undone.')
+              : t(
+                  'Delete the progress saved in this browser? This can’t be undone. Your email isn’t confirmed yet, so there’s no account online to remove: to remove the sign-up itself, confirm your email, sign in and delete it here.',
+                )}
           </p>
           {error && <p className={ui.error}>{error}</p>}
           <div className={ui.row}>
             <button className={ui.text} onClick={() => void remove()} disabled={busy}>
-              {busy ? 'Deleting…' : 'Yes, delete everything'}
+              {busy ? t('Deleting…') : t('Yes, delete everything')}
             </button>
             <button className={`${ui.text} ${ui.primary}`} onClick={() => setConfirming(false)} disabled={busy}>
-              Keep my account
+              {t('Keep my account')}
             </button>
           </div>
         </div>
@@ -344,18 +327,19 @@ function AccountSettings() {
 }
 
 function ControlsHelp() {
+  const touch = useTouchLayout();
   return (
     <dl className={styles.controls}>
-      {CONTROLS.map((c) => (
+      {(touch ? TOUCH_CONTROLS : CONTROLS).map((c) => (
         <div key={c.action} className={styles.controlRow}>
           <dt className={styles.keys}>
             {c.keys.map((k) => (
               <kbd key={k} className={styles.key}>
-                {k}
+                {t(k)}
               </kbd>
             ))}
           </dt>
-          <dd className={styles.action}>{c.action}</dd>
+          <dd className={styles.action}>{t(c.action)}</dd>
         </div>
       ))}
     </dl>
@@ -365,8 +349,16 @@ function ControlsHelp() {
 /** Settings sections, in display order. Add new groups of options here. */
 const SECTIONS: Section[] = [
   { id: 'time', title: 'Time', content: <TimeSettings /> },
-  { id: 'display', title: 'Display', content: <DisplaySettings /> },
   { id: 'controls', title: 'Controls', content: <ControlsHelp /> },
+  {
+    id: 'language',
+    title: 'Language',
+    content: (
+      <SettingRow label="Language">
+        <LanguageSelect />
+      </SettingRow>
+    ),
+  },
 ];
 
 /** Pixel-style X drawn on a 9×9 grid so it stays crisp like the font. */
@@ -408,7 +400,7 @@ export function Settings() {
       <button
         ref={gear}
         className={`${styles.panel} ${styles.gear}`}
-        aria-label="Settings"
+        aria-label={t('Settings')}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen(!open)}
@@ -427,16 +419,16 @@ export function Settings() {
           >
             <div className={styles.settingsHeader}>
               <h2 id="settings-title" className={styles.settingsTitle}>
-                Settings
+                {t('Settings')}
               </h2>
-              <button className={styles.iconButton} onClick={() => setOpen(false)} aria-label="Close settings">
+              <button className={styles.iconButton} onClick={() => setOpen(false)} aria-label={t('Close settings')}>
                 <CloseIcon />
               </button>
             </div>
             {SECTIONS.map((s) => (
               <section key={s.id} className={styles.section} aria-labelledby={`settings-${s.id}`}>
                 <h3 id={`settings-${s.id}`} className={styles.sectionTitle}>
-                  {s.title}
+                  {t(s.title)}
                 </h3>
                 {s.content}
               </section>
@@ -444,7 +436,7 @@ export function Settings() {
             {/* Account comes last. */}
             <section className={styles.section} aria-labelledby="settings-account">
               <h3 id="settings-account" className={styles.sectionTitle}>
-                Account
+                {t('Account')}
               </h3>
               <AccountSettings />
             </section>

@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useGame, progressOf } from './store';
 import { newGameState, normalizeSave, type SaveState } from './save';
 import { TOOL_STATS, levelIndex } from './tools';
@@ -52,7 +53,8 @@ const newer = (a: SaveState | null, b: SaveState | null) => {
 };
 
 export const errorText = (e: unknown) =>
-  e instanceof AccountError ? e.message : 'Something went wrong. Please try again.';
+  // Account messages are fixed English sentences, translated here for the player.
+  e instanceof AccountError ? t(e.message) : t('Something went wrong. Please try again.');
 
 /** Checks for a signed-in player on this device and shows the right first screen. */
 export async function initSession() {
@@ -156,7 +158,7 @@ async function adoptAccount(account: Account) {
   writeJSON(PENDING, null);
   set({ account, playerName: account.name, pendingEmail: null });
   await saveNow();
-  toast('Email confirmed. Your game is now saved to your account.', 'good');
+  toast(t('Email confirmed. Your game is now saved to your account.'), 'good');
 }
 
 /** Starts play: a fresh game (taxi intro) or the loaded save. */
@@ -165,6 +167,7 @@ export function startPlaying() {
   const engine = s.engine;
   if (!engine) return;
   const save = s.loaded ?? newGameState();
+  startPlayClock(save.playSeconds ?? 0);
   const where = accounts().mode === 'supabase' && !s.pendingEmail ? 'account' : 'browser';
   set({ ...progressOf(save), screen: 'playing', loaded: null, newerSave: null, lastSave: s.loaded ? { at: save.savedAt, where } : null });
   engine.setTool(save.selectedTool);
@@ -211,8 +214,36 @@ export function buildSave(): SaveState | null {
     otter,
     ...s.engine.snapshot(),
     savedAt: new Date().toISOString(),
+    playSeconds: Math.round(playedSeconds()),
     device: thisDevice(),
   };
+}
+
+// ---- Time played --------------------------------------------------------------------------------
+
+/** Seconds played before this session, plus time banked while the tab was visible. */
+let playBank = 0;
+/** When the current visible stretch began (performance.now), or null while hidden. */
+let playSince: number | null = null;
+
+function startPlayClock(seconds: number) {
+  playBank = seconds;
+  playSince = document.visibilityState === 'visible' ? performance.now() : null;
+}
+
+function pausePlayClock() {
+  if (playSince === null) return;
+  playBank += (performance.now() - playSince) / 1000;
+  playSince = null;
+}
+
+function resumePlayClock() {
+  if (playSince === null && get().screen === 'playing') playSince = performance.now();
+}
+
+/** Real time played so far, in seconds. */
+export function playedSeconds() {
+  return playBank + (playSince === null ? 0 : (performance.now() - playSince) / 1000);
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -323,8 +354,14 @@ function startAutosave() {
   });
   window.addEventListener('focus', () => void checkOtherDevices());
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') flush();
-    else void checkOtherDevices();
+    if (document.visibilityState === 'hidden') {
+      // Hidden time doesn't count as played; bank it before the save.
+      pausePlayClock();
+      flush();
+    } else {
+      resumePlayClock();
+      void checkOtherDevices();
+    }
   });
 }
 
@@ -350,7 +387,7 @@ export async function deleteAccount() {
 
 /** Leaves the confirmation wait and plays now; saves stay in this browser until they sign in. */
 export function playWhileUnconfirmed() {
-  set({ loaded: readJSON<{ state: SaveState }>(PENDING)?.state ?? null, screen: 'goal' });
+  set({ loaded: normalizeSave(readJSON<{ state: SaveState }>(PENDING)?.state), screen: 'goal' });
 }
 
 export function backToStart() {

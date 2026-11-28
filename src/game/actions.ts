@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useGame, type BuildState, type Panel } from './store';
 import { CABIN } from '@/config/cabin';
 import { DECOR_SLOTS, TABLE_SLOTS, slotPlace, stationById } from '@/config/stations';
@@ -85,12 +86,12 @@ export function upgradeTool(id: ToolId) {
   if (level >= MAX_TOOL_LEVEL) return;
   const cost = TOOLS[id].upgrades[level - 1];
   if (!spend(cost)) {
-    toast(`Not enough yet. You still need ${formatCost(missingFor(cost))}.`, 'warn');
+    toast(t('Not enough yet. You still need {cost}.', { cost: formatCost(missingFor(cost)) }), 'warn');
     return;
   }
   set((s) => ({ tools: { ...s.tools, [id]: level + 1 } }));
   if (id === 'hammer') get().engine?.setBuildSpeed(TOOL_STATS.hammer.buildSpeed[levelIndex(level + 1)]);
-  toast(`${TOOLS[id].name} upgraded to level ${level + 1}: ${TOOLS[id].effects[level]}.`, 'good');
+  toast(t('{tool} upgraded to level {level}: {effect}.', { tool: t(TOOLS[id].name), level: level + 1, effect: t(TOOLS[id].effects[level]) }), 'good');
   requestSave();
 }
 
@@ -98,11 +99,11 @@ export const POT_COST: Cost = { scrapWood: 2 };
 
 export function craftPot() {
   if (!spend(POT_COST)) {
-    toast(`A pot needs ${formatCost(POT_COST)}.`, 'warn');
+    toast(t('A pot needs {cost}.', { cost: formatCost(POT_COST) }), 'warn');
     return;
   }
   give({ pot: 1 });
-  toast('Made a planter pot from scrap wood.', 'good');
+  toast(t('Made a planter pot from scrap wood.'), 'good');
   requestSave();
 }
 
@@ -127,7 +128,7 @@ export function tutorialEvent(kind: TutorialEvent) {
 export function finishTutorial(skipped = false) {
   set({ tutorial: { done: true, step: TUTORIAL_STEPS.length } });
   get().engine?.setGate(false);
-  toast(skipped ? 'Tutorial skipped. The bridge is open.' : 'Nicely done! Cross the bridge to your plot.', 'good');
+  toast(skipped ? t('Tutorial skipped. The bridge is open.') : t('Nicely done! Cross the bridge to your plot.'), 'good');
   requestSave();
 }
 
@@ -157,10 +158,10 @@ export function interact(stationId: string) {
       pickSeeds(Number(stationId.split(':')[1]));
       break;
     case 'door':
-      if (get().build.phase !== 'done') toast('Finish building the cabin first.');
+      if (get().build.phase !== 'done') toast(t('Finish building the cabin first.'));
       else {
         get().engine?.enterInterior();
-        once('inside', 'Welcome home! Click a saucer to place a plant in each room.', 'good');
+        once('inside', t('Welcome home! Click a saucer to place a plant in each room.'), 'good');
       }
       break;
     case 'exit':
@@ -189,7 +190,7 @@ function startNodeRefill(node: NodeState, take: number, hours: number): NodeStat
   return { left, refillAt: node.refillAt || get().elapsed + hours };
 }
 
-const hoursText = (h: number) => (h < 1 ? 'less than an hour' : `about ${Math.ceil(h)} in-game hours`);
+const hoursText = (h: number) => (h < 1 ? t('less than an hour') : t('about {n} in-game hours', { n: Math.ceil(h) }));
 
 export function gatherRock(index: number) {
   const s = get();
@@ -197,7 +198,7 @@ export function gatherRock(index: number) {
   const engine = s.engine;
   if (!node || !engine) return;
   if (node.left <= 0) {
-    toast(`Picked clean. The river will wash more stones here in ${hoursText(node.refillAt - s.elapsed)}.`);
+    toast(t('Picked clean. The river will wash more stones here in {time}.', { time: hoursText(node.refillAt - s.elapsed) }));
     return;
   }
   const withPick = s.selectedTool === 'pickaxe';
@@ -206,7 +207,7 @@ export function gatherRock(index: number) {
   const amount = withPick
     ? TOOL_STATS.pickaxe.amount[li] + (Math.random() < TOOL_STATS.pickaxe.bonusChance[li] ? 1 : 0)
     : TOOL_STATS.hands.amount;
-  if (!withPick) once('pickaxe', 'Tip: hold the pickaxe (3) to gather stones faster.');
+  if (!withPick) once('pickaxe', t('Tip: hold the pickaxe (3) to gather stones faster.'));
   engine.setTool(withPick ? 'pickaxe' : null);
   engine.work(`rocks:${index}`, seconds, () => {
     const now = get();
@@ -216,13 +217,13 @@ export function gatherRock(index: number) {
     rocks[index] = startNodeRefill(n, take, ROCK_REFILL_HOURS);
     set({ rocks, stats: { ...now.stats, gathered: now.stats.gathered + take } });
     give({ stone: take });
-    toast(`+${take} Stones`, 'good');
-    once('stones', 'You’re gathering loose stones carried by the river, not damaging the landscape.');
+    toast(`+${take} ${t('Stones')}`, 'good');
+    once('stones', t('You’re gathering loose stones carried by the river, not damaging the landscape.'));
     engine.setTool(get().selectedTool);
     requestSave(4000);
     // Keep gathering while the player stays put.
     if (rocks[index].left > 0) gatherRock(index);
-    else toast('This pile is empty for now. It refills over time.');
+    else toast(t('This pile is empty for now. It refills over time.'));
   });
 }
 
@@ -231,7 +232,7 @@ export function gatherSoil() {
   const engine = s.engine;
   if (!engine) return;
   if (s.compost.left <= 0) {
-    toast(`The compost needs time. More soil in ${hoursText(s.compost.refillAt - s.elapsed)}.`);
+    toast(t('The compost needs time. More soil in {time}.', { time: hoursText(s.compost.refillAt - s.elapsed) }));
     return;
   }
   engine.setTool(null);
@@ -239,7 +240,7 @@ export function gatherSoil() {
     const now = get();
     set({ compost: startNodeRefill(now.compost, 1, COMPOST_REFILL_HOURS) });
     give({ soil: 1 });
-    toast('+1 Soil', 'good');
+    toast(`+1 ${t('Soil')}`, 'good');
     engine.setTool(get().selectedTool);
     requestSave(4000);
     if (get().compost.left > 0) gatherSoil();
@@ -253,7 +254,7 @@ export function pickSeeds(index: number) {
   const engine = s.engine;
   if (!tree || !engine) return;
   if (s.elapsed < tree.readyAt) {
-    toast(`No seeds caught in the branches right now. Check back in ${hoursText(tree.readyAt - s.elapsed)}.`);
+    toast(t('No seeds caught in the branches right now. Check back in {time}.', { time: hoursText(tree.readyAt - s.elapsed) }));
     return;
   }
   engine.setTool(null);
@@ -267,7 +268,7 @@ export function pickSeeds(index: number) {
     set({ seedTrees, stats: { ...now.stats, gathered: now.stats.gathered + found.amount } });
     give({ [found.item]: found.amount });
     toast(`+${found.amount} ${itemDef(found.item).name}`, 'good');
-    once('treeSeeds', 'Seeds the wind blew into the branches. The tree is left unharmed.');
+    once('treeSeeds', t('Seeds the wind blew into the branches. The tree is left unharmed.'));
     engine.setTool(get().selectedTool);
     requestSave(4000);
   });
@@ -288,7 +289,7 @@ let biteTimer: ReturnType<typeof setTimeout> | undefined;
 function startFishing() {
   selectTool('rod');
   get().engine?.fish('fishing');
-  once('fishing', 'Only floating debris here. No fish are ever caught.');
+  once('fishing', t('Only floating debris here. No fish are ever caught.'));
   cast();
 }
 
@@ -315,14 +316,14 @@ export function reel(pos: number) {
   const ok = pos >= f.zoneStart && pos <= f.zoneStart + f.zoneWidth;
   const readyAt = performance.now() + TOOL_STATS.rod.cooldown[levelIndex(s.tools.rod)] * 1000;
   if (!ok) {
-    set({ fishing: { ...f, phase: 'result', readyAt, result: { ok: false, text: 'It drifted past. Try again!' } } });
+    set({ fishing: { ...f, phase: 'result', readyAt, result: { ok: false, text: t('It drifted past. Try again!') } } });
     return;
   }
   const c = rollCatch(s.tools.rod);
   give({ [c.item]: c.amount });
   set({ stats: { ...s.stats, fished: s.stats.fished + 1 } });
   const name = itemDef(c.item).name;
-  const text = c.rarity === 'rare' ? `Rare find! A bottle with ${name}.` : `Caught ${c.amount} × ${name}`;
+  const text = c.rarity === 'rare' ? t('Rare find! A bottle with {name}.', { name }) : t('Caught {n} × {name}', { n: c.amount, name });
   set({ fishing: { ...f, phase: 'result', readyAt, result: { ok: true, text } } });
   if (c.rarity === 'rare') toast(text, 'rare');
   requestSave(4000);
@@ -357,7 +358,7 @@ export function goToSleep() {
     setTimeout(() => {
       set({ sleep: null });
       engine.inputLocked = false;
-      toast(`Good morning! You slept ${Math.round(hours)} hours. It’s day ${get().day}.`, 'good');
+      toast(t('Good morning! You slept {hours} hours. It’s day {day}.', { hours: Math.round(hours), day: get().day }), 'good');
       requestSave(0);
     }, 1600);
   }, 1300);
@@ -371,7 +372,7 @@ export function feedOtter(seedId: ItemId) {
   const engine = s.engine;
   if (!engine) return;
   if (s.otterBusy) {
-    toast('The otter is off diving. It’ll be back soon.');
+    toast(t('The otter is off diving. It’ll be back soon.'));
     return;
   }
   if (!seedId.startsWith('seed:') || !spend({ [seedId]: 1 })) return;
@@ -380,13 +381,13 @@ export function feedOtter(seedId: ItemId) {
   set({ otter: { feeds } });
   if (!isFriend(feeds)) {
     const left = FRIEND_FEEDS - feeds;
-    toast(`The otter munches the seed happily. ${left} more and it’ll trust you.`, 'good');
+    toast(t('The otter munches the seed happily. {n} more and it’ll trust you.', { n: left }), 'good');
   } else {
     if (!isFriend(before)) {
       engine.setOtterFriend(true);
-      toast('The otter is your friend! It’ll follow you now, and dive for treasures when you feed it.', 'rare');
+      toast(t('The otter is your friend! It’ll follow you now, and dive for treasures when you feed it.'), 'rare');
     } else if (otterLevel(feeds) > otterLevel(before)) {
-      toast(`Your otter is now your ${OTTER_LEVELS[otterLevel(feeds) - 1].name.toLowerCase()}: it finds rarer things!`, 'rare');
+      toast(t('Your otter is now your {level}: it finds rarer things!', { level: t(OTTER_LEVELS[otterLevel(feeds) - 1].name).toLowerCase() }), 'rare');
     }
     set({ otterBusy: true, panel: null });
     engine.otterFetch(onOtterFind);
@@ -403,7 +404,7 @@ function onOtterFind() {
   set({ otterBusy: false });
   const name = itemDef(c.item).name;
   toast(
-    c.rarity === 'rare' ? `The otter found something special: ${name}!` : `The otter brought you ${c.amount} × ${name}.`,
+    c.rarity === 'rare' ? t('The otter found something special: {name}!', { name }) : t('The otter brought you {n} × {name}.', { n: c.amount, name }),
     c.rarity === 'rare' ? 'rare' : 'good',
   );
   requestSave(4000);
@@ -420,12 +421,12 @@ export function plant(itemId: ItemId) {
   const s = get();
   const [kind, species] = itemId.split(':') as ['seed' | 'cutting', SpeciesId];
   if (s.pots.length >= tableCapacity()) {
-    toast('The potting table is full. Place or pot up a mature plant first.', 'warn');
+    toast(t('The potting table is full. Put a mature plant in your bag first.'), 'warn');
     return;
   }
   const cost: Cost = { pot: 1, soil: 1, [itemId]: 1 };
   if (!spend(cost)) {
-    toast(`Planting needs ${formatCost(missingFor(cost))} more.`, 'warn');
+    toast(t('Planting needs {cost} more.', { cost: formatCost(missingFor(cost)) }), 'warn');
     return;
   }
   const sp = SPECIES[species];
@@ -441,7 +442,7 @@ export function plant(itemId: ItemId) {
     nextPotId: st.nextPotId + 1,
     stats: { ...st.stats, planted: st.stats.planted + 1 },
   }));
-  toast(`Planted a ${sp.name} ${kind}. Ready in ${Math.round(pot.hours)} in-game hours.`, 'good');
+  toast(t(kind === 'seed' ? 'Planted {name} seeds. Ready in {hours} in-game hours.' : 'Planted a {name} cutting. Ready in {hours} in-game hours.', { name: t(sp.name), hours: Math.round(pot.hours) }), 'good');
   requestSave();
 }
 
@@ -458,7 +459,7 @@ export function potUp(potId: number) {
   if (!pot) return;
   set((s) => ({ pots: s.pots.filter((p) => p.id !== potId) }));
   give({ [`plant:${pot.species}`]: 1 });
-  toast(`${SPECIES[pot.species].name} is in your bag.`, 'good');
+  toast(t('{name} is in your bag.', { name: t(SPECIES[pot.species].name) }), 'good');
   requestSave();
 }
 
@@ -472,38 +473,17 @@ export function takeCuttings(potId: number) {
     stats: { ...s.stats, propagated: s.stats.propagated + 1 },
   }));
   give({ [`cutting:${pot.species}`]: sp.cuttings });
-  toast(`Propagated! +${sp.cuttings} ${sp.name} cuttings.`, 'good');
+  toast(t('Propagated! +{n} {name} cuttings.', { n: sp.cuttings, name: t(sp.name) }), 'good');
   requestSave();
 }
 
-/** First empty spot: inside the cabin once it's built (then the porch), otherwise the garden. */
-function freeDecorSlot() {
-  const s = get();
-  const done = s.build.phase === 'done';
-  const free = (i: number) => !s.decor[i];
-  const order = DECOR_SLOTS.map((_, i) => i).filter((i) => done || (!DECOR_SLOTS[i].porch && !DECOR_SLOTS[i].interior));
-  if (done) order.sort((a, b) => Number(!DECOR_SLOTS[a].interior) - Number(!DECOR_SLOTS[b].interior));
-  return order.find(free) ?? -1;
-}
-
-/**
- * Puts a plant on display: in a chosen spot, or the first free one (inside the cabin once it's
- * built, then the porch, otherwise around the garden).
- */
-export function placePlant(species: SpeciesId, fromPot?: number, at?: number) {
-  const slot = at ?? freeDecorSlot();
-  if (at !== undefined && get().decor[at]) {
-    toast('There’s already a plant there.', 'warn');
+/** Puts a plant from the bag on display in a chosen spot (the player walks there to do it). */
+export function placePlant(species: SpeciesId, slot: number) {
+  if (get().decor[slot]) {
+    toast(t('There’s already a plant there.'), 'warn');
     return;
   }
-  if (slot < 0) {
-    toast(get().build.phase === 'done' ? 'Every spot is filled. What a cabin!' : 'Garden spots are full. Finish the cabin to open the porch.', 'warn');
-    return;
-  }
-  if (fromPot !== undefined) {
-    if (!takeMaturePot(fromPot)) return;
-    set((s) => ({ pots: s.pots.filter((p) => p.id !== fromPot) }));
-  } else if (!spend({ [`plant:${species}`]: 1 })) return;
+  if (!spend({ [`plant:${species}`]: 1 })) return;
   const before = tableCapacity();
   set((s) => {
     const decor = s.decor.slice();
@@ -511,9 +491,14 @@ export function placePlant(species: SpeciesId, fromPot?: number, at?: number) {
     return { decor };
   });
   const ds = DECOR_SLOTS[slot];
-  const where = ds.interior ? `in the ${slotPlace(slot).toLowerCase()}` : ds.porch ? 'on the porch' : 'in the garden';
-  toast(`Placed a ${SPECIES[species].name} ${where}.`, 'good');
-  if (tableCapacity() > before) toast('Your cabin is getting cozy: the potting table now holds one more pot!', 'rare');
+  const name = t(SPECIES[species].name);
+  toast(
+    ds.interior
+      ? t('Placed a {name} in the {room}.', { name, room: t(slotPlace(slot)).toLowerCase() })
+      : t('Placed a {name} on the porch.', { name }),
+    'good',
+  );
+  if (tableCapacity() > before) toast(t('Your cabin is getting cozy: the potting table now holds one more pot!'), 'rare');
   requestSave();
 }
 
@@ -537,7 +522,9 @@ export function sellPlant(species: SpeciesId, mode: 'coins' | 'trade') {
   else give(sp.trade);
   set((s) => ({ stats: { ...s.stats, sold: s.stats.sold + 1 } }));
   toast(
-    mode === 'coins' ? `Sold a ${sp.name} for ${sp.price} coins.` : `Traded a ${sp.name} for ${formatCost(sp.trade as Cost)}.`,
+    mode === 'coins'
+      ? t('Sold a {name} for {n} coins.', { name: t(sp.name), n: sp.price })
+      : t('Traded a {name} for {cost}.', { name: t(sp.name), cost: formatCost(sp.trade as Cost) }),
     'good',
   );
   requestSave();
@@ -563,8 +550,8 @@ export function buildField() {
   set((s) => ({ field: { ...s.field, level: s.field.level + 1 } }));
   toast(
     first
-      ? `Garden field built with ${build.beds} beds. Plant seeds here to grow more seeds.`
-      : `The garden field now has ${build.beds} beds.`,
+      ? t('Garden field built with {n} beds. Plant seeds here to grow more seeds.', { n: build.beds })
+      : t('The garden field now has {n} beds.', { n: build.beds }),
     'good',
   );
   requestSave();
@@ -578,7 +565,7 @@ export function plantBed(index: number, seedId: ItemId) {
   if (index >= fieldBeds(s.field.level) || s.field.beds[index]) return;
   const cost: Cost = { [seedId]: 1, soil: 1 };
   if (!spend(cost)) {
-    toast(`Sowing needs ${formatCost(missingFor(cost))} more.`, 'warn');
+    toast(t('Sowing needs {cost} more.', { cost: formatCost(missingFor(cost)) }), 'warn');
     return;
   }
   const bed: Bed = { species, plantedAt: s.elapsed, hours: bedSeedHours(species) };
@@ -587,7 +574,7 @@ export function plantBed(index: number, seedId: ItemId) {
     beds[index] = bed;
     return { field: { ...st.field, beds }, stats: { ...st.stats, planted: st.stats.planted + 1 } };
   });
-  toast(`Sowed ${SPECIES[species].name} seeds. They’ll set seed in ${Math.round(bed.hours)} in-game hours.`, 'good');
+  toast(t('Sowed {name} seeds. They’ll set seed in {hours} in-game hours.', { name: t(SPECIES[species].name), hours: Math.round(bed.hours) }), 'good');
   requestSave();
 }
 
@@ -603,7 +590,7 @@ export function harvestBed(index: number) {
     return { field: { ...st.field, beds }, stats: { ...st.stats, harvested: st.stats.harvested + 1 } };
   });
   give({ [`seed:${bed.species}`]: n });
-  toast(`Harvested ${n} ${SPECIES[bed.species].name} seeds.`, 'good');
+  toast(t('Harvested {n} {name} seeds.', { n, name: t(SPECIES[bed.species].name) }), 'good');
   requestSave();
 }
 
@@ -622,7 +609,7 @@ export function payStage(stageIndex: number) {
   const cost = stageCost(stageIndex);
   if (!spend(cost)) return false;
   selectTool('hammer');
-  toast(`Used ${formatCost(cost)} for the ${CABIN.stages[stageIndex].name.toLowerCase()}.`);
+  toast(t('Used {cost} for the {stage}.', { cost: formatCost(cost), stage: t(CABIN.stages[stageIndex].name).toLowerCase() }));
   requestSave();
   return true;
 }
@@ -640,7 +627,7 @@ export function onBuild(build: BuildState) {
   set({ build });
   if (prev.stageCount === 0) return; // first report after load
   if (build.phase === 'done' && prev.phase !== 'done') {
-    toast('Cabin built! The porch is ready for plants.', 'rare');
+    toast(t('Cabin built! The porch is ready for plants.'), 'rare');
     requestSave();
   } else if (build.stageNumber !== prev.stageNumber) requestSave();
 }
@@ -653,23 +640,25 @@ export function currentGoal(): string | null {
     const missing = s.build.stagePaid ? {} : missingFor(stageCost(s.build.stageNumber - 1));
     const ids = Object.keys(missing);
     if (ids.length) {
-      const where = ids.includes('stone') && ids.length === 1 ? 'Gather loose stones' : ids.includes('stone') ? 'Fish and gather' : 'Fish the river';
-      return `${where} for the ${s.build.stageName.toLowerCase() || 'cabin'}: ${formatCost(missing)}`;
+      const where =
+        ids.includes('stone') && ids.length === 1 ? t('Gather loose stones') : ids.includes('stone') ? t('Fish and gather') : t('Fish the river');
+      const stage = s.build.stageName ? t(s.build.stageName).toLowerCase() : t('cabin');
+      return t('{action} for the {stage}: {cost}', { action: where, stage, cost: formatCost(missing) });
     }
-    return s.build.phase === 'plot' ? 'You have the materials: click “Build cabin” at the plot.' : 'Keep building your cabin.';
+    return s.build.phase === 'plot' ? t('You have the materials: click “Build cabin” at the plot.') : t('Keep building your cabin.');
   }
-  if (s.pots.some((p) => potStage(p, s.elapsed) === 3)) return 'A plant is ready! Place it, take cuttings, or pot it up.';
-  if (readyBeds()) return 'Seeds are ready in the garden field.';
-  if (s.field.level === 0) return 'Build a garden field in front of your cabin to grow more seeds.';
+  if (s.pots.some((p) => potStage(p, s.elapsed) === 3)) return t('A plant is ready! Put it in your bag, or take cuttings, at the potting table.');
+  if (readyBeds()) return t('Seeds are ready in the garden field.');
+  if (s.field.level === 0) return t('Build a garden field in front of your cabin to grow more seeds.');
   const insideSlots = DECOR_SLOTS.map((d, i) => (d.interior ? i : -1)).filter((i) => i >= 0);
   const inside = insideSlots.filter((i) => s.decor[i]).length;
   const bagPlants = Object.keys(s.inventory).some((id) => id.startsWith('plant:') && s.inventory[id] > 0);
   if (inside < insideSlots.length && bagPlants)
     return s.inside
-      ? `Click a saucer to place a plant: ${inside} of ${insideSlots.length} spots filled.`
-      : `Go inside your cabin and place your plants: ${inside} of ${insideSlots.length} spots filled.`;
+      ? t('Click a saucer to place a plant: {n} of {total} spots filled.', { n: inside, total: insideSlots.length })
+      : t('Go inside your cabin and place your plants: {n} of {total} spots filled.', { n: inside, total: insideSlots.length });
   const placed = placedCount();
-  if (placed >= DECOR_SLOTS.length) return 'Your cabin is full of plants. Keep propagating and upgrading!';
-  if (!s.pots.length) return 'Plant a cutting or seeds at the potting table.';
-  return `Fill your cabin with plants: ${inside} of ${insideSlots.length} inside, ${placed} of ${DECOR_SLOTS.length} in all.`;
+  if (placed >= DECOR_SLOTS.length) return t('Your cabin is full of plants. Keep propagating and upgrading!');
+  if (!s.pots.length) return t('Plant a cutting or seeds at the potting table.');
+  return t('Fill your cabin with plants: {n} of {total} inside, {placed} of {all} in all.', { n: inside, total: insideSlots.length, placed, all: DECOR_SLOTS.length });
 }

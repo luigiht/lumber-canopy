@@ -12,7 +12,7 @@ All notable changes to Lumber & Canopy are recorded here. The format follows [Ke
 
 ### Changed
 
-- The welcome-back summary shows each tool's level as a small label next to its name.
+- **Welcome-back summary** now shows everything you've collected (materials, seeds, cuttings, grown plants and coins), plants (planted, in your care, on display), time played in days in the valley and how things stand with the otter, instead of cabin, propagation, tools and coins.
 - The potting table no longer lists the plants on display ("In and around your cabin"); the Plants panel (P) still does.
 - **Cabin exterior** redesigned after the cozy forest cabin sheets:
   - a straight, even slate roof with fine shingles, bargeboards, fascia and rafter tails;
@@ -20,7 +20,8 @@ All notable changes to Lumber & Canopy are recorded here. The format follows [Ke
   - board-and-batten walls with honey A-frame timbering and bigger windows;
   - a stone chimney with a firebox base;
   - a porch on stone piers, with balustered railings and four steps;
-  - flower boxes, a bench, crate and barrel, a doormat, a lamp post, ivy and shrubs;
+  - flower boxes, a bench, crate and barrel, a doormat, ivy and shrubs;
+  - six small stake lanterns around the cabin (by the steps, the porch corners, the woodpile and the right side) that glow and cast small pools of warm light at night, in place of a lamp post;
   - a woodpile of round, staggered logs with bark rims, pale cut ends and uneven lengths, under a slate lean-to, with a chopping stump and axe beside it.
 - **Cabin interior** is roomier (10 × 8 tiles, up from 8 × 6) and restyled:
   - log walls framed in honey timber, with a vaulted gable on the back wall;
@@ -29,6 +30,28 @@ All notable changes to Lumber & Canopy are recorded here. The format follows [Ke
   - a balustered loft railing and a reading chair in the loft;
   - a bedside table and lamp on each side of the bed, the wardrobe moved into the corner clear of the windows, and a sideboard under the back loft window holding the corner plant spot.
 - **Footbridge** rebuilt in more detail: stone abutments set into both banks, a gently arched plank deck (with gaps, knots and nails) on two stringers, two braced trestle bents standing in the river, railings with posts, a handrail and a mid rail, mossy stone pillars at each end and a lantern on the cabin side. The dirt paths now run right over the bank onto the bridge at both ends, and the player follows the deck's arch.
+- **Placing plants:** mature pots on the potting table offer **Put in bag** (main) and **Take cuttings**; there's no Place button there or in the bag list anymore. Plants are placed by walking to a spot.
+- **Outdoor plant spots** are only the 4 on the porch (the 9 garden spots around the cabin and paths are gone), with markers and terracotta saucer placeholders like the spots inside; they appear once the cabin is built. Plants that stood in garden spots in older saves go back into your bag.
+- **Potting table marker** shows a potted plant, so it no longer looks like the garden field's sprout.
+- **Goal tips** (such as "A plant is ready!") have an × to close them; a tip comes back when the goal changes.
+- **Phones:** the tools and rotate buttons share the bottom row on narrow screens too, instead of the rotate buttons floating above the tools.
+- **Porch plants hang on the railing:** the four porch spots are small wooden planter boxes hooked over the front handrail, two either side of the steps; an empty spot shows an empty planter of soil.
+- **Workbench:** the planter pot sits in the same darker card as the tool upgrades, with how many you have, its cost (and what's missing) and a highlighted Make pot button when you can afford it.
+- **Phones and touch screens:** Settings → Controls lists touch controls (tap, tap a marker, the tool, bag and plant buttons, drag, pinch, two-finger pan) instead of keys; the tutorial talks about tapping instead of key presses; and the toolbar hides its 1/2/3, I and P key letters.
+- **Spanish and Italian:** the whole game (screens, HUD, panels, messages, tutorial, item, plant, tool and place names, and the reset-password page) is available in English, Español and Italiano. The language follows the browser the first time, can be changed from the bottom of the start screens or in Settings → Language, and is remembered in the browser. Text is written in English in the code and wrapped in `t()`; `src/i18n/es.ts` and `it.ts` hold the translations, and anything missing shows in English. The Privacy page itself stays in English.
+- **Bottom bar on the start screens:** the copyright, "Created by Luis Hermosilla", Privacy and the language picker sit in one line of small text along the bottom of the screen, outside the cards, separated by middle dots. Privacy links were removed from inside the cards, and the Back link from the sign-in screen.
+- **Intro screens show the empty valley:** before play (loading, start, account and welcome-back screens) the live world shows only the land (terrain, trees, rocks, river, bridge and road), with no cabin plot, benches, field, lanterns or otter, as if waiting for you to arrive; everything appears when play starts. The loading screen no longer shows a static illustration: it's the logo and spinner on a dark backdrop while the world builds, then over the live, empty valley for a moment before fading into the start screen. The HUD (clock, rotate and zoom buttons) no longer shows behind these screens.
+- **Intro background** updated to a new render of the valley: the redesigned cabin and porch, lanterns, the stone-and-timber bridge, the garden field and the detailed riverside rocks.
+- **Organic houseplants:** every species is redrawn after the two houseplant sheets. Leaves vary in length, angle and height, rise and then droop at the tip, bend to one side and are slightly lopsided; each is shaded with a dark outline, a lit half, a lighter midrib and the odd fleck, and old leaves sit low and dark while new growth is bright. Plants grow as irregular, overlapping clumps (ferns as feathery fronds, the bird of paradise fanning from its base, lavender on thin wiry stems), and flowers have two-tone petals around a coloured centre. Fixed: species with names of the same length were laid out identically.
+- **Six new houseplants**, drawn after the houseplant collection with detailed leaves and flowers: peace lily (glossy leaves, white hooded blooms), bird of paradise (tall paddle leaves, an orange and blue crane flower), painted calathea (striped leaves, pink midrib, plum undersides), desert cactus (ribbed, spined, arms and a pink flower), lavender (grey-green cushion and purple spikes) and ruby begonia (silver-speckled leaves, red undersides, red flower clusters). They come from fishing bottles, the otter and, for the easier ones, the seed trees.
+- **Rocks by the river** have more detail, after the misty valley reference: stone blocks have a lit top course and shaded underside, darker joints, speckled grain and moss that runs down their faces; boulders are rounded, cracked, moss-capped and sometimes sprout grass.
+- **Garden field:** the note under the title (seed and soil use) is gone.
+- **Pickaxe** redrawn the right way round: an arched steel head, furthest from the hand in the middle, with both pointed tips curving back toward the grip, a socket where the handle goes in, and a darker wrapped grip.
+- **Character tools** are held by the handle at right angles to the arm, pointing forward, instead of hanging down like an extension of the arm. The hammer and pickaxe flick down at each strike, and the fishing rod is held low and angled out over the water.
+- **Workbench:** Upgrade and Make pot buttons sit on the right of their cost, and look faded when you can't afford them (disabled buttons look faded in every panel). The coin count at the top of the panel is gone.
+- **Settings:** the Display section (brightness and text size) is removed; the game uses the default brightness and text size, and an older saved choice is cleared.
+- **Lanterns around the world:** small lanterns sit on the bridge's four stone pillars, at the workbench and potting table, and at the garden field's far corners. They glow at night like the cabin's windows, and some cast a small pool of warm light. They replace the bridge's old unlit lantern.
+- The page title now reads "Lumber & Canopy — A cozy eco-friendly …" with an em dash instead of a colon.
 - **Update overlay:** after a new deploy, open tabs show an overlay that saves the game and asks for a reload, so nobody keeps playing an old version.
 - **Offline play with an online account:** saves wait in the browser while there's no connection and sync to the account as soon as it's back (after checking for a newer save from another device).
 - **Constant saving across devices:** the game saves about 1.5 seconds after any change, every 10 seconds, and whenever the tab is hidden, closed or reconnects. If another device saved the account's game more recently, saving pauses and you choose which game to keep, so devices never silently overwrite each other.

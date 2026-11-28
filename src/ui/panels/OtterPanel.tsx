@@ -1,5 +1,7 @@
 'use client';
 
+import { t } from '@/i18n';
+
 import { useGame } from '@/game/store';
 import { itemDef, parsePlantItem, type ItemId } from '@/game/items';
 import { FRIEND_FEEDS, OTTER_LEVELS, isFriend, nextLevelAt, otterLevel } from '@/game/otter';
@@ -21,32 +23,32 @@ export function OtterPanel() {
   const filled = friend ? level : feeds;
 
   return (
-    <Dialog title={friend ? 'Your otter friend' : 'River otter'} onClose={() => useGame.setState({ panel: null })}>
+    <Dialog title={friend ? t('Your otter friend') : t('River otter')} onClose={() => useGame.setState({ panel: null })}>
       <div className={ui.spread}>
-        <span className={ui.row} aria-label={`${filled} of ${hearts} hearts`}>
+        <span className={ui.row} aria-label={t('{n} of {total} hearts', { n: filled, total: hearts })}>
           {Array.from({ length: hearts }, (_, i) => (
             <span key={i} className={ui.icon} style={{ opacity: i < filled ? 1 : 0.28 }}>
               <ItemIcon icon="heart" />
             </span>
           ))}
         </span>
-        <span className={ui.heading}>{friend ? OTTER_LEVELS[level - 1].name : 'Shy'}</span>
+        <span className={ui.heading}>{friend ? t(OTTER_LEVELS[level - 1].name) : t('Shy')}</span>
       </div>
       <p className={ui.p}>
         {friend
-          ? 'Feed it a seed and it dives into the river to bring you something back. The closer you are, the rarer its finds.'
-          : `This otter watches you from the riverbank. Feed it seeds to win its trust: ${FRIEND_FEEDS - feeds} more to go.`}
+          ? t('Feed it a seed and it dives into the river to bring you something back. The closer you are, the rarer its finds.')
+          : t('This otter watches you from the riverbank. Feed it seeds to win its trust: {n} more to go.', { n: FRIEND_FEEDS - feeds })}
       </p>
       <p className={ui.note}>
-        Seeds fed: {feeds}
-        {next !== null && ` · next heart at ${next}`}
+        {t('Seeds fed: {n}', { n: feeds })}
+        {next !== null && ` · ${t('next heart at {n}', { n: next })}`}
       </p>
       {busy ? (
         <p className={`${ui.p} ${ui.good}`} role="status">
-          Diving for treasure…
+          {t('Diving for treasure…')}
         </p>
       ) : seeds.length === 0 ? (
-        <p className={ui.p}>You have no seeds. Seeds turn up in bottles while fishing, and your otter friend finds them too.</p>
+        <p className={ui.p}>{t('You have no seeds. Seeds turn up in bottles while fishing, and your otter friend finds them too.')}</p>
       ) : (
         <ul className={ui.list}>
           {seeds.map((id) => (
@@ -55,7 +57,7 @@ export function OtterPanel() {
                 <ItemIcon icon={itemDef(id).icon} /> {itemDef(id).name} × {inventory[id]}
               </span>
               <button className={`${ui.text} ${ui.primary}`} onClick={() => feedOtter(id)}>
-                Feed
+                {t('Feed')}
               </button>
             </li>
           ))}

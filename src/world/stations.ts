@@ -10,6 +10,7 @@ import {
   fieldFence,
   groundPlant,
   pottedPlant,
+  emptyRailPlanter,
   potStyleFor,
   pottingTable,
   rockPile,
@@ -19,13 +20,18 @@ import {
 } from '@/voxel/models/stations';
 import { ARRIVAL, DECOR_SLOTS, STATIONS, TABLE_SLOTS, type StationDef } from '@/config/stations';
 import { FIELD, FIELD_BEDS } from '@/config/field';
-import { CABIN_DECK_Y } from '@/voxel/models/cabin';
+import { CABIN_DECK_Y, CABIN_RAIL_PLANTER } from '@/voxel/models/cabin';
+import { saucer } from '@/voxel/models/interior';
+import { CABIN } from '@/config/cabin';
 import type { GrowthStage, SpeciesId } from '@/game/plants';
 import type { NavGrid } from './nav';
 
 const TABLE_TOP = 12 / 16;
 /** Porch plants and the door marker stand on the porch deck. */
 const PORCH_DECK = CABIN_DECK_Y;
+/** Porch plants hang in planters on the front railing: their height and line above/out from the cabin. */
+const RAIL_Y = CABIN_RAIL_PLANTER.y;
+const RAIL_Z = CABIN.z + CABIN_RAIL_PLANTER.z;
 
 /** How high above a station its world marker floats, in tiles. */
 const MARKER_LIFT: Partial<Record<StationDef['kind'], number>> = {
@@ -38,6 +44,7 @@ const MARKER_LIFT: Partial<Record<StationDef['kind'], number>> = {
   door: 2.6,
   tree: 1.7,
   field: 0.7,
+  slot: 0.9,
 };
 
 /** Plants in the field are a little smaller than potted ones, to fit their beds. */
@@ -59,6 +66,8 @@ export class Stations {
   private readonly rocksFull: THREE.Mesh[] = [];
   private readonly rocksEmpty: THREE.Mesh[] = [];
   private readonly decor: THREE.Mesh[] = [];
+  /** Saucers marking the empty outdoor plant spots (null for indoor spots, drawn by Interior). */
+  private readonly saucers: (THREE.Mesh | null)[] = [];
   private readonly tablePots: THREE.Mesh[] = [];
   private readonly beds: THREE.Mesh[] = [];
   private readonly bedPlants: THREE.Mesh[] = [];
@@ -75,10 +84,12 @@ export class Stations {
     let rockIndex = 0;
     for (const def of STATIONS) {
       if (def.area === 'inside') continue; // see Interior
-      const y = def.kind === 'door' ? cabinGroundY + PORCH_DECK : nav.heightAt(def.x, def.z);
-      this.positions.set(def.id, new THREE.Vector3(def.x, y, def.z));
+      const onRail = def.kind === 'slot' && !!DECOR_SLOTS[def.slot ?? -1]?.porch;
+      const y = def.kind === 'door' ? cabinGroundY + PORCH_DECK : onRail ? cabinGroundY + RAIL_Y : nav.heightAt(def.x, def.z);
+      this.positions.set(def.id, new THREE.Vector3(def.x, y, onRail ? RAIL_Z : def.z));
       // The bridge, the cabin door and the seed trees are already in the world.
-      if (def.kind === 'fishing' || def.kind === 'door' || def.kind === 'tree') continue;
+      // Plant spots draw their saucer or plant below (see the decor loop).
+      if (def.kind === 'fishing' || def.kind === 'door' || def.kind === 'tree' || def.kind === 'slot') continue;
       if (def.kind === 'field') {
         // The fence is always up; the beds inside appear as the field is built.
         this.mesh('fieldFence', fieldFence, def, y);
@@ -107,15 +118,24 @@ export class Stations {
       const m = new THREE.Mesh(undefined, material);
       if (slot.interior) {
         this.decor.push(m); // keeps indices aligned; interior plants are drawn by Interior
+        this.saucers.push(null);
         continue;
       }
-      const y = slot.porch ? cabinGroundY + PORCH_DECK : nav.heightAt(slot.x, slot.z);
-      m.position.set(slot.x, y, slot.z);
+      const y = slot.porch ? cabinGroundY + RAIL_Y : nav.heightAt(slot.x, slot.z);
+      const z = slot.porch ? RAIL_Z : slot.z;
+      m.position.set(slot.x, y, z);
       m.castShadow = true;
       m.receiveShadow = true;
       m.visible = false;
       this.decor.push(m);
       this.group.add(m);
+      // An empty spot shows a placeholder: an empty hanging planter on the porch, a saucer elsewhere.
+      const dish = new THREE.Mesh(slot.porch ? this.geo('railPlanter', emptyRailPlanter) : this.geo('saucer', saucer), material);
+      dish.position.set(slot.x, y, z);
+      dish.receiveShadow = true;
+      dish.visible = false;
+      this.saucers.push(dish);
+      this.group.add(dish);
     }
 
     const table = STATIONS.find((s) => s.kind === 'potting')!;
@@ -228,7 +248,7 @@ export class Stations {
     });
   }
 
-  /** Plants on display around the cabin; porch slots only show once the cabin is finished. */
+  /** Plants on display around the cabin, or a saucer where a spot is empty; porch spots only show once the cabin is finished. */
   setDecor(decor: (SpeciesId | null)[], cabinDone: boolean) {
     const key = `${decor.join(',')}|${cabinDone}`;
     if (key === this.decorKey) return;
@@ -236,9 +256,12 @@ export class Stations {
     decor.forEach((sp, i) => {
       const m = this.decor[i];
       if (!m) return;
-      const show = !!sp && !DECOR_SLOTS[i].interior && (!DECOR_SLOTS[i].porch || cabinDone);
+      const open = !DECOR_SLOTS[i].interior && (!DECOR_SLOTS[i].porch || cabinDone);
+      const show = !!sp && open;
       m.visible = show;
-      const style = potStyleFor(i);
+      const dish = this.saucers[i];
+      if (dish) dish.visible = open && !sp;
+      const style = DECOR_SLOTS[i].porch ? 'planter' : potStyleFor(i);
       if (show) m.geometry = this.geo(`plant:${sp}:3:${style}`, () => pottedPlant(sp!, 3, style));
     });
   }

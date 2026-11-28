@@ -1,4 +1,5 @@
 import { SPECIES, SPECIES_IDS, type SpeciesId } from './plants';
+import { t } from '@/i18n';
 
 /** Plain materials. Plant items are `seed:<species>`, `cutting:<species>` and `plant:<species>`. */
 export type MaterialId =
@@ -99,31 +100,35 @@ export function parsePlantItem(id: string): { kind: PlantItemKind; species: Spec
   return null;
 }
 
+/** An item's name, icon, source and use, in the player's language. */
 export function itemDef(id: string): ItemDef {
   const plant = parsePlantItem(id);
-  if (!plant) return MATERIALS[id as MaterialId] ?? { name: id, icon: 'unknown', source: '', use: '' };
-  const sp = SPECIES[plant.species];
+  if (!plant) {
+    const m = MATERIALS[id as MaterialId];
+    return m ? { ...m, name: t(m.name), source: t(m.source), use: t(m.use) } : { name: id, icon: 'unknown', source: '', use: '' };
+  }
+  const species = t(SPECIES[plant.species].name);
   switch (plant.kind) {
     case 'seed':
       return {
-        name: `${sp.name} seeds`,
+        name: t('{species} seeds', { species }),
         icon: 'seed',
-        source: 'Caught in the branches of the broadleaf trees, or found sealed in bottles drifting down the river.',
-        use: 'Plant at the potting table (slower than cuttings), or in the garden field to grow more seeds.',
+        source: t('Caught in the branches of the broadleaf trees, or found sealed in bottles drifting down the river.'),
+        use: t('Plant at the potting table (slower than cuttings), or in the garden field to grow more seeds.'),
       };
     case 'cutting':
       return {
-        name: `${sp.name} cutting`,
+        name: t('{species} cutting', { species }),
         icon: 'sprout',
-        source: 'Taken from a mature plant, never from the wild.',
-        use: 'Plant at the potting table.',
+        source: t('Taken from a mature plant, never from the wild.'),
+        use: t('Plant at the potting table.'),
       };
     case 'plant':
       return {
-        name: sp.name,
+        name: species,
         icon: 'potted',
-        source: 'Grown by you at the potting table.',
-        use: 'Place it around your cabin, or sell it at the delivery box.',
+        source: t('Grown by you at the potting table.'),
+        use: t('Place it around your cabin, or sell it at the delivery box.'),
       };
   }
 }
@@ -134,6 +139,6 @@ export type Cost = Partial<Record<ItemId | 'coins', number>>;
 export function formatCost(cost: Cost) {
   return Object.entries(cost)
     .filter(([, n]) => n)
-    .map(([id, n]) => (id === 'coins' ? `${n} coins` : `${n} ${itemDef(id).name}`))
+    .map(([id, n]) => (id === 'coins' ? t('{n} coins', { n: n as number }) : `${n} ${itemDef(id).name}`))
     .join(', ');
 }

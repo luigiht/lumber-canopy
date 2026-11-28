@@ -5,6 +5,7 @@ import { newVersionAvailable } from '@/lib/updateCheck';
 import { saveNow } from '@/game/session';
 import hud from './hud.module.css';
 import ui from './ui.module.css';
+import { useT } from '@/i18n';
 
 const CHECK_MS = 2 * 60_000;
 
@@ -17,6 +18,7 @@ const CHECK_MS = 2 * 60_000;
 export function UpdateOverlay() {
   const [available, setAvailable] = useState(false);
   const [reloading, setReloading] = useState(false);
+  const t = useT();
 
   useEffect(() => {
     if (available) return;
@@ -63,13 +65,13 @@ export function UpdateOverlay() {
         aria-describedby="update-text"
       >
         <h2 id="update-title" className={ui.heading}>
-          A new version is ready
+          {t('A new version is ready')}
         </h2>
         <p id="update-text" className={ui.p}>
-          Lumber &amp; Canopy has been updated. Your game is saved, so reload to keep playing with the latest version.
+          {t('Lumber & Canopy has been updated. Your game is saved, so reload to keep playing with the latest version.')}
         </p>
         <button className={`${ui.text} ${ui.primary}`} onClick={() => void reload()} disabled={reloading} autoFocus>
-          {reloading ? 'Reloading…' : 'Reload now'}
+          {reloading ? t('Reloading…') : t('Reload now')}
         </button>
       </div>
     </div>

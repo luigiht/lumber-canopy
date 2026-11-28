@@ -66,7 +66,7 @@ Soil for pots and garden beds: 4 scoops, 2 s each, refilling 6 in-game hours aft
 The four broadleaf trees (every `broadleaf` placement in `src/config/world.ts`) now and then have seeds the wind blew into their branches. Three stand on the cabin side and one east of the river, near the drop-off.
 
 - **Picking** takes 1.8 s with empty hands and gives 1 seed, or 2 (35% chance) (`rollTreeSeed` in `src/game/loot.ts`).
-- **Species odds:** spider plant 4, pothos 4, Boston fern 2, snake plant 1, monstera 0.5.
+- **Species odds:** spider plant 4, pothos 4, Boston fern 2, lavender 2, ruby begonia 1.5, snake plant 1, peace lily 1, painted calathea 0.6, desert cactus 0.6, monstera 0.5, bird of paradise 0.3.
 - **Regrowth:** a picked tree has seeds again after 10–16 in-game hours (`TREE_REGROW_HOURS` in `src/game/save.ts`). Its marker is dimmed until then.
 
 ## The cabin
@@ -98,7 +98,7 @@ A cutaway view (outdoors is hidden). Walls between the camera and the room hide 
 
 ## Plants
 
-Five species (`src/game/plants.ts`). Seeds take 1.5× longer than cuttings.
+Eleven species (`src/game/plants.ts`). Seeds take 1.5× longer than cuttings.
 
 | Species | Hours (cutting) | Sells for | Trades for | Cuttings when propagated |
 | --- | --- | --- | --- | --- |
@@ -107,14 +107,20 @@ Five species (`src/game/plants.ts`). Seeds take 1.5× longer than cuttings.
 | Boston fern | 8 | 10 coins | 2 glass, 2 nails | 2 |
 | Snake plant | 10 | 14 coins | 3 metal, 1 copper | 2 |
 | Monstera | 14 | 22 coins | 2 copper | 2 |
+| Lavender | 7 | 9 coins | 1 rope, 1 glass | 3 |
+| Ruby begonia | 8 | 11 coins | 1 metal, 2 rope | 3 |
+| Peace lily | 9 | 12 coins | 2 glass, 1 rope | 2 |
+| Painted calathea | 11 | 16 coins | 2 metal, 2 nails | 2 |
+| Desert cactus | 12 | 12 coins | 3 nails | 2 |
+| Bird of paradise | 16 | 26 coins | 2 copper, 1 glass | 1 |
 
 - **Planting** (at the potting table) uses 1 pot, 1 soil and 1 seed or cutting.
 - **Pots** are made at the workbench from 2 scrap wood.
 - **Growth stages:** newly planted (under 30%), growing, mature (100%).
 - **A mature pot** can be:
-  - **placed**, which moves it to a display spot;
-  - **propagated**, which gives cuttings and sends the plant back to 45% grown;
-  - **put in the bag**, which frees the table slot.
+  - **put in the bag** (the main action), which frees the table slot;
+  - **propagated**, which gives cuttings and sends the plant back to 45% grown.
+- **Placing** happens only at a display spot: walk to it and choose a plant from the bag.
 - **Table capacity:** 3 pots, plus 1 for every 4 plants on display, up to 6.
 
 - **The potting table** doesn't show the plants on display; the Plants panel (P) lists them, with Pick up.
@@ -134,23 +140,21 @@ A rope-fenced patch of bare ground in front of the cabin, with raised beds where
 
 | Species | Seeds per harvest |
 | --- | --- |
-| Spider plant, pothos, Boston fern | 3 |
-| Snake plant, monstera | 2 |
+| Lavender | 4 |
+| Spider plant, pothos, Boston fern, peace lily, desert cactus, ruby begonia | 3 |
+| Snake plant, monstera, painted calathea, bird of paradise | 2 |
 
 The field marker reads "Seeds ready!" when a bed can be harvested.
 
-### Display spots (23)
+### Display spots (14)
 
-- **Garden:** 9 spots, always open.
-- **Porch:** 4 spots, open once the cabin is built.
+- **Porch:** 4 planter boxes hanging on the front railing, two either side of the steps, open once the cabin is built. There are no other outdoor spots, so plants never stand on the paths.
 - **Inside:** 10 spots.
   - Living room: 3.
   - Kitchen: 3 (one on the counter and one on the table).
   - Bedroom: 4 (two on top of the low bookshelf, one on the sideboard).
 
-Empty inside spots show a terracotta saucer.
-
-"Place" without choosing a spot fills: inside first (once built), then the porch, then the garden. Clicking an inside spot lets the player choose which plant goes there, or pick it up.
+Every spot, outside and in, has a marker; an empty one shows a terracotta saucer. Walking to a spot lets the player choose which plant from the bag goes there, or pick up the one that's there. Porch spots (marker and saucer) appear once the cabin is built.
 
 ## Selling and trading
 
@@ -194,7 +198,7 @@ The otter's rare finds favour seeds (weight 3 each vs 1 for cuttings), so it som
 - **Updates:** when a new version is deployed, an overlay covers the game, saves it, and asks the player to reload (checked every two minutes and whenever the tab regains focus).
 - **Other devices:** each save records which browser made it. When the tab regains focus, and every minute, the game checks the account; if another device saved more recently, saving pauses and the player picks **Load the newer game** or **Keep playing this one**.
 - **Settings → Account** shows when the game was last saved and where (to the account, or in this browser only). Saving is automatic; there is no save button.
-- **Returning players** see a summary first: cabin stage, plants, times propagated, tool levels and coins.
+- **Returning players** see a summary first: everything collected in the bag (materials, seeds, cuttings, grown plants and coins), plants (planted, in your care, on display), time played as days in the valley, and the otter's friendship.
 - **Settings → Account** (the last section) offers **Log out**, **Delete account** (permanent) and a link to the Privacy page. Both buttons also show for players still waiting to confirm their email; for them, Delete removes the progress kept in the browser.
 
 ## HUD and controls
@@ -204,5 +208,7 @@ The otter's rare finds favour seeds (weight 3 each vs 1 for cuttings), so it som
 - **Bottom centre:** tools (1/2/3), inventory (I) and plants (P).
 - **Bottom right:** rotate and zoom buttons.
 - **H** hides all UI for screenshots.
+- **Language:** English, Spanish or Italian, chosen at the bottom of the start screens or in Settings → Language (remembered in the browser; the first time it follows the browser's language).
+- **Phones and touch screens** (900px wide or less, or touch without a mouse): the toolbar drops its key letters, Settings → Controls lists touch controls instead of keys, and the tutorial says "tap" instead of naming keys.
 
 The full controls table is in the [main README](../README.md#controls).

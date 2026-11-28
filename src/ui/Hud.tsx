@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useGame } from '@/game/store';
 import { seasonOf } from '@/config/calendar';
 import { TOOLS, TOOL_IDS } from '@/game/tools';
@@ -20,6 +20,8 @@ import { Onboarding } from './onboarding/Onboarding';
 import Image from 'next/image';
 import { ItemIcon } from './ItemIcon';
 import styles from './hud.module.css';
+import { ScreenFooter } from './ScreenFooter';
+import { loadLang, t, useLang } from '@/i18n';
 
 function formatHour(h: number) {
   const hh = Math.floor(h);
@@ -82,28 +84,28 @@ function Panels() {
 function HiddenHint() {
   const [show, setShow] = useState(true);
   useEffect(() => {
-    const t = setTimeout(() => setShow(false), 1800);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setShow(false), 1800);
+    return () => clearTimeout(timer);
   }, []);
   return show ? (
     <div className={`${styles.panel} ${styles.hiddenHint}`} role="status">
-      UI hidden · press H to show it
+      {t('UI hidden · press H to show it')}
     </div>
   ) : null;
 }
 
-/** Shown while the world builds and the save loads: the intro illustration behind the logo. */
-function LoadingScreen() {
+/**
+ * Shown while the world builds and the save loads: the logo and spinner over the game's own valley.
+ * Until the world is built there's only the dark backdrop; then the live, empty valley shows through
+ * a soft tint, and finally the whole screen fades away.
+ */
+function LoadingScreen({ worldReady, leaving }: { worldReady: boolean; leaving: boolean }) {
   return (
-    <div className={styles.loading} role="status" aria-live="polite">
-      <Image
-        className={styles.loadingBackground}
-        src="/brand/background-intro.png"
-        alt=""
-        fill
-        priority
-        sizes="100vw"
-      />
+    <div
+      className={`${styles.loading} ${worldReady ? styles.loadingOverWorld : ''} ${leaving ? styles.loadingLeaving : ''}`}
+      role="status"
+      aria-live="polite"
+    >
       <Image
         className={styles.loadingLogo}
         src="/brand/logo-parchment.svg"
@@ -117,22 +119,49 @@ function LoadingScreen() {
           <span key={i} />
         ))}
       </span>
-      <span className={styles.loadingText}>Walking into the woods…</span>
+      <span className={styles.loadingText}>{t('Walking into the woods…')}</span>
     </div>
   );
 }
+
+/** How long the loading screen takes to fade out (matches .loadingLeaving in hud.module.css). */
+const LOADING_FADE_MS = 900;
+/** How long the loading screen stays over the live, empty valley once the world is built. */
+const LOADING_LINGER_MS = 1500;
 
 export function Hud() {
   const { engine, ready, hour, day, screen, arrived, inside } = useGame();
   const playing = screen === 'playing';
   const uiHidden = useGame((s) => s.uiHidden);
   useHotkeys(playing);
+  // Once the world is built, the loading screen lingers over the live valley for a moment (so it's
+  // seen), then stays while it fades out.
+  const [lingered, setLingered] = useState(false);
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => setLingered(true), LOADING_LINGER_MS);
+    return () => clearTimeout(timer);
+  }, [ready]);
+  const loading = !ready || screen === 'loading' || !lingered;
+  const [showLoading, setShowLoading] = useState(true);
+  useEffect(() => {
+    if (loading) {
+      setShowLoading(true);
+      return;
+    }
+    const timer = setTimeout(() => setShowLoading(false), LOADING_FADE_MS);
+    return () => clearTimeout(timer);
+  }, [loading]);
+
+  // The language: loaded once, and the whole HUD redraws when it changes (it's keyed below).
+  const lang = useLang((l) => l.lang);
+  useEffect(() => loadLang(), []);
 
   // Screenshot mode: only the scene, plus a brief reminder of how to bring the UI back.
   if (playing && uiHidden) return <HiddenHint />;
 
   return (
-    <>
+    <Fragment key={lang}>
       {playing && arrived && (
         <>
           <WorldMarkers />
@@ -140,20 +169,24 @@ export function Hud() {
         </>
       )}
 
-      {/* Calendar, materials and (on phones) messages stack in one column, so they never overlap. */}
-      <div className={styles.topLeftStack}>
-        <div className={`${styles.panel} ${styles.topLeft}`} aria-label="Calendar">
-          <span className={styles.clock} aria-label={`Time ${formatHour(hour)}`}>
-            <ItemIcon icon={isNight(hour) ? 'moon' : 'sun'} /> {formatHour(hour)}
-          </span>
-          <span className={styles.calendar}>
-            {seasonOf(day)} · Day {day}
-          </span>
+      {/* Calendar, materials and (on phones) messages stack in one column, so they never overlap.
+          Like the rest of the HUD it only shows in play: the welcome and account screens stand alone. */}
+      {playing && (
+        <div className={styles.topLeftStack}>
+          <div className={`${styles.panel} ${styles.topLeft}`} aria-label={t('Calendar')}>
+            <span className={styles.clock} aria-label={`Time ${formatHour(hour)}`}>
+              <ItemIcon icon={isNight(hour) ? 'moon' : 'sun'} /> {formatHour(hour)}
+            </span>
+            <span className={styles.calendar}>
+              {t('{season} · Day {day}', { season: t(seasonOf(day)), day })}
+            </span>
+          </div>
+          {arrived && <ResourceBar />}
+          <Toasts />
         </div>
-        {playing && arrived && <ResourceBar />}
-        {playing && <Toasts />}
-        {playing && <NewerSaveNotice />}
-      </div>
+      )}
+      {/* Centred on the page (bottom on phones), above the notifications. */}
+      {playing && <NewerSaveNotice />}
 
       {playing && arrived && (
         <>
@@ -166,26 +199,31 @@ export function Hud() {
 
       {playing && <Settings />}
 
-      <div className={`${styles.panel} ${styles.bottomRight}`}>
-        <button onClick={() => engine?.iso.rotate(-1)} aria-label="Rotate left (Q)">
-          <ItemIcon icon="rotateLeft" />
-        </button>
-        <button onClick={() => engine?.iso.rotate(1)} aria-label="Rotate right (E)">
-          <ItemIcon icon="rotateRight" />
-        </button>
-        <button className={styles.zoomButton} onClick={() => engine?.iso.zoomBy(1.25)} aria-label="Zoom in">
-          <ItemIcon icon="plus" />
-        </button>
-        <button className={styles.zoomButton} onClick={() => engine?.iso.zoomBy(0.8)} aria-label="Zoom out">
-          <ItemIcon icon="minus" />
-        </button>
-      </div>
+      {playing && (
+        <div className={`${styles.panel} ${styles.bottomRight}`}>
+          <button onClick={() => engine?.iso.rotate(-1)} aria-label={t('Rotate left (Q)')}>
+            <ItemIcon icon="rotateLeft" />
+          </button>
+          <button onClick={() => engine?.iso.rotate(1)} aria-label={t('Rotate right (E)')}>
+            <ItemIcon icon="rotateRight" />
+          </button>
+          <button className={styles.zoomButton} onClick={() => engine?.iso.zoomBy(1.25)} aria-label={t('Zoom in')}>
+            <ItemIcon icon="plus" />
+          </button>
+          <button className={styles.zoomButton} onClick={() => engine?.iso.zoomBy(0.8)} aria-label={t('Zoom out')}>
+            <ItemIcon icon="minus" />
+          </button>
+        </div>
+      )}
 
       {playing && <Panels />}
       {playing && <SleepOverlay />}
-      <Onboarding />
+      {/* The start and welcome cards wait until the loading screen starts fading out. */}
+      {!loading && <Onboarding />}
+      {/* Privacy and the language, along the bottom of the start, account and welcome screens. */}
+      {!loading && !playing && <ScreenFooter />}
 
-      {(!ready || screen === 'loading') && <LoadingScreen />}
-    </>
+      {showLoading && <LoadingScreen worldReady={ready} leaving={!loading} />}
+    </Fragment>
   );
 }

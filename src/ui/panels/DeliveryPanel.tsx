@@ -1,5 +1,7 @@
 'use client';
 
+import { t } from '@/i18n';
+
 import { useGame } from '@/game/store';
 import { formatCost, parsePlantItem, type Cost } from '@/game/items';
 import { SPECIES } from '@/game/plants';
@@ -17,11 +19,11 @@ export function DeliveryPanel() {
   return (
     <Dialog title="Delivery box" onClose={() => useGame.setState({ panel: null })} wide>
       <p className={ui.p}>
-        Leave plants here and a buyer collects them from the road. <ItemIcon icon="coin" /> {coins} coins
+        {t('Leave plants here and a buyer collects them from the road.')} <ItemIcon icon="coin" /> {t('{n} coins', { n: coins })}
       </p>
       {plants.length === 0 ? (
         <p className={ui.p}>
-          You have no grown plants in your bag. At the potting table, choose “Put in bag” on a mature plant.
+          {t('You have no grown plants in your bag. At the potting table, choose “Put in bag” on a mature plant.')}
         </p>
       ) : (
         <ul className={ui.list}>
@@ -32,16 +34,16 @@ export function DeliveryPanel() {
               <li key={id} className={ui.card}>
                 <div className={ui.cardTitle}>
                   <span>
-                    <ItemIcon icon="potted" /> {sp.name}
+                    <ItemIcon icon="potted" /> {t(sp.name)}
                   </span>
                   <span>× {inventory[id]}</span>
                 </div>
                 <div className={ui.row}>
                   <button className={`${ui.text} ${ui.primary}`} onClick={() => sellPlant(species, 'coins')}>
-                    Sell for {sp.price} coins
+                    {t('Sell for {n} coins', { n: sp.price })}
                   </button>
                   <button className={ui.text} onClick={() => sellPlant(species, 'trade')}>
-                    Trade for {formatCost(sp.trade as Cost)}
+                    {t('Trade for {cost}', { cost: formatCost(sp.trade as Cost) })}
                   </button>
                 </div>
               </li>

@@ -132,7 +132,7 @@ The character carries a hammer, rod or pickaxe; the original axe was removed.
 
 ### UI text sizes scale with a setting
 
-**Decision:** all UI font sizes are `calc(Npx * var(--text-scale))`, set by the text size option (100/115/130%). Brightness is a separate option applied by the grade pass.
+**Decision:** all UI font sizes are `calc(Npx * var(--text-scale))`. The text size and brightness options were later removed from Settings, so `--text-scale` stays at 1 and brightness at its default; the variable is kept so a size option could come back without touching every style.
 
 **Why:** the brief's accessibility requirement (legible under gloomy lighting).
 

@@ -16,6 +16,8 @@ export const enum Mat {
 }
 
 const ROCK_BLOCK = 4; // rock cubes are 4 terrain voxels (half a tile) on a side
+/** Stone from shadow to highlight, for bevelled, speckled rock blocks. */
+const ROCK_TONES = [P.stoneDeep, P.stoneDark, P.stone, P.stoneLight, P.stonePale];
 const CHUNK = 64; // terrain columns per mesh chunk
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -298,17 +300,29 @@ export class Terrain {
     const j = (hash3(i, y, k) - 0.5) * 0.06;
 
     if (mat === Mat.Rock && y >= this.ground - 1) {
-      // Each half-tile block is one flat tone; moss caps the tops in soft patches.
+      // Half-tile stone blocks, as in the reference: each has its own tone, a lighter top course and
+      // a darker underside (a bevel), darker joints between blocks, a speckled grain, and moss that
+      // caps the tops in soft patches and runs a little way down the faces.
       const bi = Math.floor(i / ROCK_BLOCK);
-      const by = Math.floor(y / ROCK_BLOCK);
+      const ly = (((y - this.ground) % ROCK_BLOCK) + ROCK_BLOCK) % ROCK_BLOCK;
+      const by = Math.floor((y - this.ground) / ROCK_BLOCK);
       const bk = Math.floor(k / ROCK_BLOCK);
+      const lx = i % ROCK_BLOCK;
+      const lz = k % ROCK_BLOCK;
       const tone = hash3(bi, by, bk);
-      const base = tone < 0.33 ? P.stoneLight : tone < 0.75 ? P.stone : P.stoneDark;
-      if (depth <= 1) {
-        const moss = valueNoise2(x * 1.4, z * 1.4, 31) + j;
-        if (moss > 0.45) return depth === 0 ? P.moss : P.mossDark;
-      }
-      return base;
+      let level = tone < 0.3 ? 3 : tone < 0.75 ? 2 : 1; // index into ROCK_TONES
+      // A lighter top course on the faces (the tops already catch the light, so they keep the block's tone).
+      if (ly === ROCK_BLOCK - 1 && depth > 0) level++;
+      else if (ly === 0) level--; // shaded underside
+      if ((lx === 0 || lz === 0) && ly < ROCK_BLOCK - 1 && hash3(i, by, k + 77) < 0.55) level--; // joints
+      const grain = hash3(i, y, k);
+      if (grain < 0.09) level--;
+      else if (grain > 0.93) level++;
+      const moss = valueNoise2(x * 1.4, z * 1.4, 31) + j;
+      if (depth <= 1 && moss > 0.45) return depth === 0 ? (moss > 0.62 ? P.moss : P.mossDark) : P.mossDark;
+      // Moss creeping down the faces under the thicker patches.
+      if (depth <= 3 && moss > 0.6 && hash3(i, 41, k) < 0.5 + (moss - 0.6) * 2) return depth === 2 ? P.moss : P.mossDark;
+      return ROCK_TONES[Math.max(0, Math.min(ROCK_TONES.length - 1, level))];
     }
 
     if (depth === 0) {

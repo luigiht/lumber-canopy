@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BRIDGE } from '@/voxel/models/ground';
+import { BRIDGE, BRIDGE_PILLAR_TOP } from '@/voxel/models/ground';
+import { Lanterns, type LanternSpot } from '@/world/lanterns';
 import { IsoCamera } from './IsoCamera';
 import { DayNight } from './DayNight';
 import { Terrain } from '@/world/terrain';
@@ -25,7 +26,7 @@ import { Interior } from '@/world/interior';
 import { Otter } from '@/world/otter';
 import { INTERIOR_SPOTS, type Floor } from '@/config/interior';
 import { CABIN } from '@/config/cabin';
-import { ARRIVAL, GATE_X, TAXI_LANE, stationById } from '@/config/stations';
+import { ARRIVAL, GATE_X, GROUND_LANTERNS, TAXI_LANE, stationById } from '@/config/stations';
 import type { BuildState } from '@/game/store';
 import type { CabinSave } from '@/game/save';
 import type { ToolId } from '@/game/tools';
@@ -88,6 +89,7 @@ export class Engine {
   nav: NavGrid;
   readonly character: Character;
   readonly stations: Stations;
+  private readonly lanterns: Lanterns;
   private readonly marker = new TargetMarker();
   readonly cabin: Cabin;
   private headingToSite = false;
@@ -103,6 +105,11 @@ export class Engine {
   readonly otter: Otter;
   /** Everything outdoors; hidden while inside the cabin. */
   private readonly outside = new THREE.Group();
+  /**
+   * Everything placed or built in the valley (the cabin plot, benches, compost, delivery box, field,
+   * lanterns and the otter). Hidden on the intro screens, so the land waits empty for the player.
+   */
+  private readonly settled = new THREE.Group();
   readonly interior: Interior;
   private navOutside!: NavGrid;
   private inside = false;
@@ -182,13 +189,18 @@ export class Engine {
     this.nav = NavGrid.forWorld(this.terrain, this.props.instances, decks);
     const cabinY = this.terrain.heightAt(CABIN.x, CABIN.z);
     this.cabin = new Cabin(cabinY);
-    this.outside.add(this.cabin.group);
+    this.outside.add(this.settled);
+    this.settled.add(this.cabin.group);
     this.stations = new Stations(this.nav, voxelMaterial, cabinY);
     // Benches, the compost heap, the delivery box and the garden field are solid: paths (the player's and the otter's) go around them.
     for (const r of this.stations.footprints()) this.nav.blockRect(r);
+    this.lanterns = new Lanterns(voxelMaterial, this.lanternSpots());
+    this.settled.add(this.lanterns.group);
+    // Ground lanterns are small, but nobody walks through them.
+    for (const l of GROUND_LANTERNS) this.nav.blockRect({ minX: l.x - 0.1, maxX: l.x + 0.1, minZ: l.z - 0.1, maxZ: l.z + 0.1 });
     this.otter = this.createOtter(voxelMaterial);
-    this.outside.add(this.otter.group);
-    this.outside.add(this.stations.group);
+    this.settled.add(this.otter.group);
+    this.settled.add(this.stations.group);
     const [sx, sz] = this.nav.snap(ARRIVAL.spawn.x, ARRIVAL.spawn.z);
     this.character = new Character(this.nav, sx, sz, voxelMaterial);
     this.character.group.visible = false;
@@ -373,6 +385,11 @@ export class Engine {
 
   // ---- Player commands ------------------------------------------------------------------------
 
+  /** Intro screens show only the empty landscape: nothing built or placed yet, no otter. */
+  setIntroMode(on: boolean) {
+    this.settled.visible = !on;
+  }
+
   /** While on, the player can't cross to the cabin side of the river. */
   setGate(on: boolean) {
     this.gate = on;
@@ -531,6 +548,7 @@ export class Engine {
     if (here || !this.character.walking) this.headingToSite = false;
     const working = cabin.phase === 'building' && here && !waiting;
     cabin.update(dt, this.time, this.dayNight.nightFactor, working, this.buildSpeed);
+    this.lanterns.update(this.dayNight.nightFactor);
     if (this.task) this.character.setWorkTarget(this.task.face, this.task.mode);
     else this.character.setWorkTarget(working ? [CABIN.x, CABIN.z] : null);
 
@@ -636,6 +654,23 @@ export class Engine {
   }
 
   // ---- Input ----------------------------------------------------------------------------------
+
+  /**
+   * Lanterns out in the world: one on each of the bridge's four stone pillars (the downstream one at
+   * each end also casts light), and the stake lanterns by the benches and the garden field.
+   */
+  private lanternSpots(): LanternSpot[] {
+    const spots: LanternSpot[] = [];
+    for (const b of this.props.instances.filter((p) => p.model === 'bridge')) {
+      const hx = (BRIDGE.length / 2 - 2) / 16; // pillar centres, 2 voxels in from each end
+      const hz = (BRIDGE.width / 2 - 1.5) / 16;
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1])
+          spots.push({ x: b.x + sx * hx, y: b.y + BRIDGE_PILLAR_TOP / 16, z: b.z + sz * hz, kind: 'pillar', light: sz === 1 });
+    }
+    for (const l of GROUND_LANTERNS) spots.push({ x: l.x, y: this.terrain.heightAt(l.x, l.z), z: l.z, kind: 'stake', light: l.light });
+    return spots;
+  }
 
   /** A click on a station walks to it; anywhere else walks to that ground point. */
   private onTap(clientX: number, clientY: number) {

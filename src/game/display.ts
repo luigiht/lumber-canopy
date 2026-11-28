@@ -1,33 +1,22 @@
 import { useGame, type Display } from './store';
 
-/* Brightness and text size: a per-device preference, kept in this browser (not in the save). */
+/*
+ * Brightness and text size. There are no display settings any more, so the game always uses the
+ * defaults; a choice saved in this browser by an older version is cleared so it can't linger.
+ */
 
 const KEY = 'lc.display';
 
-export function applyDisplay(display: Display) {
+function applyDisplay(display: Display) {
   useGame.getState().engine?.setBrightness(display.brightness);
   document.documentElement.style.setProperty('--text-scale', String(display.textScale));
 }
 
 export function loadDisplay() {
-  let display = useGame.getState().display;
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) display = { ...display, ...(JSON.parse(raw) as Partial<Display>) };
+    localStorage.removeItem(KEY);
   } catch {
-    // Use defaults.
+    // Storage blocked: nothing saved to clear.
   }
-  useGame.setState({ display });
-  applyDisplay(display);
-}
-
-export function setDisplay(patch: Partial<Display>) {
-  const display = { ...useGame.getState().display, ...patch };
-  useGame.setState({ display });
-  applyDisplay(display);
-  try {
-    localStorage.setItem(KEY, JSON.stringify(display));
-  } catch {
-    // Not saved; still applied for this visit.
-  }
+  applyDisplay(useGame.getState().display);
 }

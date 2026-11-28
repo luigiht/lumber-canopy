@@ -273,6 +273,16 @@
     0 1px 0 var(--wood-darker);
 }
 
+/* Disabled (for example, not enough materials): faded and flat, with no hover or press. */
+.panel button:disabled,
+.panel button:disabled:hover,
+.panel button:disabled:active {
+  cursor: not-allowed;
+  opacity: 0.45;
+  filter: saturate(0.4);
+  transform: none;
+}
+
 /* Selected option: honey-amber wood, pressed in. */
 .panel button.active {
   color: var(--wood-darker);
@@ -418,9 +428,21 @@
   overflow: hidden;
 }
 
-.loadingBackground {
-  z-index: -2;
-  object-fit: cover;
+.loading {
+  background: #161a18;
+  transition: background-color 1000ms ease;
+}
+
+/* The world is built: the dark backdrop gives way to the live, empty valley behind the tint. */
+.loadingOverWorld {
+  background-color: transparent;
+}
+
+/* Loading is done: the screen fades out (see LOADING_FADE_MS in Hud.tsx). */
+.loadingLeaving {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 900ms ease;
 }
 
 /* Darken around the logo so it and the text stay readable on any part of the picture. */
@@ -499,7 +521,7 @@
 
 /*
  * Phones and small tablets. The bottom of the screen is one row: tools bottom-left, rotate
- * bottom-right (stacked above the tools on narrow portrait screens). Panels sit above that row.
+ * bottom-right, side by side even on narrow portrait screens. Panels sit above that row.
  */
 @media (max-width: 900px) {
   .topLeftStack {
@@ -532,9 +554,17 @@
   }
 }
 
+/* Narrow portrait phones: rotate stays on the bottom row, beside the tools. */
 @media (max-width: 459px) {
   .bottomRight {
-    bottom: 80px;
+    right: 8px;
+    bottom: 8px;
+    gap: 3px;
+    padding: 5px;
+  }
+  .bottomRight button {
+    min-width: 36px;
+    height: 36px;
   }
 }
 

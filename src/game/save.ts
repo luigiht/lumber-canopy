@@ -67,6 +67,8 @@ export interface SaveState {
   /** Seeds fed to the river otter (friendship comes from this, see game/otter.ts). */
   otter: { feeds: number };
   savedAt: string;
+  /** Real time spent playing, in seconds (counted while the game is open and visible). */
+  playSeconds?: number;
   /** Which browser or device wrote this save, so a newer save from another one can be noticed. */
   device?: string;
 }
@@ -98,11 +100,31 @@ export function newGameState(): SaveState {
   };
 }
 
+/**
+ * The display spots used to be 4 porch + 9 garden + 10 inside (23). The garden spots are gone, so
+ * old saves drop them (keeping porch and inside plants in place) and their plants go back in the bag.
+ */
+const OLD_SLOT_COUNT = 23;
+const OLD_GARDEN = { from: 4, count: 9 };
+
+function migrateGardenSpots(s: Partial<SaveState>): Partial<SaveState> {
+  const decor = s.decor;
+  if (!Array.isArray(decor) || decor.length !== OLD_SLOT_COUNT) return s;
+  const garden = decor.slice(OLD_GARDEN.from, OLD_GARDEN.from + OLD_GARDEN.count);
+  const inventory = { ...(s.inventory ?? {}) };
+  for (const sp of garden) if (sp && SPECIES_IDS.includes(sp)) inventory[`plant:${sp}`] = (inventory[`plant:${sp}`] ?? 0) + 1;
+  return {
+    ...s,
+    inventory,
+    decor: [...decor.slice(0, OLD_GARDEN.from), ...decor.slice(OLD_GARDEN.from + OLD_GARDEN.count)],
+  };
+}
+
 /** Fills in anything missing from an older or partial save so the game never reads undefined. */
 export function normalizeSave(raw: unknown): SaveState | null {
   if (!raw || typeof raw !== 'object') return null;
   const base = newGameState();
-  const s = raw as Partial<SaveState>;
+  const s = migrateGardenSpots(raw as Partial<SaveState>);
   const fit = <T,>(arr: T[] | undefined, fallback: T[]) => fallback.map((f, i) => arr?.[i] ?? f);
   return {
     ...base,
@@ -124,6 +146,7 @@ export function normalizeSave(raw: unknown): SaveState | null {
     tutorial: { ...base.tutorial, ...s.tutorial },
     stats: { ...base.stats, ...s.stats },
     otter: { feeds: Math.max(0, Number(s.otter?.feeds) || 0) },
+    playSeconds: Math.max(0, Number(s.playSeconds) || 0),
   };
 }
 

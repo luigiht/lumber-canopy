@@ -1,5 +1,7 @@
 'use client';
 
+import { t } from '@/i18n';
+
 import { useGame } from '@/game/store';
 import { slotPlace } from '@/config/stations';
 import { parsePlantItem } from '@/game/items';
@@ -9,7 +11,7 @@ import { Dialog } from '../Dialog';
 import { ItemIcon } from '../ItemIcon';
 import ui from '../ui.module.css';
 
-/** A plant spot inside the cabin: choose a grown plant for it, or pick up the one that's there. */
+/** A plant spot (on the porch or inside the cabin): choose a grown plant for it, or pick up the one that's there. */
 export function PlacePanel() {
   const slot = useGame((s) => s.placeSlot);
   const decor = useGame((s) => s.decor);
@@ -20,39 +22,39 @@ export function PlacePanel() {
   const plants = Object.keys(inventory).filter((id) => parsePlantItem(id)?.kind === 'plant' && inventory[id] > 0);
 
   return (
-    <Dialog title={`${slotPlace(slot)} plant spot`} onClose={close}>
+    <Dialog title={t('{place} plant spot', { place: t(slotPlace(slot)) })} onClose={close}>
       {current ? (
         <div className={ui.spread}>
           <span className={ui.p}>
-            <ItemIcon icon="potted" /> {SPECIES[current].name} lives here.
+            <ItemIcon icon="potted" /> {t('{name} lives here.', { name: t(SPECIES[current].name) })}
           </span>
           <button className={ui.text} onClick={() => pickUpPlant(slot)}>
-            Pick up
+            {t('Pick up')}
           </button>
         </div>
       ) : plants.length === 0 ? (
         <p className={ui.p}>
-          You have no grown plants in your bag. Grow one at the potting table, then choose “Put in bag” when it’s mature.
+          {t('You have no grown plants in your bag. Grow one at the potting table, then choose “Put in bag” when it’s mature.')}
         </p>
       ) : (
         <>
-          <p className={ui.p}>Which plant should go here?</p>
+          <p className={ui.p}>{t('Which plant should go here?')}</p>
           <ul className={ui.list}>
             {plants.map((id) => {
               const species = parsePlantItem(id)!.species;
               return (
                 <li key={id} className={ui.spread}>
                   <span>
-                    <ItemIcon icon="potted" /> {SPECIES[species].name} × {inventory[id]}
+                    <ItemIcon icon="potted" /> {t(SPECIES[species].name)} × {inventory[id]}
                   </span>
                   <button
                     className={`${ui.text} ${ui.primary}`}
                     onClick={() => {
-                      placePlant(species, undefined, slot);
+                      placePlant(species, slot);
                       close();
                     }}
                   >
-                    Place here
+                    {t('Place here')}
                   </button>
                 </li>
               );

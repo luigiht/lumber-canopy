@@ -1,9 +1,11 @@
 'use client';
 
+import { t } from '@/i18n';
+
 import { useGame } from '@/game/store';
 import { formatCost } from '@/game/items';
 import { MAX_TOOL_LEVEL, TOOLS, TOOL_IDS } from '@/game/tools';
-import { POT_COST, canAfford, craftPot, missingFor, upgradeTool } from '@/game/actions';
+import { POT_COST, canAfford, count, craftPot, missingFor, upgradeTool } from '@/game/actions';
 import { ItemIcon } from '../ItemIcon';
 import { Dialog, Section } from '../Dialog';
 import ui from '../ui.module.css';
@@ -12,11 +14,9 @@ import ui from '../ui.module.css';
 export function WorkbenchPanel() {
   const tools = useGame((s) => s.tools);
   useGame((s) => s.inventory); // re-render when materials change
-  const coins = useGame((s) => s.coins);
 
   return (
     <Dialog title="Workbench" onClose={() => useGame.setState({ panel: null })} wide>
-      <p className={ui.p}><ItemIcon icon="coin" /> {coins} coins</p>
       <Section title="Upgrade tools">
         <ul className={ui.list}>
           {TOOL_IDS.map((id) => {
@@ -31,32 +31,32 @@ export function WorkbenchPanel() {
                   <span>
                     <span className={ui.icon}>
                       <ItemIcon icon={tool.icon} />
-                    </span> {tool.name}
+                    </span> {t(tool.name)}
                   </span>
                   <span>
-                    Level {level} of {MAX_TOOL_LEVEL}
+                    {t('Level {n} of {max}', { n: level, max: MAX_TOOL_LEVEL })}
                   </span>
                 </div>
-                <p className={ui.note}>Now: {tool.effects[level - 1]}</p>
+                <p className={ui.note}>{t('Now: {effect}', { effect: t(tool.effects[level - 1]) })}</p>
                 {cost ? (
                   <>
-                    <p className={ui.note}>Next: {tool.effects[level]}</p>
-                    <div className={ui.spread}>
+                    <p className={ui.note}>{t('Next: {effect}', { effect: t(tool.effects[level]) })}</p>
+                    <div className={ui.costRow}>
                       <span className={`${ui.small} ${canAfford(cost) ? ui.good : ui.warn}`}>
                         {formatCost(cost)}
-                        {!canAfford(cost) && ` (need ${formatCost(missing)} more)`}
+                        {!canAfford(cost) && ` ${t('(need {cost} more)', { cost: formatCost(missing) })}`}
                       </span>
                       <button
                         className={`${ui.text} ${canAfford(cost) ? ui.primary : ''}`}
                         onClick={() => upgradeTool(id)}
                         disabled={!canAfford(cost)}
                       >
-                        Upgrade
+                        {t('Upgrade')}
                       </button>
                     </div>
                   </>
                 ) : (
-                  <p className={`${ui.note} ${ui.good}`}>Fully upgraded.</p>
+                  <p className={`${ui.note} ${ui.good}`}>{t('Fully upgraded.')}</p>
                 )}
               </li>
             );
@@ -64,14 +64,33 @@ export function WorkbenchPanel() {
         </ul>
       </Section>
       <Section title="Make">
-        <div className={ui.spread}>
-          <span className={ui.p}>
-            <ItemIcon icon="pot" /> Planter pot <span className={ui.muted}>· {formatCost(POT_COST)}</span>
-          </span>
-          <button className={ui.text} onClick={craftPot} disabled={!canAfford(POT_COST)}>
-            Make pot
-          </button>
-        </div>
+        <ul className={ui.list}>
+          <li className={ui.card}>
+            <div className={ui.cardTitle}>
+              <span>
+                <span className={ui.icon}>
+                  <ItemIcon icon="pot" />
+                </span>{' '}
+                {t('Planter pot')}
+              </span>
+              <span>{t('You have {n}', { n: count('pot') })}</span>
+            </div>
+            <p className={ui.note}>{t('Every plant on the potting table needs one.')}</p>
+            <div className={ui.costRow}>
+              <span className={`${ui.small} ${canAfford(POT_COST) ? ui.good : ui.warn}`}>
+                {formatCost(POT_COST)}
+                {!canAfford(POT_COST) && ` ${t('(need {cost} more)', { cost: formatCost(missingFor(POT_COST)) })}`}
+              </span>
+              <button
+                className={`${ui.text} ${canAfford(POT_COST) ? ui.primary : ''}`}
+                onClick={craftPot}
+                disabled={!canAfford(POT_COST)}
+              >
+                {t('Make pot')}
+              </button>
+            </div>
+          </li>
+        </ul>
       </Section>
     </Dialog>
   );

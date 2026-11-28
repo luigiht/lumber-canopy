@@ -7,7 +7,8 @@ import type { StageId } from '@/config/cabin';
  * The starter cabin, after the cozy forest cabin asset sheets (context/images/cabin), in 1/16-tile
  * voxels: a stone-block foundation, board-and-batten walls with honey timber framing, a steep slate
  * gable roof with a dormer, an outside stone chimney, a wrap-around porch on stone piers with
- * balustered railings, flower boxes, ivy, lanterns and a lamp post, and a woodpile under a lean-to.
+ * balustered railings, flower boxes, ivy, lanterns (on the porch and small stake lanterns around
+ * the cabin), and a woodpile under a lean-to.
  * Every build stage is its own model in one shared grid, so the stages line up and can be revealed
  * one after another. Glass is kept separate so windows can glow at night.
  */
@@ -16,7 +17,7 @@ const W = 64; // body width (x)
 const D = 80; // body depth (z)
 const OX = 12; // body starts here in x (room for the chimney and woodpile on -x)
 const OZ = 4; // body starts here in z (room for the back roof overhang)
-const SX = OX + W + 8; // room for the lamp post on +x
+const SX = OX + W + 8; // room for the lanterns on +x
 const SZ = OZ + D + 32;
 const SY = 96;
 const C = OX + W / 2 - 0.5; // ridge line x
@@ -35,6 +36,13 @@ export const CABIN_PIVOT = { x: OX + W / 2, y: 0, z: OZ + D / 2 };
 
 /** Height of the porch deck and the cabin floor, in tiles (where porch plants stand). */
 export const CABIN_DECK_Y = WALL0 / 16;
+/**
+ * Hanging planters on the porch's front railing, relative to the cabin's ground and pivot (tiles):
+ * `y` is a planter's base (the handrail, WALL0 + 10, sits 6 voxels above it, under the hooks) and `z`
+ * the planter model's pivot, 5 voxels out from the railing's inner face (z = OZ + D + 22; the railing
+ * is two voxels deep and sits at the model's z 4..5).
+ */
+export const CABIN_RAIL_PLANTER = { y: (WALL0 + 10 - 6) / 16, z: (OZ + D + 22 + 5 - (OZ + D / 2)) / 16 };
 
 export interface CabinParts {
   /** Solid voxels per stage. */
@@ -47,6 +55,8 @@ export interface CabinParts {
   chimneyTop: { x: number; y: number; z: number };
   /** Front door centre at porch height, in voxels relative to the pivot. */
   door: { x: number; y: number; z: number };
+  /** Stake lanterns that cast light at night (glass centre), in voxels relative to the pivot. */
+  lanterns: { x: number; y: number; z: number }[];
 }
 
 const STONE_TONES = [P.stoneLight, P.stone, P.stone, P.stoneDark];
@@ -343,15 +353,25 @@ export function cabin(): CabinParts {
   // Doormat in front of the door.
   box(porch, dx0, DECK, pz0, dx1, DECK, pz0 + 3, (x, _y, z) => ((x + z) % 2 === 0 ? P.mat : P.matDark));
 
-  // Lamp post by the steps: a stone base, a dark post, an arm and a hanging lantern.
-  const lpx = OX + W + 5;
-  const lpz = pz1 + 4;
-  box(porch, lpx - 1, 0, lpz - 1, lpx + 2, 1, lpz + 2, stone);
-  box(porch, lpx, 2, lpz, lpx + 1, 34, lpz + 1, P.walnutDark);
-  box(porch, lpx - 5, 33, lpz, lpx - 1, 34, lpz + 1, P.walnutDark);
-  box(porch, lpx - 5, 31, lpz, lpx - 4, 32, lpz + 1, P.charcoal);
-  box(glassPorch, lpx - 5, 27, lpz, lpx - 4, 30, lpz + 1, 0xffffff);
-  box(porch, lpx - 5, 26, lpz, lpx - 4, 26, lpz + 1, P.charcoal);
+  // Small stake lanterns around the cabin, for pools of light at night: a stone foot, a short iron
+  // post and a little glass cage that glows like the windows.
+  const lanterns: { x: number; y: number; z: number }[] = [];
+  const lantern = (x0: number, z0: number, light: boolean) => {
+    box(porch, x0, 0, z0, x0 + 2, 1, z0 + 2, (x, y, z) => (y === 1 && (x + z) % 2 ? P.stoneLight : P.stone));
+    box(porch, x0 + 1, 2, z0 + 1, x0 + 1, 5, z0 + 1, P.charcoalDark);
+    box(porch, x0, 6, z0, x0 + 2, 6, z0 + 2, P.charcoal); // base plate
+    for (const [cx, cz] of [[x0, z0], [x0 + 2, z0], [x0, z0 + 2], [x0 + 2, z0 + 2]]) box(porch, cx, 7, cz, cx, 9, cz, P.charcoal);
+    box(glassPorch, x0, 7, z0, x0 + 2, 9, z0 + 2, 0xffffff);
+    box(porch, x0, 10, z0, x0 + 2, 10, z0 + 2, P.charcoalDark); // cap
+    put(porch, x0 + 1, 11, z0 + 1, P.charcoal);
+    if (light) lanterns.push({ x: x0 + 1.5 - CABIN_PIVOT.x, y: 8, z: z0 + 1.5 - CABIN_PIVOT.z });
+  };
+  lantern(gap0 - 4, pz1 + 6, false); // either side of the steps, under the porch light
+  lantern(gap1 + 2, pz1 + 6, false);
+  lantern(px0 - 4, pz1 + 1, true); // the porch's front corners
+  lantern(px1 + 2, pz1 + 1, true);
+  lantern(OX - 11, OZ + 46, true); // by the woodpile and chopping stump
+  lantern(OX + W + 3, OZ + 44, true); // along the right side
 
   // Ivy climbing the front corners and the +x side, thickest near the ground and under the eaves.
   const ivy = (u: number, y: number, salt: number) => {
@@ -459,5 +479,6 @@ export function cabin(): CabinParts {
     plot,
     chimneyTop: { x: (chx0 + chx1) / 2 + 0.5 - CABIN_PIVOT.x, y: chTop + 1, z: (chz0 + chz1) / 2 + 0.5 - CABIN_PIVOT.z },
     door: { x: C + 0.5 - CABIN_PIVOT.x, y: DECK, z: pz0 + 3 - CABIN_PIVOT.z },
+    lanterns,
   };
 }

@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/i18n';
 
 import { useEffect, useRef } from 'react';
 import { Engine } from '@/engine/Engine';
@@ -30,7 +31,7 @@ export default function Game() {
         tutorialEvent('move');
         if (useGame.getState().fishing) stopFishing();
       },
-      onGate: () => toast('Finish the quick tutorial (or skip it) before crossing the bridge.', 'warn'),
+      onGate: () => toast(t('Finish the quick tutorial (or skip it) before crossing the bridge.'), 'warn'),
       onArrivalDone,
       onArea: (inside, floor) => useGame.setState({ inside, floor, panel: null }),
       onTaskCancel: () => {
@@ -38,6 +39,8 @@ export default function Game() {
       },
     });
     engine.setSpeed(SPEEDS[useGame.getState().speedIndex].hoursPerSec);
+    // Until play starts (loading, start, account and welcome screens), the valley stands empty.
+    engine.setIntroMode(useGame.getState().screen !== 'playing');
     useGame.setState({ engine, ready: true });
     loadDisplay();
     // Handy for debugging from the console.
@@ -57,6 +60,7 @@ export default function Game() {
     };
     syncWorld();
     const unsubscribe = useGame.subscribe((s, prev) => {
+      if (s.screen !== prev.screen) engine.setIntroMode(s.screen !== 'playing');
       if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.elapsed !== prev.elapsed || s.build.phase !== prev.build.phase)
         syncWorld();
     });

@@ -2,20 +2,63 @@ import { PALETTE as P } from '../palette';
 import { VoxelModel } from '../VoxelModel';
 import { hash3 as hash, irange, range, type Rng } from '../rng';
 
-/** Stacked, mossy stone cubes with darker seams, as in the reference boulder clusters. */
+/** Stone from shadow to highlight, for bevelled, speckled blocks. */
+const STONE_TONES = [P.stoneDeep, P.stoneDark, P.stone, P.stoneLight, P.stonePale];
+
+/**
+ * A weathered stone block, after the reference's riverside rocks: rounded corners, a sunlit top and
+ * shaded underside, a speckled grain, a crack or two down the faces, a moss cap that drips over the
+ * edges, and now and then a tuft of grass growing on top.
+ */
 function stoneBlock(m: VoxelModel, x0: number, y0: number, z0: number, s: number, salt: number) {
-  const base = [P.stone, P.stoneLight, P.stoneDark][salt % 3];
-  for (let y = y0; y < y0 + s; y++)
-    for (let z = z0; z < z0 + s; z++)
-      for (let x = x0; x < x0 + s; x++) {
-        // One flat tone per block with a mossy cap; ink outlines supply the edges.
-        let col: number = base;
-        const top = y0 + s - 1;
-        const moss = Math.sin((x - x0) * 0.9 + salt) + Math.cos((z - z0) * 0.8 + salt * 0.5);
-        if (y === top && moss > -0.6) col = P.moss;
-        else if (y === top - 1 && moss > 0.9) col = P.mossDark;
+  const x1 = x0 + s - 1;
+  const y1 = y0 + s - 1;
+  const z1 = z0 + s - 1;
+  const baseLevel = 1 + (salt % 3); // 1..3
+  // One or two cracks, each a short run down a face.
+  const cracks = [0, 1].slice(0, 1 + (salt % 2)).map((n) => ({
+    face: (salt + n) % 2, // 0: the +z face, 1: the +x face
+    at: 2 + ((salt * 7 + n * 5) % Math.max(1, s - 4)),
+    from: y1 - 1 - ((salt + n) % 2),
+    len: 2 + ((salt >> 2) % 3),
+  }));
+  const mossAt = (x: number, z: number) => Math.sin((x - x0) * 0.9 + salt) + Math.cos((z - z0) * 0.8 + salt * 0.5);
+  for (let y = y0; y <= y1; y++)
+    for (let z = z0; z <= z1; z++)
+      for (let x = x0; x <= x1; x++) {
+        const ex = x === x0 || x === x1;
+        const ez = z === z0 || z === z1;
+        const ey = y === y0 || y === y1;
+        // Rounded: no corner voxels, and the vertical edges are chipped here and there.
+        if (ex && ez && ey) continue;
+        if (ex && ez && hash(x, y, z + salt) < 0.35) continue;
+        let level = baseLevel;
+        if (y === y1) level++;
+        else if (y === y0) level--;
+        if (ex && ez) level++; // edges catch the light
+        const g = hash(x + salt, y, z);
+        if (g < 0.1) level--;
+        else if (g > 0.92) level++;
+        let col: number = STONE_TONES[Math.max(0, Math.min(STONE_TONES.length - 1, level))];
+        for (const c of cracks) {
+          const onFace = c.face === 0 ? z === z1 && x === c.at + x0 - 2 : x === x1 && z === c.at + z0 - 2;
+          if (onFace && y <= c.from && y > c.from - c.len) col = P.stoneDeep;
+        }
+        const moss = mossAt(x, z);
+        if (y === y1 && moss > -0.6) col = moss > 0.6 ? P.moss : P.mossDark;
+        else if (y === y1 - 1 && moss > 0.6 && (ex || ez)) col = P.mossDark; // over the edge
+        else if (y === y1 - 2 && moss > 1.2 && (ex || ez) && hash(x, y, z) < 0.6) col = P.moss; // a drip
         m.grid.set(x, y, z, col);
       }
+  // A tuft or two of grass in the moss on top.
+  for (let n = 0; n < 2; n++) {
+    if (hash(salt, n, 3) > 0.55) continue;
+    const tx = x0 + 2 + Math.floor(hash(salt, n, 4) * (s - 4));
+    const tz = z0 + 2 + Math.floor(hash(salt, n, 5) * (s - 4));
+    const h = 1 + Math.floor(hash(salt, n, 6) * 3);
+    for (let y = y1 + 1; y <= y1 + h; y++) m.grid.set(tx, y, tz, y === y1 + h ? P.grassLight : P.grass);
+    if (hash(salt, n, 7) < 0.5) m.grid.set(tx + 1, y1 + 1, tz, P.grassDark);
+  }
 }
 
 export function boulderCluster(rng: Rng, footprint = 30): VoxelModel {
@@ -131,8 +174,8 @@ export const BRIDGE = {
 
 /**
  * Timber footbridge on stone abutments. Long axis along X. A gently arched plank deck rests on two
- * stringers, carried mid-river by two braced trestle bents. Stone pillars mark each end (a lantern on
- * the cabin side), and railings with posts, a handrail and a mid rail run between them.
+ * stringers, carried mid-river by two braced trestle bents. Stone pillars mark each end (each topped
+ * by a lantern, see world/lanterns.ts), and railings with posts, a handrail and a mid rail run between them.
  */
 export function bridge(): VoxelModel {
   const { length: L, width: W, sink: S, arch: ARCH } = BRIDGE;
@@ -222,16 +265,6 @@ export function bridge(): VoxelModel {
           }
       m.box(px, top + 1, pz, px + PIL - 1, top + 1, pz + 2, (x, _y, z) => (hash(x, 3, z) < 0.25 ? P.moss : P.stoneLight)); // capstone
     }
-  // A lantern on the cabin-side (west) pillar, facing the path.
-  {
-    const lz = W - 2;
-    const ly = deckY(0) + 11;
-    m.box(1, ly, lz - 1, 2, ly, lz, P.charcoal);
-    m.box(1, ly + 1, lz - 1, 2, ly + 2, lz, P.amber);
-    m.box(1, ly + 3, lz - 1, 2, ly + 3, lz, P.charcoal);
-    m.set(1, ly + 4, lz - 1, P.charcoalDark);
-  }
-
   // Railings between the pillars: posts bolted to the stringers' outside, a handrail and a mid rail.
   const posts: number[] = [];
   for (let x = PIL + 4; x < L - PIL - 4; x += 9) posts.push(x);
@@ -248,4 +281,29 @@ export function bridge(): VoxelModel {
     }
   }
   return m;
+}
+
+/** Height of a bridge pillar's top (where its lantern sits) above the bridge's anchor, in voxels. */
+export const BRIDGE_PILLAR_TOP = 2 + 9 + 2; // planks 2 above the bank, pillar 9 above them, then the capstone
+
+/**
+ * A small lantern: an iron cage with a cap, on a short iron post and stone foot ('stake') or sitting
+ * straight on a pillar ('pillar'). The glass is a separate model so it can glow at night.
+ */
+export function lantern(kind: 'stake' | 'pillar'): { body: VoxelModel; glass: VoxelModel } {
+  const lift = kind === 'stake' ? 6 : 0;
+  const H = lift + 6;
+  const body = new VoxelModel(3, H, 3);
+  const glass = new VoxelModel(3, H, 3);
+  if (kind === 'stake') {
+    body.box(0, 0, 0, 2, 1, 2, (x, y, z) => (y === 1 && (x + z) % 2 ? P.stoneLight : P.stone));
+    body.box(1, 2, 1, 1, 5, 1, P.charcoalDark);
+  }
+  body.box(0, lift, 0, 2, lift, 2, P.charcoal); // base plate
+  for (const [x, z] of [[0, 0], [2, 0], [0, 2], [2, 2]]) body.box(x, lift + 1, z, x, lift + 3, z, P.charcoal);
+  glass.box(0, lift + 1, 0, 2, lift + 3, 2, 0xffffff);
+  for (const [x, z] of [[0, 0], [2, 0], [0, 2], [2, 2]]) for (let y = lift + 1; y <= lift + 3; y++) glass.grid.clear(x, y, z);
+  body.box(0, lift + 4, 0, 2, lift + 4, 2, P.charcoalDark); // cap
+  body.set(1, lift + 5, 1, P.charcoal);
+  return { body, glass };
 }
