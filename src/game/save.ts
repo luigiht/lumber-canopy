@@ -67,6 +67,8 @@ export interface SaveState {
   /** Seeds fed to the river otter (friendship comes from this, see game/otter.ts). */
   otter: { feeds: number };
   savedAt: string;
+  /** Which browser or device wrote this save, so a newer save from another one can be noticed. */
+  device?: string;
 }
 
 export function newGameState(): SaveState {

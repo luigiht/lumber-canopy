@@ -311,6 +311,30 @@
   z-index: 7;
 }
 
+.updateBackdrop {
+  position: fixed;
+  z-index: 1000;
+}
+
+.updatePanel {
+  position: relative;
+  width: min(380px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.saveNotice {
+  left: 50%;
+  top: 72px;
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 20;
+}
+
 .fishBar {
   position: relative;
   height: 26px;
@@ -399,6 +423,27 @@
   font-family: var(--font-body) !important;
   -webkit-font-smoothing: antialiased;
   cursor: pointer;
+}
+
+.plainLink {
+  margin-left: auto;
+  padding: 4px 2px;
+  font-family: var(--font-title);
+  font-size: calc(15px * var(--text-scale, 1));
+  -webkit-font-smoothing: none;
+  color: var(--parchment);
+  text-decoration: none;
+}
+
+.plainLink:hover {
+  color: var(--amber);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.plainLink:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
 }
 
 .link:focus-visible {

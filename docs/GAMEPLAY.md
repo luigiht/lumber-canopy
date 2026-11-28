@@ -32,7 +32,7 @@ The numbers below are the current values. Where each one lives is noted so this 
 
 ### Fishing (bridge)
 
-Only floating debris: no fish are ever caught. A marker sweeps across a bar; stop it inside the green zone (Space, click or tap) to land a catch.
+Only floating debris: no fish are ever caught. A marker sweeps across a bar; stop it inside the green zone (Space, click or tap) to land a catch. Walking away from the spot (by any means) closes the minigame.
 
 | Rod level | Catch zone | Rare chance | Extra per catch | Recast wait |
 | --- | --- | --- | --- | --- |
@@ -189,7 +189,11 @@ The otter's rare finds favour seeds (weight 3 each vs 1 for cuttings), so it som
 - **Sign in:** a wrong email or password gets one generic error, so it doesn't reveal which accounts exist.
 - **Forgotten password:** a reset link by email (online mode only).
 - **Email confirmation (online):** when it's on, the player can play straight away. Progress is kept in the browser until they confirm and sign in, then moved to their account.
-- **When it saves:** shortly after any meaningful change, every 30 seconds, and when the tab is hidden or closed.
+- **When it saves:** about 1.5 seconds after any change to progress, every 10 seconds (position and clock), and when the tab is hidden, closed or comes back online. Online, every save goes to the account, with a copy kept in the browser in case the connection drops.
+- **Offline:** with no connection, saves go to the browser and Settings says so. As soon as the connection is back, the game checks the account for a newer save from another device, then syncs. Opening the game while the account can't be reached carries on from the browser's copy.
+- **Updates:** when a new version is deployed, an overlay covers the game, saves it, and asks the player to reload (checked every two minutes and whenever the tab regains focus).
+- **Other devices:** each save records which browser made it. When the tab regains focus, and every minute, the game checks the account; if another device saved more recently, saving pauses and the player picks **Load the newer game** or **Keep playing this one**.
+- **Settings → Account** shows when the game was last saved and where (to the account, or in this browser only). Saving is automatic; there is no save button.
 - **Returning players** see a summary first: cabin stage, plants, times propagated, tool levels and coins.
 - **Settings → Account** (the last section) offers **Log out**, **Delete account** (permanent) and a link to the Privacy page. Both buttons also show for players still waiting to confirm their email; for them, Delete removes the progress kept in the browser.
 

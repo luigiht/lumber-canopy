@@ -107,7 +107,12 @@ interface GameState extends Progress {
   loaded: SaveState | null;
   /** Signed up but waiting on email confirmation: playing, saved in this browser for now. */
   pendingEmail: string | null;
-  saving: 'idle' | 'saving' | 'error';
+  /** 'offline': no connection, so saves wait in this browser and sync once it's back. */
+  saving: 'idle' | 'saving' | 'error' | 'offline';
+  /** The latest save that landed, and where: the online account (any device) or only this browser. */
+  lastSave: { at: string; where: 'account' | 'browser' } | null;
+  /** A newer save made on another device; saving pauses until the player picks one. */
+  newerSave: SaveState | null;
   panel: Panel;
   /** Inside the cabin, and on which floor (0 ground, 1 bedroom loft). */
   inside: boolean;
@@ -164,6 +169,8 @@ export const useGame = create<GameState>(() => ({
   loaded: null,
   pendingEmail: null,
   saving: 'idle',
+  lastSave: null,
+  newerSave: null,
   panel: null,
   inside: false,
   floor: 0,

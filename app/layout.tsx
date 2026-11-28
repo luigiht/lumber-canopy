@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { DM_Sans } from 'next/font/google';
 import { SITE, SITE_URL } from '@/config/site';
+import { UpdateOverlay } from '@/ui/UpdateOverlay';
 import './globals.css';
 
 /** Pixelta: the game's display pixel font, for headings and buttons (calls to action). */
@@ -61,7 +62,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang={SITE.language} className={`${pixelta.variable} ${bodyFont.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <UpdateOverlay />
+      </body>
     </html>
   );
 }

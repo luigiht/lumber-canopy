@@ -14,6 +14,18 @@ const set = useGame.setState;
 const PENDING = 'lc.pending';
 /** Latest save for an online account, kept locally so closing the tab never loses progress. */
 const backupKey = (id: string) => `lc.backup.${id}`;
+/** A random id for this browser, stamped on each save to tell devices apart. */
+const DEVICE_KEY = 'lc.device';
+let deviceId = '';
+function thisDevice() {
+  if (deviceId) return deviceId;
+  deviceId = readJSON<string>(DEVICE_KEY) ?? '';
+  if (!deviceId) {
+    deviceId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    writeJSON(DEVICE_KEY, deviceId);
+  }
+  return deviceId;
+}
 
 function readJSON<T>(key: string): T | null {
   try {
@@ -55,8 +67,15 @@ export async function initSession() {
 
 async function loadAccount(account: Account) {
   const svc = accounts();
-  let save = await svc.loadProgress();
-  if (svc.mode === 'supabase') save = newer(save, normalizeSave(readJSON(backupKey(account.id))));
+  const backup = svc.mode === 'supabase' ? normalizeSave(readJSON(backupKey(account.id))) : null;
+  let save: SaveState | null;
+  try {
+    save = newer(await svc.loadProgress(), backup);
+  } catch (e) {
+    // Offline: carry on from this browser's copy; it syncs to the account once the connection is back.
+    if (!backup) throw e;
+    save = backup;
+  }
   set({ account, playerName: account.name, pendingEmail: null, loaded: save, screen: save ? 'welcome' : 'goal' });
 }
 
@@ -146,7 +165,8 @@ export function startPlaying() {
   const engine = s.engine;
   if (!engine) return;
   const save = s.loaded ?? newGameState();
-  set({ ...progressOf(save), screen: 'playing', loaded: null });
+  const where = accounts().mode === 'supabase' && !s.pendingEmail ? 'account' : 'browser';
+  set({ ...progressOf(save), screen: 'playing', loaded: null, newerSave: null, lastSave: s.loaded ? { at: save.savedAt, where } : null });
   engine.setTool(save.selectedTool);
   engine.setBuildSpeed(TOOL_STATS.hammer.buildSpeed[levelIndex(save.tools.hammer)]);
   engine.setGate(!save.tutorial.done);
@@ -191,6 +211,7 @@ export function buildSave(): SaveState | null {
     otter,
     ...s.engine.snapshot(),
     savedAt: new Date().toISOString(),
+    device: thisDevice(),
   };
 }
 
@@ -206,24 +227,33 @@ export function requestSave(delay = 1200) {
 export async function saveNow() {
   clearTimeout(saveTimer);
   const s = get();
-  if (s.screen !== 'playing') return;
+  // Paused while the player decides between this game and a newer one from another device.
+  if (s.screen !== 'playing' || s.newerSave) return;
   const state = buildSave();
   if (!state) return;
   if (s.pendingEmail) {
     writeJSON(PENDING, { email: s.pendingEmail, state });
+    set({ lastSave: { at: state.savedAt, where: 'browser' } });
     return;
   }
   if (!s.account) return;
   const svc = accounts();
+  // Always keep a copy in this browser first, so closing the tab or losing the connection loses nothing.
   if (svc.mode === 'supabase') writeJSON(backupKey(s.account.id), state);
+  if (svc.mode === 'supabase' && !navigator.onLine) {
+    set({ saving: 'offline', lastSave: { at: state.savedAt, where: 'browser' } });
+    return;
+  }
   if (saving) await saving;
   set({ saving: 'saving' });
   saving = svc
     .saveProgress(state)
-    .then(() => set({ saving: 'idle' }))
+    .then(() => set({ saving: 'idle', lastSave: { at: state.savedAt, where: svc.mode === 'supabase' ? 'account' : 'browser' } }))
     .catch((e) => {
-      set({ saving: 'error' });
-      toast(errorText(e), 'warn');
+      // Kept in this browser; the next save (within seconds) tries the account again.
+      const offline = !navigator.onLine;
+      if (!offline && get().saving !== 'error') toast(errorText(e), 'warn');
+      set({ saving: offline ? 'offline' : 'error', lastSave: { at: state.savedAt, where: 'browser' } });
     })
     .finally(() => {
       saving = null;
@@ -231,14 +261,71 @@ export async function saveNow() {
   await saving;
 }
 
-let autosave: ReturnType<typeof setInterval> | undefined;
+/**
+ * Looks for a newer save made on another device (another browser signed in to the same account).
+ * If there is one, saving pauses and the player chooses which game to keep, so neither device
+ * silently overwrites the other.
+ */
+export async function checkOtherDevices() {
+  const s = get();
+  const svc = accounts();
+  if (s.screen !== 'playing' || !s.account || svc.mode !== 'supabase' || s.newerSave) return;
+  let remote: SaveState | null;
+  try {
+    remote = await svc.loadProgress();
+  } catch {
+    return; // Offline: check again later.
+  }
+  const mine = get().lastSave?.at;
+  if (!remote?.device || remote.device === thisDevice() || !mine) return;
+  if (Date.parse(remote.savedAt) > Date.parse(mine)) set({ newerSave: remote });
+}
 
+/** Leaves this game for the newer one from another device (reloads to its welcome-back screen). */
+export function loadNewerSave() {
+  const id = get().account?.id;
+  // This browser's backup is older; drop it so the account's save is the one that loads.
+  if (id) writeJSON(backupKey(id), null);
+  window.location.reload();
+}
+
+/** Keeps playing this game and saves it over the other device's. */
+export function keepThisGame() {
+  set({ newerSave: null });
+  void saveNow();
+}
+
+/** Progress fields: any change to one of these is saved within a couple of seconds. */
+const PROGRESS_KEYS = Object.keys(progressOf(newGameState())) as (keyof ReturnType<typeof progressOf>)[];
+
+let autosaveStarted = false;
+
+/**
+ * Keeps the game saved constantly: soon after every change of progress, every few seconds for the
+ * player's position and the clock, and whenever the tab is hidden, closed or comes back online.
+ */
 function startAutosave() {
-  clearInterval(autosave);
-  autosave = setInterval(() => void saveNow(), 30_000);
+  if (autosaveStarted) return;
+  autosaveStarted = true;
+  useGame.subscribe((s, prev) => {
+    if (s.screen === 'playing' && PROGRESS_KEYS.some((k) => s[k] !== prev[k])) requestSave(1500);
+  });
+  setInterval(() => void saveNow(), 10_000);
+  setInterval(() => void checkOtherDevices(), 60_000);
   const flush = () => void saveNow();
   window.addEventListener('pagehide', flush);
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
+  // Back online: first make sure no other device saved meanwhile, then sync this browser's game.
+  window.addEventListener('online', () => {
+    void checkOtherDevices().then(() => saveNow());
+  });
+  window.addEventListener('offline', () => {
+    if (accounts().mode === 'supabase' && get().account) set({ saving: 'offline' });
+  });
+  window.addEventListener('focus', () => void checkOtherDevices());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flush();
+    else void checkOtherDevices();
+  });
 }
 
 // ---- Leaving ----------------------------------------------------------------------------------

@@ -17,6 +17,7 @@ import {
   selectTool,
   stopFishing,
 } from '@/game/actions';
+import { keepThisGame, loadNewerSave } from '@/game/session';
 import { ItemIcon } from './ItemIcon';
 import hud from './hud.module.css';
 import ui from './ui.module.css';
@@ -297,6 +298,43 @@ export function Coach() {
   ) : null;
 }
 
+/** Short "how long ago" for save times. */
+export function timeAgo(iso: string, now = Date.now()) {
+  const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
+  if (s < 10) return 'just now';
+  if (s < 60) return `${s} seconds ago`;
+  const m = Math.round(s / 60);
+  if (m < 60) return m === 1 ? '1 minute ago' : `${m} minutes ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return h === 1 ? '1 hour ago' : `${h} hours ago`;
+  return new Date(iso).toLocaleString();
+}
+
+/** Another device saved this account's game more recently: pick which one to keep. */
+export function NewerSaveNotice() {
+  const newer = useGame((s) => s.newerSave);
+  if (!newer) return null;
+  return (
+    <div className={`${hud.panel} ${ui.saveNotice}`} role="alertdialog" aria-label="Newer save on another device">
+      <p className={ui.p}>
+        <strong>Your game was saved on another device</strong> {timeAgo(newer.savedAt)}, after your last save here. Saving
+        here is paused until you choose.
+      </p>
+      <div className={ui.row}>
+        <button className={`${ui.text} ${ui.primary}`} onClick={loadNewerSave}>
+          Load the newer game
+        </button>
+        <button className={ui.text} onClick={keepThisGame}>
+          Keep playing this one
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** How far from the fishing spot the player can stand and still be fishing (tiles). */
+const FISH_REACH = 1.2;
+
 /** Timing minigame: stop the marker inside the green zone to hook the floating debris. */
 export function FishingGame() {
   const fishing = useGame((s) => s.fishing);
@@ -317,6 +355,21 @@ export function FishingGame() {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [fishing?.phase]);
+
+  // Walking away closes the minigame, however the walk started (a tap, a panel button, the otter).
+  const active = !!fishing;
+  useEffect(() => {
+    if (!active) return;
+    const spot = STATIONS.find((d) => d.id === 'fishing')!.spot;
+    const id = setInterval(() => {
+      const engine = useGame.getState().engine;
+      if (!engine) return;
+      const c = engine.character;
+      const away = Math.hypot(c.x - spot[0], c.z - spot[1]) > FISH_REACH;
+      if (c.walking || away || engine.taskState?.mode !== 'fish') stopFishing();
+    }, 150);
+    return () => clearInterval(id);
+  }, [active]);
 
   useEffect(() => {
     if (!fishing) return;

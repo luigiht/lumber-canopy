@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { SPEEDS, useGame } from '@/game/store';
 import { setDisplay } from '@/game/display';
 import { checkEmailConfirmed, deleteAccount, errorText, resendConfirmation, signOut } from '@/game/session';
+import { timeAgo } from './GameHud';
 import { accounts } from '@/services/account';
 import styles from './hud.module.css';
 import ui from './ui.module.css';
@@ -197,9 +198,7 @@ function EmailStatus() {
 
   return (
     <>
-      <p className={`${ui.note} ${confirmed ? ui.good : ui.warn}`}>
-        {confirmed ? 'Email confirmed' : 'Email not confirmed yet'}
-      </p>
+      {/* The status itself shows as "(Not confirmed)" next to the email address above. */}
       {!confirmed && (
         <>
           {needsPassword && (
@@ -236,6 +235,32 @@ function EmailStatus() {
   );
 }
 
+/** When the game was last saved, and where. Saving is automatic, so there's no button for it. */
+function SaveStatus() {
+  const lastSave = useGame((s) => s.lastSave);
+  const saving = useGame((s) => s.saving);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(id);
+  }, []);
+  const where =
+    lastSave?.where === 'account'
+      ? 'to your account, so you can carry on from any device'
+      : 'in this browser only';
+  return (
+    <p className={ui.note} aria-live="polite">
+        {saving === 'saving'
+          ? 'Saving…'
+          : saving === 'offline' && lastSave
+            ? `You’re offline. Saved ${timeAgo(lastSave.at, now)} in this browser; it syncs to your account as soon as you’re back online.`
+          : lastSave
+            ? `Saved ${timeAgo(lastSave.at, now)} (${new Date(lastSave.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}) ${where}.`
+            : 'Not saved yet.'}
+    </p>
+  );
+}
+
 function AccountSettings() {
   const account = useGame((s) => s.account);
   const pendingEmail = useGame((s) => s.pendingEmail);
@@ -247,6 +272,7 @@ function AccountSettings() {
   const local = accounts().mode === 'local';
   // Anyone who has signed up, including players still waiting to confirm their email.
   const signedUp = !!account || !!pendingEmail;
+  const unconfirmed = accounts().confirmsEmail && (!!pendingEmail || (!!account && !account.emailConfirmed));
 
   const remove = async () => {
     setBusy(true);
@@ -263,7 +289,8 @@ function AccountSettings() {
     <>
       <p className={ui.p}>
         {name}
-        {account && <span className={ui.muted}> · {account.email}</span>}
+        {(account?.email ?? pendingEmail) && <span className={ui.muted}> · {account?.email ?? pendingEmail}</span>}
+        {unconfirmed && <span className={ui.warn}> (Not confirmed)</span>}
       </p>
       {pendingEmail && !account && (
         <p className={ui.note}>
@@ -271,25 +298,29 @@ function AccountSettings() {
         </p>
       )}
       <EmailStatus />
+      <SaveStatus />
       {local && <p className={ui.note}>Offline mode: your account and saves are kept in this browser.</p>}
-      {saving === 'error' && <p className={`${ui.note} ${ui.warn}`}>Last save failed. We’ll try again shortly.</p>}
+      {saving === 'error' && (
+        <p className={`${ui.note} ${ui.warn}`}>Couldn’t reach your account, so the game is saved in this browser for now. We’ll keep trying.</p>
+      )}
       <div className={ui.row}>
-        <a className={ui.link} href="/privacy" target="_blank" rel="noopener">
+        {signedUp && (
+          <>
+            <button className={ui.text} onClick={() => void signOut()}>
+              Log out
+            </button>
+            {!confirming && (
+              <button className={ui.text} onClick={() => setConfirming(true)}>
+                Delete account
+              </button>
+            )}
+          </>
+        )}
+        {/* Same lettering as the buttons, without the wooden background; pushed to the right. */}
+        <a className={ui.plainLink} href="/privacy" target="_blank" rel="noopener">
           Privacy
         </a>
       </div>
-      {signedUp && (
-        <div className={ui.row}>
-          <button className={ui.text} onClick={() => void signOut()}>
-            Log out
-          </button>
-          {!confirming ? (
-            <button className={ui.text} onClick={() => setConfirming(true)}>
-              Delete account
-            </button>
-          ) : null}
-        </div>
-      )}
       {confirming && (
         <div className={ui.card} role="alertdialog" aria-label="Delete account">
           <p className={ui.p}>

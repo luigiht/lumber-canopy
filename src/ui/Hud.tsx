@@ -7,7 +7,7 @@ import { TOOLS, TOOL_IDS } from '@/game/tools';
 import { openPanel, selectTool, stopFishing } from '@/game/actions';
 import { Settings } from './Settings';
 import { BuildPrompt } from './BuildPrompt';
-import { Coach, FishingGame, ResourceBar, TaskBar, Toasts, ToolBar, WorldMarkers } from './GameHud';
+import { Coach, FishingGame, NewerSaveNotice, ResourceBar, TaskBar, Toasts, ToolBar, WorldMarkers } from './GameHud';
 import { InventoryPanel } from './panels/InventoryPanel';
 import { PlantsPanel } from './panels/PlantsPanel';
 import { WorkbenchPanel } from './panels/WorkbenchPanel';
@@ -152,6 +152,7 @@ export function Hud() {
         </div>
         {playing && arrived && <ResourceBar />}
         {playing && <Toasts />}
+        {playing && <NewerSaveNotice />}
       </div>
 
       {playing && arrived && (
