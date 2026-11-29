@@ -1,5 +1,8 @@
 import type { ItemId } from './items';
-import { SPECIES_IDS } from './plants';
+import { BIRD_ONLY, SPECIES_IDS } from './plants';
+
+/** Species the river and the otter can turn up (the birds keep a few to themselves). */
+const WILD = SPECIES_IDS.filter((s) => !BIRD_ONLY.includes(s));
 import { TOOL_STATS, levelIndex } from './tools';
 
 /**
@@ -18,8 +21,8 @@ const UNCOMMON: [ItemId, number][] = [
 ];
 const RARE: [ItemId, number][] = [
   ['copper', 3],
-  ...SPECIES_IDS.map((s): [ItemId, number] => [`cutting:${s}`, 1]),
-  ...SPECIES_IDS.map((s): [ItemId, number] => [`seed:${s}`, 1]),
+  ...WILD.map((s): [ItemId, number] => [`cutting:${s}`, 1]),
+  ...WILD.map((s): [ItemId, number] => [`seed:${s}`, 1]),
 ];
 
 const UNCOMMON_CHANCE = 0.24;
@@ -59,8 +62,8 @@ export function rollCatch(rodLevel: number, rnd: () => number = Math.random): Ca
 /** The otter knows where seeds wash up: its rare finds favour seeds, so feeding it can pay for itself. */
 const OTTER_RARE: [ItemId, number][] = [
   ['copper', 3],
-  ...SPECIES_IDS.map((s): [ItemId, number] => [`seed:${s}`, 3]),
-  ...SPECIES_IDS.map((s): [ItemId, number] => [`cutting:${s}`, 1]),
+  ...WILD.map((s): [ItemId, number] => [`seed:${s}`, 3]),
+  ...WILD.map((s): [ItemId, number] => [`cutting:${s}`, 1]),
 ];
 
 /** Seeds the wind leaves in the broadleaf trees: mostly the common, easy-growing kinds. */
@@ -76,11 +79,41 @@ const TREE_SEEDS: [ItemId, number][] = [
   ['seed:calathea', 0.6],
   ['seed:cactus', 0.6],
   ['seed:paradise', 0.3],
+  ['seed:peperomia', 3],
+  ['seed:aloe', 2],
+  ['seed:hoya', 1],
+  ['seed:pearls', 0.6],
+  ['seed:fiddle', 0.4],
 ];
 
 /** Seeds picked from a tree: 1, sometimes 2. */
 export function rollTreeSeed(rnd: () => number = Math.random): { item: ItemId; amount: number } {
   return { item: weighted(TREE_SEEDS, rnd()), amount: rnd() < 0.35 ? 2 : 1 };
+}
+
+/** What a fed bird brings back: bits for building, seeds of the less common kinds, and now and then a seed only birds know. */
+const BIRD_COMMON: [ItemId, number][] = [
+  ['rope', 3],
+  ['nails', 2],
+  ['glass', 2],
+  ['seed:peperomia', 1],
+  ['seed:aloe', 1],
+];
+const BIRD_RARE: [ItemId, number][] = [
+  ['seed:orchid', 4],
+  ['seed:paradise', 2],
+  ['seed:fiddle', 2],
+  ['seed:pearls', 2],
+  ['seed:hoya', 2],
+  ['seed:monstera', 1],
+  ['copper', 2],
+];
+
+/** A bird's gift. `rareBoost` (0..1) raises the chance of a rare one: birds repay rarer seeds. */
+export function rollBirdGift(rareBoost = 0, rnd: () => number = Math.random): Catch {
+  if (rnd() < 0.3 + rareBoost * 0.3) return { item: weighted(BIRD_RARE, rnd()), amount: 1, rarity: 'rare' };
+  const item = weighted(BIRD_COMMON, rnd());
+  return { item, amount: item.startsWith('seed:') ? 2 : 1 + Math.floor(rnd() * 2), rarity: 'uncommon' };
 }
 
 export function rollOtterFind(level: { rare: number; extra: number }, rnd: () => number = Math.random): Catch {

@@ -161,6 +161,7 @@ export function WorldMarkers() {
   const cabinDone = useGame((s) => s.build.phase === 'done');
   const otterFriend = useGame((s) => isFriend(s.otter.feeds));
   const otterBusy = useGame((s) => s.otterBusy);
+  const birdHere = useGame((s) => s.birdHere && !s.birdBusy);
   const shown = STATIONS.filter((s) => {
     if (s.area === 'inside') return inside && (s.floor ?? 0) === floor;
     if (inside) return false;
@@ -175,7 +176,7 @@ export function WorldMarkers() {
     let raf = 0;
     const tick = () => {
       for (const [id, el] of refs.current) {
-        const p = id === 'otter' ? engine.otterAnchor() : engine.stationAnchor(id);
+        const p = id === 'otter' ? engine.otterAnchor() : id === 'bird' ? engine.birdAnchor() : engine.stationAnchor(id);
         el.style.visibility = p ? 'visible' : 'hidden';
         if (p) el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
       }
@@ -233,6 +234,24 @@ export function WorldMarkers() {
             <ItemIcon icon="otter" />
           </span>
           <span className={ui.markerName}>{otterFriend ? 'Otter friend' : 'Feed the otter'}</span>
+        </button>
+      )}
+      {!inside && birdHere && (
+        <button
+          ref={(el) => {
+            if (el) refs.current.set('bird', el);
+            else refs.current.delete('bird');
+          }}
+          className={`${hud.worldButton} ${ui.marker}`}
+          style={{ animation: 'none' }}
+          title={t('Visiting bird: feed it a seed')}
+          aria-label={t('Visiting bird: feed it a seed')}
+          onClick={() => engine?.goToBird()}
+        >
+          <span className={ui.icon} aria-hidden="true">
+            <ItemIcon icon="bird" />
+          </span>
+          <span className={ui.markerName}>{t('Feed the bird')}</span>
         </button>
       )}
     </div>

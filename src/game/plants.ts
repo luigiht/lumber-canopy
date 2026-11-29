@@ -11,7 +11,13 @@ export type SpeciesId =
   | 'calathea'
   | 'cactus'
   | 'lavender'
-  | 'begonia';
+  | 'begonia'
+  | 'peperomia'
+  | 'aloe'
+  | 'hoya'
+  | 'fiddle'
+  | 'pearls'
+  | 'orchid';
 
 export interface Species {
   id: SpeciesId;
@@ -140,7 +146,70 @@ export const SPECIES: Record<SpeciesId, Species> = {
     fieldSeeds: 3,
     blurb: 'Wing-shaped leaves and clusters of little red flowers.',
   },
+  peperomia: {
+    id: 'peperomia',
+    name: 'Peperomia',
+    hours: 6,
+    price: 9,
+    trade: { glass: 1, nails: 1 },
+    cuttings: 3,
+    fieldSeeds: 3,
+    blurb: 'A tidy rosette of round, glossy leaves that fits on any shelf.',
+  },
+  aloe: {
+    id: 'aloe',
+    name: 'Aloe vera',
+    hours: 9,
+    price: 11,
+    trade: { metal: 1, glass: 1 },
+    cuttings: 2,
+    fieldSeeds: 3,
+    blurb: 'Plump, spiky blue-green fans with soothing gel inside.',
+  },
+  hoya: {
+    id: 'hoya',
+    name: 'Wax plant',
+    hours: 10,
+    price: 15,
+    trade: { rope: 2, glass: 1 },
+    cuttings: 2,
+    fieldSeeds: 2,
+    blurb: 'Waxy leaves on trailing vines, and balls of pink star flowers.',
+  },
+  fiddle: {
+    id: 'fiddle',
+    name: 'Fiddle-leaf fig',
+    hours: 15,
+    price: 24,
+    trade: { copper: 2, nails: 1 },
+    cuttings: 1,
+    fieldSeeds: 2,
+    blurb: 'A little tree with big violin-shaped leaves.',
+  },
+  pearls: {
+    id: 'pearls',
+    name: 'String of pearls',
+    hours: 12,
+    price: 18,
+    trade: { glass: 2, copper: 1 },
+    cuttings: 3,
+    fieldSeeds: 2,
+    blurb: 'Strands of tiny green beads that spill over the rim of the pot.',
+  },
+  orchid: {
+    id: 'orchid',
+    name: 'Moth orchid',
+    hours: 18,
+    price: 32,
+    trade: { copper: 3 },
+    cuttings: 1,
+    fieldSeeds: 1,
+    blurb: 'Arching sprays of two-tone flowers. Only the birds know where its seeds are.',
+  },
 };
+
+/** Species whose seeds only visiting birds bring (never the river, the otter or the trees). */
+export const BIRD_ONLY: SpeciesId[] = ['orchid'];
 
 export const SPECIES_IDS = Object.keys(SPECIES) as SpeciesId[];
 

@@ -36,6 +36,7 @@ const PAL = [
   P.waterDeep, P.water, P.waterLight, // 8-10
   P.dirtDark, P.dirt, P.soil, P.soilDark, // 11-14
   P.gravel, P.asphalt, P.asphaltDark, P.roadLine, // 15-18
+  P.stoneDeep, P.stonePale, // 19-20
 ];
 
 /**
@@ -242,6 +243,16 @@ varying float vKind;
 varying vec3 vTexPos;
 varying vec3 vTexNrm;
 float tHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// Stone from shadow to highlight (as ROCK_TONES on the detailed terrain).
+vec3 stoneTone(int l) {
+  l = clamp(l, 0, 4);
+  return l == 0 ? uPal[19] : (l == 1 ? uPal[7] : (l == 2 ? uPal[5] : (l == 3 ? uPal[6] : uPal[20])));
+}
+// A half-tile block's base tone level.
+int blockLevel(vec2 blk) {
+  float t = tHash(blk);
+  return t < 0.3 ? 3 : (t < 0.75 ? 2 : 1);
+}
 float tNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
   float a = tHash(i), b = tHash(i + vec2(1.0, 0.0)), c = tHash(i + vec2(0.0, 1.0)), d = tHash(i + vec2(1.0, 1.0));
@@ -281,8 +292,17 @@ float tNoise(vec2 p) {
     float t = tNoise(wp * 0.45) + j;
     col = t < 0.36 ? uPal[0] : (t < 0.66 ? uPal[1] : uPal[2]);
   } else if (k == 1) {
-    float tone = tHash(floor(wp * 2.0));
-    col = tNoise(wp * 1.4) + j > 0.45 ? uPal[3] : (tone < 0.4 ? uPal[6] : uPal[5]);
+    // Rock tops, styled like the forest boulders and the detailed ledge: half-tile blocks (4 cells)
+    // with a pale rim on the sunny edges, darker joints, grain, and a patchy moss cap on most blocks.
+    vec2 blk = floor(cell / 4.0);
+    vec2 lc = cell - blk * 4.0;
+    int lvl = blockLevel(blk) + 1;
+    if (lc.x > 2.5 || lc.y > 2.5) lvl += 2;
+    else if ((lc.x < 0.5 || lc.y < 0.5) && h < 0.6) lvl -= 1;
+    if (h < 0.1) lvl -= 1; else if (h > 0.92) lvl += 1;
+    float salt = floor(tHash(blk + 17.0) * 97.0);
+    float moss = sin(cell.x * 0.9 + salt) + cos(cell.y * 0.8 + salt * 0.5) + j;
+    col = tHash(blk + 31.0) > 0.2 && moss > -0.5 ? (moss > 0.6 ? uPal[3] : uPal[4]) : stoneTone(lvl);
   } else if (k == 2) {
     col = tNoise(wp * 0.8) < 0.35 ? uPal[8] : uPal[9];
   } else if (k == 3) {
@@ -292,8 +312,21 @@ float tNoise(vec2 p) {
   } else if (k == 5) {
     col = uPal[13];
   } else {
-    float tone = tHash(floor(vec2(uv.x * 2.0, uv.y * 2.0)));
-    col = tone < 0.33 ? uPal[6] : (tone < 0.75 ? uPal[5] : uPal[7]);
+    // Rock faces: each half-tile block lit along its top course and sunny edge, shaded underneath and
+    // in the joints, speckled, with a crack down some, and moss dripping from the caps above.
+    vec2 blk = floor(cell / 4.0) + (an.x > 0.5 ? vec2(53.0, 0.0) : vec2(0.0));
+    vec2 lc = cell - floor(cell / 4.0) * 4.0;
+    int lvl = blockLevel(blk);
+    if (lc.y > 2.5) lvl += 1; else if (lc.y < 0.5) lvl -= 1;
+    if (lc.x > 2.5) lvl += 1; else if (lc.x < 0.5 && lc.y < 2.5 && h < 0.6) lvl -= 1;
+    if (h < 0.1) lvl -= 1; else if (h > 0.92) lvl += 1;
+    float salt = floor(tHash(blk + 17.0) * 97.0);
+    float moss = sin(cell.x * 0.9 + salt) + cos(blk.y * 2.3 + salt * 0.5) + j;
+    bool mossy = tHash(blk + 31.0) > 0.2;
+    if (mod(salt, 3.0) < 0.5 && lc.y > 0.5 && lc.y < 2.5 && abs(lc.x - (1.0 + mod(salt, 2.0))) < 0.5) col = uPal[19];
+    else if (mossy && lc.y > 2.5 && moss > 0.5) col = uPal[4];
+    else if (mossy && lc.y > 1.5 && moss > 1.1 && h < 0.6) col = uPal[3];
+    else col = stoneTone(lvl);
   }
   diffuseColor.rgb *= col;
 }`,

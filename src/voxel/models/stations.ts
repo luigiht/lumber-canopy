@@ -37,22 +37,45 @@ export function rockPileEmpty(rng: Rng): VoxelModel {
   return m;
 }
 
-/** Slatted wooden compost bin heaped with dark soil. */
-export function compostHeap(): VoxelModel {
-  const m = new VoxelModel(22, 12, 18);
+/**
+ * Slatted wooden compost bin heaped with dark soil. It grows with its upgrade level, within the same
+ * footprint: level 2 is taller with a divider (two bays, one resting while the other is dug), level 3
+ * adds copper bands and a lid over the back.
+ */
+export function compostHeap(level = 1): VoxelModel {
+  const tall = level >= 2;
+  const wall = tall ? 10 : 8;
+  const m = new VoxelModel(22, 15, 18);
   const soil = shades([P.soil, P.soilDark, P.earthDeep]);
-  m.ellipsoid(11, 4, 9, 8, 7, 6.5, soil);
-  for (let y = 0; y < 12; y++) for (let z = 0; z < 18; z++) for (let x = 0; x < 22; x++) if (y > 9) m.grid.clear(x, y, z);
+  m.ellipsoid(11, 4, 9, 8, tall ? 8 : 7, 6.5, soil);
+  const soilTop = tall ? 11 : 9;
+  for (let y = soilTop + 1; y < 15; y++) for (let z = 0; z < 18; z++) for (let x = 0; x < 22; x++) m.grid.clear(x, y, z);
   // Bits of greens on top.
-  for (const [x, z] of [[7, 7], [12, 10], [15, 6], [9, 12]]) m.set(x, 10, z, P.leafLight);
+  const greens = tall ? [[7, 7], [12, 10], [15, 6], [9, 12], [5, 10], [17, 11]] : [[7, 7], [12, 10], [15, 6], [9, 12]];
+  for (const [x, z] of greens) m.set(x, soilTop + 1, z, P.leafLight);
   // Slats on three sides, open at the front (+z).
-  for (let y = 0; y <= 8; y += 2) {
+  for (let y = 0; y <= wall; y += 2) {
     const col = y % 4 === 0 ? P.walnut : P.honey;
     m.box(0, y, 0, 21, y, 0, col);
     m.box(0, y, 0, 0, y, 16, col);
     m.box(21, y, 0, 21, y, 16, col);
   }
-  for (const [x, z] of [[0, 0], [21, 0], [0, 16], [21, 16]]) m.box(x, 0, z, x, 9, z, P.walnutDark);
+  for (const [x, z] of [[0, 0], [21, 0], [0, 16], [21, 16]]) m.box(x, 0, z, x, wall + 1, z, P.walnutDark);
+  if (tall) {
+    // A slatted divider down the middle, and a post at its front.
+    for (let y = 0; y <= wall; y += 2) m.box(11, y, 1, 11, y, 15, y % 4 === 0 ? P.walnut : P.honey);
+    m.box(11, 0, 16, 11, wall + 1, 16, P.walnutDark);
+  }
+  if (level >= 3) {
+    // Copper bands round the posts, and a hinged lid over the back half.
+    for (const [x, z] of [[0, 0], [21, 0], [0, 16], [21, 16], [11, 16]]) {
+      m.set(x, 2, z, P.brass);
+      m.set(x, wall - 1, z, P.brass);
+    }
+    m.box(0, wall + 2, 0, 21, wall + 2, 6, (x) => (x % 4 === 3 ? P.walnut : P.honeyLight));
+    m.box(0, wall + 3, 0, 21, wall + 3, 0, P.walnutDark);
+    m.box(10, wall + 2, 7, 12, wall + 2, 7, P.brass); // handle
+  }
   return m;
 }
 
@@ -341,6 +364,77 @@ function flower(m: VoxelModel, x: number, y: number, z: number, petal: number, s
   set(m, x, y, z, centre);
 }
 
+/** How many looks each species has; a plant's look comes from plantVariant(). */
+export const PLANT_VARIANTS = 4;
+
+/** A stable look for a plant from a number that identifies it (pot id, display spot, bed) and its species. */
+export function plantVariant(key: number, species: string) {
+  let h = Math.imul(key + 1, 2654435761);
+  for (let i = 0; i < species.length; i++) h = Math.imul(h ^ species.charCodeAt(i), 16777619);
+  // Mix the high bits down, so neighbouring spots don't just cycle through the looks.
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x45d9f3b);
+  h ^= h >>> 16;
+  return (h >>> 0) % PLANT_VARIANTS;
+}
+
+/** Each look's size, relative to the usual. */
+const VARIANT_SIZE = [1, 0.9, 1.06, 0.95];
+
+/** A colour swap: every voxel of `from` becomes `to` (or only that share of them, scattered). */
+type Swap = [from: number, to: number, share?: number];
+
+/**
+ * Each look's colours: 0 is the usual plant; 1 has deeper, older greens and pink blooms; 2 brighter,
+ * younger greens and warm blooms; 3 cream-variegated leaves and pastel blooms.
+ */
+const VARIANT_SWAPS: Swap[][] = [
+  [],
+  [
+    [P.leafBright, P.leafLight],
+    [P.leafLight, P.leaf],
+    [P.leaf, P.leafDark],
+    [P.flowerRed, P.flowerPink],
+    [P.lavender, P.flowerLilac],
+    [P.cactusLight, P.cactus],
+  ],
+  [
+    [P.leafDeep, P.leafDark],
+    [P.leafDark, P.leaf],
+    [P.leaf, P.leafLight],
+    [P.flowerRed, P.flowerOrange],
+    [P.flowerPink, P.flowerWhite],
+    [P.lavenderDark, P.lavender],
+    [P.cactus, P.cactusLight],
+    [P.pineMid, P.pineLight],
+  ],
+  [
+    [P.leafLight, P.variegated, 0.35],
+    [P.flowerPink, P.flowerLilac],
+    [P.flowerOrange, P.flowerYellow],
+    [P.flowerRed, P.calatheaPink],
+    [P.lavender, P.flowerLilac],
+  ],
+];
+
+/** Applies a look's colour swaps to a finished plant (pots never use these colours, so they're untouched). */
+function recolor(m: VoxelModel, swaps: Swap[]) {
+  if (!swaps.length) return;
+  const g = m.grid;
+  for (let y = 0; y < g.sy; y++)
+    for (let z = 0; z < g.sz; z++)
+      for (let x = 0; x < g.sx; x++) {
+        const v = g.get(x, y, z);
+        if (!v) continue;
+        const col = v & 0xffffff;
+        for (const [from, to, share = 1] of swaps) {
+          if (col !== from) continue;
+          if (share >= 1 || hash3(x, y, z) < share) g.set(x, y, z, to);
+          break;
+        }
+      }
+}
+
 /**
  * A houseplant at a growth stage, drawn after the pixel-art houseplant sheets: overlapping,
  * irregular leaves in several greens (old leaves low and dark, new growth bright), each shaded with
@@ -348,11 +442,13 @@ function flower(m: VoxelModel, x: number, y: number, z: number, petal: number, s
  * the given style; otherwise it grows straight from the soil, with the soil line at y = TOP (see
  * GROUND_PLANT_SINK).
  */
-function plantModel(species: SpeciesId, stage: 1 | 2 | 3, style: PotStyle | null = 'terracotta'): VoxelModel {
+function plantModel(species: SpeciesId, stage: 1 | 2 | 3, style: PotStyle | null = 'terracotta', variant = 0): VoxelModel {
   const m = new VoxelModel(PLANT_W, PLANT_H, PLANT_W, { x: PLANT_W / 2, y: 0, z: PLANT_W / 2 });
   const top = style ? pot(m, style) : TOP;
-  const rnd = makeRng(plantSeed(species, stage));
-  const s = [0.45, 0.72, 1][stage - 1];
+  const look = ((variant % PLANT_VARIANTS) + PLANT_VARIANTS) % PLANT_VARIANTS;
+  // Each look lays its leaves out differently too (look 0 keeps the original layout).
+  const rnd = makeRng(plantSeed(species, stage) + look * 7919);
+  const s = [0.45, 0.72, 1][stage - 1] * VARIANT_SIZE[look];
   /** n angles around the plant, unevenly spaced. */
   const angles = (n: number, off = rnd()) =>
     Array.from({ length: n }, (_, i) => ((i + off) / n) * Math.PI * 2 + (rnd() - 0.5) * 0.9);
@@ -761,29 +857,233 @@ function plantModel(species: SpeciesId, stage: 1 | 2 | 3, style: PotStyle | null
         }
       break;
     }
+    case 'peperomia': {
+      // A tidy, low dome of round, glossy leaves on short reddish stems, in rings (inner ones higher),
+      // and thin cream flower spikes when mature.
+      const rings = stage + 1;
+      for (let r = 0; r < rings; r++) {
+        const lift = rings - 1 - r;
+        for (const a of angles(5 + r * 2)) {
+          const p = stem(m, C, top, C, a, 1 + lift + (rnd() < 0.3 ? 1 : 0), 0.5 + r * (0.6 + 0.6 * s), P.walnut);
+          organicLeaf(m, {
+            ...p,
+            angle: a + (rnd() - 0.5) * 0.5,
+            len: Math.round(jit(1.5 + 1.8 * s, 0.2)),
+            width: jit(1 + 0.9 * s, 0.15),
+            rise: 1,
+            droop: 1,
+            tones: r === rings - 1 ? LEAF_TONES[0] : toneFor(1 + lift * 0.6, rnd),
+          }, rnd);
+        }
+      }
+      if (stage === 3)
+        for (const a of angles(3)) {
+          const d = 1 + rnd();
+          const h = Math.round(5 + 3 * s + rnd() * 2);
+          for (let k = 1; k <= h; k++) set(m, C + Math.cos(a) * d * (k / h), top + 2 + k, C + Math.sin(a) * d * (k / h), k > h - 3 ? P.variegated : P.leafLight);
+        }
+      break;
+    }
+    case 'aloe': {
+      // A rosette of thick, tapering leaves that rise and splay outward (the inner ones more upright),
+      // blue-green with pale speckles, little teeth along the edges and dry tips; a tall stalk of
+      // orange tube flowers when mature.
+      const n = stage * 3 + 4;
+      const as = angles(n);
+      for (let i = 0; i < n; i++) {
+        const a = as[i];
+        const inner = i / n;
+        const len = Math.round(jit(3 + 7 * s, 0.2));
+        const up = 0.6 + inner * 0.85;
+        const out = 1.1 - inner * 0.6;
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+        for (let k = 0; k <= len; k++) {
+          const t = k / len;
+          const w = t < 0.55 ? 1 : 0;
+          const x = C + dx * k * out;
+          const z = C + dz * k * out;
+          const y = top + Math.round(k * up - (inner < 0.3 ? t * t * 2 : 0));
+          for (let j = -w; j <= w; j++) {
+            let col: number = j === 0 ? P.sage : (dx - dz) * j > 0 ? P.cactusLight : P.cactus;
+            if (hash3(k, i, j + 5) < 0.18) col = P.spine;
+            if (t > 0.9) col = P.cactusDark;
+            set(m, x - dz * j, y, z + dx * j, col);
+          }
+          if (w && k % 2 === 0) {
+            const side = k % 4 === 0 ? 2 : -2;
+            set(m, x - dz * side, y, z + dx * side, P.spine);
+          }
+        }
+      }
+      if (stage === 3) {
+        const h = Math.round(10 + 4 * s);
+        for (let k = 1; k <= h; k++) set(m, C, top + k, C, k > h - 4 ? (k % 2 ? P.flowerOrange : P.flowerYellow) : P.sage);
+      }
+      break;
+    }
+    case 'hoya': {
+      // Wax plant: a mound of thick, waxy oval leaves, vines that trail over the rim with leaves in
+      // pairs, and round balls of pink star flowers once growing.
+      const waxy: LeafTones = { edge: P.leafDeep, body: P.leafDark, lit: P.leafLight, rib: P.leaf };
+      for (let i = 0; i < 6 + 6 * s; i++) {
+        const a = rnd() * Math.PI * 2;
+        const d = rnd() * (1 + 1.5 * s);
+        organicLeaf(m, {
+          x: C + Math.cos(a) * d * 0.6,
+          y: top + Math.round(rnd() * (1 + 2 * s)),
+          z: C + Math.sin(a) * d * 0.6,
+          angle: a,
+          len: Math.round(jit(2 + 1.5 * s)),
+          width: 1,
+          rise: 1,
+          droop: 1,
+          tones: rnd() < 0.3 ? LEAF_TONES[0] : waxy,
+        }, rnd);
+      }
+      for (const a of angles(stage + 1)) {
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+        const len = Math.round(jit(4 + 9 * s, 0.25));
+        for (let k = 0; k <= len; k++) {
+          const r = Math.min(k, 4.5); // out to the rim, then down
+          const down = Math.max(0, k - 4.5);
+          const sway = Math.sin(k * 0.8 + a * 3) * 0.6;
+          const x = C + dx * r - dz * sway;
+          const z = C + dz * r + dx * sway;
+          const y = top + 1 - Math.round(down);
+          set(m, x, y, z, P.walnut);
+          if (k % 2 === 1)
+            for (const side of [1, -1]) {
+              set(m, x - dz * side, y, z + dx * side, waxy.body);
+              set(m, x - dz * side * 1.6, y - 1, z + dx * side * 1.6, waxy.lit);
+            }
+        }
+      }
+      if (stage >= 2)
+        for (const a of angles(stage === 3 ? 3 : 1)) {
+          const d = 1.5 + rnd() * 1.5;
+          const x = C + Math.cos(a) * d;
+          const z = C + Math.sin(a) * d;
+          const y = top + 3 + Math.round(2 * s);
+          for (let ox = -1; ox <= 1; ox++)
+            for (let oz = -1; oz <= 1; oz++)
+              for (let oy = 0; oy <= 1; oy++)
+                if (Math.abs(ox) + Math.abs(oz) + oy < 3) set(m, x + ox, y + oy, z + oz, (ox + oz + oy) % 2 ? P.flowerPink : P.lilyWhite);
+          set(m, x, y + 2, z, P.flowerRed);
+        }
+      break;
+    }
+    case 'fiddle': {
+      // Fiddle-leaf fig: a little tree, a woody trunk with big violin leaves (pinched at the waist)
+      // spiralling up it, old and dark low down, bright at the top.
+      const h = Math.round(jit(4 + 12 * s, 0.12));
+      const lean = (rnd() - 0.5) * 0.15;
+      for (let k = 0; k <= h; k++) set(m, C + k * lean, top + k, C, k < h * 0.6 ? P.bark : P.leafDark);
+      const n = stage * 2 + 2;
+      for (let i = 0; i < n; i++) {
+        const t = (i + 1) / n;
+        const y = top + Math.round(h * (0.25 + 0.75 * t));
+        organicLeaf(m, {
+          x: C + (y - top) * lean,
+          y,
+          z: C,
+          angle: i * 2.4 + rnd() * 0.6,
+          len: Math.round(jit(2.5 + 3 * s, 0.15)),
+          width: jit(1.4 + 1.4 * s, 0.15),
+          rise: 1,
+          droop: 1 + s,
+          tones: t > 0.8 ? LEAF_TONES[2] : t < 0.4 ? LEAF_TONES[0] : { edge: P.leafDeep, body: P.leafDark, lit: P.leaf, rib: P.leafLight },
+          hole: (_i, j, w, tt) => w >= 2 && Math.abs(j) === w && tt > 0.35 && tt < 0.5,
+        }, rnd);
+      }
+      break;
+    }
+    case 'pearls': {
+      // String of pearls: a loose mound of round green beads on the soil, and strands of beads that
+      // spill over the rim and hang at different lengths.
+      const bead = () => (rnd() < 0.5 ? P.leafLight : P.leafBright);
+      for (let i = 0; i < 16 + 18 * s; i++) {
+        const a = rnd() * Math.PI * 2;
+        const d = Math.sqrt(rnd()) * 3.5;
+        const y = top + Math.round((1 - d / 3.5) * (1 + 2 * s) * rnd());
+        set(m, C + Math.cos(a) * d, y, C + Math.sin(a) * d, bead());
+        if (y > top) set(m, C + Math.cos(a) * d, y - 1, C + Math.sin(a) * d, P.leafDark); // its stem
+      }
+      for (const a of angles(stage * 3 + 2)) {
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+        const len = Math.round(jit(3 + 11 * s, 0.35));
+        for (let k = 0; k <= len; k++) {
+          const r = Math.min(k, 4.5) + Math.max(0, k - 4.5) * 0.15;
+          const y = top - Math.round(Math.max(0, k - 4.5));
+          set(m, C + dx * r, y, C + dz * r, k % 2 === 0 ? bead() : P.leafDark);
+        }
+      }
+      break;
+    }
+    case 'orchid': {
+      // Moth orchid: a few broad, leathery leaves low over the pot, silvery aerial roots, and arching
+      // spikes with a bud, then a row of flat two-tone flowers. Each look has its own flower colours.
+      const [petal, lip] = (
+        [
+          [P.lilyWhite, P.calatheaPurple],
+          [P.flowerPink, P.flowerRed],
+          [P.flowerLilac, P.lavenderDark],
+          [P.flowerYellow, P.flowerOrange],
+        ] as const
+      )[look];
+      const leathery: LeafTones = { edge: P.leafDeep, body: P.leafDark, lit: P.leaf, rib: P.leafLight };
+      for (const a of angles(stage + 2))
+        organicLeaf(m, { x: C, y: top, z: C, angle: a, len: Math.round(jit(2.5 + 2.5 * s, 0.15)), width: jit(1.2 + s, 0.1), rise: 1, droop: 2, tones: leathery }, rnd);
+      for (const a of angles(stage))
+        for (let k = 0; k < 3; k++) set(m, C + Math.cos(a) * (1.5 + k), top + 1 - (k > 1 ? 1 : 0), C + Math.sin(a) * (1.5 + k), P.stonePale);
+      if (stage >= 2)
+        for (const a of angles(stage === 3 ? 2 : 1)) {
+          const dx = Math.cos(a);
+          const dz = Math.sin(a);
+          const h = Math.round(9 + 6 * s);
+          const arch = 3 + 2 * s;
+          let end = { x: C, y: top, z: C };
+          for (let k = 0; k <= h; k++) {
+            const t = k / h;
+            const o = arch * t * t;
+            end = { x: C + dx * o, y: top + 1 + k - Math.round(Math.max(0, t - 0.7) * 6), z: C + dz * o };
+            set(m, end.x, end.y, end.z, P.leafDark);
+            if (stage === 3 && t > 0.5 && k % 2 === 0) {
+              // A flat flower facing out sideways: four petals round a coloured lip.
+              for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) set(m, end.x - dz * ox, end.y + oy, end.z + dx * ox, petal);
+              set(m, end.x, end.y, end.z, lip);
+            }
+          }
+          if (stage === 2) set(m, end.x, end.y, end.z, petal); // a bud
+        }
+      break;
+    }
   }
+  recolor(m, VARIANT_SWAPS[look]);
   return m;
 }
 
 const plantCache = new Map<string, VoxelModel>();
 
-/** A potted plant at a growth stage, in a pot of the given style (cached; models are shared by key). */
-export function pottedPlant(species: SpeciesId, stage: 1 | 2 | 3, style: PotStyle = 'terracotta'): VoxelModel {
-  const key = `${species}:${stage}:${style}`;
+/** A potted plant at a growth stage, in a pot of the given style, with one of its looks (cached; models are shared by key). */
+export function pottedPlant(species: SpeciesId, stage: 1 | 2 | 3, style: PotStyle = 'terracotta', variant = 0): VoxelModel {
+  const key = `${species}:${stage}:${style}:${variant}`;
   let m = plantCache.get(key);
   if (!m) {
-    m = plantModel(species, stage, style);
+    m = plantModel(species, stage, style, variant);
     plantCache.set(key, m);
   }
   return m;
 }
 
 /** A plant growing in a garden bed (cached like potted ones). */
-export function groundPlant(species: SpeciesId, stage: 1 | 2 | 3): VoxelModel {
-  const key = `ground:${species}:${stage}`;
+export function groundPlant(species: SpeciesId, stage: 1 | 2 | 3, variant = 0): VoxelModel {
+  const key = `ground:${species}:${stage}:${variant}`;
   let m = plantCache.get(key);
   if (!m) {
-    m = plantModel(species, stage, null);
+    m = plantModel(species, stage, null, variant);
     plantCache.set(key, m);
   }
   return m;

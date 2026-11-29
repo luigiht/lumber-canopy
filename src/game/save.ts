@@ -2,6 +2,7 @@ import { ROCK_NODE_COUNT, DECOR_SLOTS, SEED_TREE_COUNT } from '@/config/stations
 import { FIELD, FIELD_BEDS } from '@/config/field';
 import { SPECIES_IDS, type Bed, type Pot, type SpeciesId } from './plants';
 import type { ToolId } from './tools';
+import { MAX_COMPOST_LEVEL, compostStats } from '@/config/compost';
 
 /** Rock piles and the compost heap: how much is left and when (elapsed in-game hours) it refills. */
 export interface NodeState {
@@ -11,10 +12,17 @@ export interface NodeState {
 
 export const ROCK_MAX = 6;
 export const ROCK_REFILL_HOURS = 8;
-export const COMPOST_MAX = 4;
-export const COMPOST_REFILL_HOURS = 6;
 /** A picked tree has seeds again after this many in-game hours (random in the range). */
 export const TREE_REGROW_HOURS = [10, 16] as const;
+
+/** Visiting birds: when (elapsed in-game hours) the next one comes, and when the current one leaves (0 = none here). */
+export interface BirdSave {
+  nextAt: number;
+  leaveAt: number;
+}
+
+/** The first bird of a new game comes this many in-game hours in. */
+export const FIRST_BIRD_HOURS = 4;
 
 /** The garden field: how far it's built (0 = an empty plot) and what grows in each bed. */
 export interface FieldSave {
@@ -54,6 +62,8 @@ export interface SaveState {
   decor: (SpeciesId | null)[];
   rocks: NodeState[];
   compost: NodeState;
+  /** The compost heap's upgrade level (1..MAX_COMPOST_LEVEL, see config/compost.ts). */
+  compostLevel: number;
   /** Per seed tree: elapsed in-game hours when it has seeds again (0 = has seeds now). */
   seedTrees: { readyAt: number }[];
   field: FieldSave;
@@ -66,6 +76,7 @@ export interface SaveState {
   stats: Stats;
   /** Seeds fed to the river otter (friendship comes from this, see game/otter.ts). */
   otter: { feeds: number };
+  bird: BirdSave;
   savedAt: string;
   /** Real time spent playing, in seconds (counted while the game is open and visible). */
   playSeconds?: number;
@@ -86,7 +97,8 @@ export function newGameState(): SaveState {
     nextPotId: 1,
     decor: DECOR_SLOTS.map(() => null),
     rocks: Array.from({ length: ROCK_NODE_COUNT }, () => ({ left: ROCK_MAX, refillAt: 0 })),
-    compost: { left: COMPOST_MAX, refillAt: 0 },
+    compost: { left: compostStats(1).max, refillAt: 0 },
+    compostLevel: 1,
     seedTrees: Array.from({ length: SEED_TREE_COUNT }, () => ({ readyAt: 0 })),
     field: { level: 0, beds: FIELD_BEDS.map(() => null) },
     cabin: { phase: 'plot', stageIndex: 0, stageT: 0, paidStage: -1 },
@@ -96,6 +108,7 @@ export function newGameState(): SaveState {
     tutorial: { done: false, step: 0 },
     stats: { fished: 0, gathered: 0, planted: 0, propagated: 0, sold: 0, harvested: 0 },
     otter: { feeds: 0 },
+    bird: { nextAt: FIRST_BIRD_HOURS, leaveAt: 0 },
     savedAt: new Date().toISOString(),
   };
 }
@@ -136,6 +149,7 @@ export function normalizeSave(raw: unknown): SaveState | null {
     decor: fit(s.decor, base.decor),
     rocks: fit(s.rocks, base.rocks),
     compost: s.compost ?? base.compost,
+    compostLevel: Math.max(1, Math.min(MAX_COMPOST_LEVEL, Math.floor(Number(s.compostLevel) || 1))),
     seedTrees: fit(s.seedTrees, base.seedTrees).map((t) => ({ readyAt: Math.max(0, Number(t?.readyAt) || 0) })),
     field: {
       level: Math.max(0, Math.min(FIELD.builds.length, Math.floor(Number(s.field?.level) || 0))),
@@ -146,6 +160,13 @@ export function normalizeSave(raw: unknown): SaveState | null {
     tutorial: { ...base.tutorial, ...s.tutorial },
     stats: { ...base.stats, ...s.stats },
     otter: { feeds: Math.max(0, Number(s.otter?.feeds) || 0) },
+    bird: {
+      // Older saves get their first bird a few hours after they next play.
+      nextAt: Number.isFinite(Number(s.bird?.nextAt))
+        ? Math.max(0, Number(s.bird!.nextAt))
+        : Math.max(0, Number(s.clock?.elapsed) || 0) + FIRST_BIRD_HOURS,
+      leaveAt: Math.max(0, Number(s.bird?.leaveAt) || 0),
+    },
     playSeconds: Math.max(0, Number(s.playSeconds) || 0),
   };
 }

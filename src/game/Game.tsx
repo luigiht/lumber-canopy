@@ -50,9 +50,10 @@ export default function Game() {
     const syncWorld = () => {
       const s = useGame.getState();
       engine.stations.setRocks(s.rocks.map((n) => ({ left: n.left, max: ROCK_MAX })));
+      engine.stations.setCompostLevel(s.compostLevel);
       engine.stations.setDecor(s.decor, s.build.phase === 'done');
       engine.interior.setDecor(s.decor);
-      engine.stations.setTablePots(s.pots.map((p) => ({ species: p.species, stage: potStage(p, s.elapsed) })));
+      engine.stations.setTablePots(s.pots.map((p) => ({ id: p.id, species: p.species, stage: potStage(p, s.elapsed) })));
       engine.stations.setField(
         fieldBeds(s.field.level),
         s.field.beds.map((b) => (b ? { species: b.species, stage: potStage(b, s.elapsed) } : null)),
@@ -61,7 +62,7 @@ export default function Game() {
     syncWorld();
     const unsubscribe = useGame.subscribe((s, prev) => {
       if (s.screen !== prev.screen) engine.setIntroMode(s.screen !== 'playing');
-      if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.elapsed !== prev.elapsed || s.build.phase !== prev.build.phase)
+      if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.compostLevel !== prev.compostLevel || s.elapsed !== prev.elapsed || s.build.phase !== prev.build.phase)
         syncWorld();
     });
 

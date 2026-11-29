@@ -174,6 +174,8 @@ function sampleHalf(rule: ScatterRule, cfg: WorldConfig) {
     case 'outerForest':
     case 'outerMeadow':
       return cfg.size / 2 - 0.3;
+    case 'ledge':
+      return cfg.playSize / 2 + 3;
     case 'farForest':
       return cfg.mist.far + 2;
     default:
@@ -220,6 +222,8 @@ function inZone(rule: ScatterRule, g: Ground, x: number, z: number): boolean {
       return (mat === Mat.Grass || mat === Mat.Bank) && sd > hw + 0.05 && sd < hw + 1.0 && t.heightAt(x, z) === 0;
     case 'anywhereGrass':
       return mat === Mat.Grass && sd > hw + 0.3;
+    case 'ledge':
+      return mat === Mat.Rock && sd > hw + 0.1 && sd < hw + 1.8;
     case 'outerForest':
       return cheb > playHalf + 0.6 && mat === Mat.Grass && sd > hw + 0.9 && frontSparse(x, z, 0.25);
     case 'outerMeadow':

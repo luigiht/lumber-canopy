@@ -3,7 +3,7 @@ import type { Engine } from '@/engine/Engine';
 import type { Account } from '@/services/account';
 import type { SpeciesId, Pot } from './plants';
 import type { ToolId } from './tools';
-import { newGameState, type FieldSave, type NodeState, type Stats, type SaveState } from './save';
+import { newGameState, type BirdSave, type FieldSave, type NodeState, type Stats, type SaveState } from './save';
 
 export interface BuildState {
   phase: 'plot' | 'building' | 'done';
@@ -41,6 +41,7 @@ export type Panel =
   | 'delivery'
   | 'place'
   | 'otter'
+  | 'bird'
   | 'bed'
   | 'field'
   | null;
@@ -72,12 +73,14 @@ export interface Progress {
   decor: (SpeciesId | null)[];
   rocks: NodeState[];
   compost: NodeState;
+  compostLevel: number;
   seedTrees: { readyAt: number }[];
   field: FieldSave;
   arrived: boolean;
   tutorial: { done: boolean; step: number };
   stats: Stats;
   otter: { feeds: number };
+  bird: BirdSave;
 }
 
 export interface Display {
@@ -121,6 +124,10 @@ interface GameState extends Progress {
   placeSlot: number | null;
   /** The otter is off diving for a find. */
   otterBusy: boolean;
+  /** A bird is perched near the cabin. */
+  birdHere: boolean;
+  /** The bird has been fed and is off fetching a gift. */
+  birdBusy: boolean;
   /** Sleeping: fading to black, or waking up (fading back in). */
   sleep: 'falling' | 'waking' | null;
   toasts: Toast[];
@@ -136,9 +143,9 @@ export const SPEEDS = [
 ] as const;
 
 export function progressOf(save: SaveState): Progress {
-  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, seedTrees, field, arrived, tutorial, stats, otter } =
+  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, field, arrived, tutorial, stats, otter, bird } =
     save;
-  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, seedTrees, field, arrived, tutorial, stats, otter };
+  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, field, arrived, tutorial, stats, otter, bird };
 }
 
 export const useGame = create<GameState>(() => ({
@@ -176,6 +183,8 @@ export const useGame = create<GameState>(() => ({
   floor: 0,
   placeSlot: null,
   otterBusy: false,
+  birdHere: false,
+  birdBusy: false,
   sleep: null,
   toasts: [],
   fishing: null,

@@ -57,6 +57,36 @@
   color: var(--amber);
 }
 
+/* Hide/show the UI: touch screens only (desktops have H). Sits left of the gear. */
+.eye {
+  position: absolute;
+  top: 12px;
+  right: 64px;
+  display: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.eye:hover,
+.eye[aria-pressed='true'] {
+  color: var(--amber);
+}
+
+.eye:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .eye {
+    display: grid;
+  }
+}
+
 .gear:focus-visible,
 .panel button:focus-visible,
 .slider:focus-visible {

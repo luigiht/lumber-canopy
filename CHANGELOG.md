@@ -6,6 +6,11 @@ All notable changes to Lumber & Canopy are recorded here. The format follows [Ke
 
 ### Added
 
+- **Six new plants:** peperomia, aloe vera, wax plant, string of pearls, fiddle-leaf fig and moth orchid, each with its own voxel model. The orchid's seeds come only from visiting birds.
+- **Every plant looks a little different:** four looks per species (leaf layout, size, greens and flower colours), so a cabin full of the same plant still feels varied.
+- **Compost heap upgrades** at the workbench: level 2 holds 6 soil and refills in 4.5 h, and level 3 holds 8, refills in 3 h and gives 2 soil per scoop. The bin's look changes with each level.
+- **Visiting birds:** now and then a bird lands near the cabin. Feed it a seed and it flies off and brings back a gift (rarer for pricier seeds), then leaves; the next one takes a day or more.
+- **Hide the UI on phones:** an eye button beside the gear hides the interface, leaving only the eye (closed) and the gear.
 - **Seed trees:** the four broadleaf trees now and then have 1–2 seeds caught in their branches, mostly spider plant and pothos. A picked tree has seeds again after 10–16 in-game hours, and its marker dims until then.
 - **Garden field:** a rope-fenced patch in front of the cabin, where you build raised beds (3, then 6) and sow seeds there with a little soil and no pot. Each bed gives back 2–3 seeds of its kind.
 - **Email confirmation in Settings:** the Account section marks an unconfirmed email with "(Not confirmed)" next to the address (nothing is shown once it is confirmed), checks again with the server when Settings opens, and lets you resend the confirmation link (with a 60-second cooldown) or check again. Players still waiting to confirm can enter their password to check after confirming on another device; their game then moves to the account without leaving play.

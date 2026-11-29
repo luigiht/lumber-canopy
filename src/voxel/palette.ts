@@ -48,6 +48,10 @@ export const PALETTE = {
   waterDeep: 0x29505f,
   waterLight: 0x6a98a8,
   foam: 0xd8e4e6,
+  /** Bright aqua for falling water and the churned plunge pools. */
+  waterSky: 0x86c3cc,
+  /** Between water and waterLight: the darker bands in a fall. */
+  waterMid: 0x4f86a0,
 
   // Flowers
   flowerWhite: 0xdcdacd,

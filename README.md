@@ -28,7 +28,7 @@ A cozy, eco-friendly voxel game that runs in the browser. Arrive by taxi in a mi
 | 1 / 2 / 3 | Hammer, fishing rod, pickaxe |
 | I / P | Inventory / plants |
 | Space | Reel in while fishing |
-| H | Hide the UI for screenshots |
+| H, or the eye button on touch screens | Hide the UI for screenshots |
 | Esc | Close a panel or stop fishing |
 
 ## Tech

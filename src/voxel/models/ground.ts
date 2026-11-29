@@ -155,6 +155,45 @@ export function tuft(rng: Rng, flowerColors: number[] = []): VoxelModel {
 }
 
 export const grassTuft = (rng: Rng) => tuft(rng);
+
+/**
+ * A wild fern clump for the wet rocks by the falls: feathery fronds arching out from a low crown,
+ * leaflets longest mid-frond, bright tips, with a curled fiddlehead or two in the middle.
+ */
+export function fern(rng: Rng): VoxelModel {
+  const W = 20;
+  const m = new VoxelModel(W, 9, W);
+  const c = W / 2 - 0.5;
+  const set = (x: number, y: number, z: number, col: number) => m.set(Math.round(x), Math.max(0, Math.round(y)), Math.round(z), col);
+  const fronds = irange(rng, 6, 9);
+  const off = rng() * Math.PI * 2;
+  for (let f = 0; f < fronds; f++) {
+    const a = off + (f / fronds) * Math.PI * 2 + (rng() - 0.5) * 0.5;
+    const dx = Math.cos(a);
+    const dz = Math.sin(a);
+    const len = irange(rng, 6, 9);
+    const lift = range(rng, 2.5, 4.5);
+    const dark = rng() < 0.3;
+    for (let i = 0; i <= len; i++) {
+      const t = i / len;
+      const y = lift * Math.sin(Math.min(1, t * 1.7) * (Math.PI / 2)) - 3 * t ** 2.4;
+      const x = c + dx * i;
+      const z = c + dz * i;
+      set(x, y, z, dark ? P.leafDark : P.leaf);
+      // Leaflets on every other step, longest mid-frond, so each frond reads as a feather.
+      const leaflet = i % 2 === 1 ? Math.round(Math.sin(Math.PI * t) * 2) : 0;
+      for (let j = 1; j <= leaflet; j++)
+        for (const side of [1, -1]) {
+          const col = j === leaflet ? (t > 0.6 ? P.leafBright : P.leafLight) : dark ? P.leafDeep : P.leaf;
+          set(x - dz * j * side, y - (j === leaflet ? 1 : 0), z + dx * j * side, col);
+        }
+    }
+  }
+  // Crown and fiddleheads.
+  m.ellipsoid(c, 1, c, 1.6, 1.2, 1.6, (x, y, z) => (hash(x, y, z) < 0.5 ? P.leafDark : P.leaf));
+  for (let n = 0; n < irange(rng, 1, 2); n++) set(c + (rng() - 0.5) * 2, 3 + n, c + (rng() - 0.5) * 2, P.leafBright);
+  return m;
+}
 export const flowerTuft = (rng: Rng) => tuft(rng, [P.flowerWhite, P.flowerWhite, P.flowerYellow, P.flowerLilac]);
 
 /**

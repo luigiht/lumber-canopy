@@ -14,6 +14,7 @@ import { WorkbenchPanel } from './panels/WorkbenchPanel';
 import { DeliveryPanel } from './panels/DeliveryPanel';
 import { PlacePanel } from './panels/PlacePanel';
 import { OtterPanel } from './panels/OtterPanel';
+import { BirdPanel } from './panels/BirdPanel';
 import { BedPanel, SleepOverlay } from './panels/BedPanel';
 import { FieldPanel } from './panels/FieldPanel';
 import { Onboarding } from './onboarding/Onboarding';
@@ -22,6 +23,7 @@ import { ItemIcon } from './ItemIcon';
 import styles from './hud.module.css';
 import { ScreenFooter } from './ScreenFooter';
 import { loadLang, t, useLang } from '@/i18n';
+import { useTouchLayout } from './useTouchLayout';
 
 function formatHour(h: number) {
   const hh = Math.floor(h);
@@ -71,6 +73,8 @@ function Panels() {
       return <PlacePanel />;
     case 'otter':
       return <OtterPanel />;
+    case 'bird':
+      return <BirdPanel />;
     case 'bed':
       return <BedPanel />;
     case 'field':
@@ -82,6 +86,7 @@ function Panels() {
 
 /** Shown for a moment after hiding the UI, then fades so it never ends up in a screenshot. */
 function HiddenHint() {
+  const touch = useTouchLayout();
   const [show, setShow] = useState(true);
   useEffect(() => {
     const timer = setTimeout(() => setShow(false), 1800);
@@ -89,9 +94,24 @@ function HiddenHint() {
   }, []);
   return show ? (
     <div className={`${styles.panel} ${styles.hiddenHint}`} role="status">
-      {t('UI hidden · press H to show it')}
+      {touch ? t('UI hidden · tap the eye to show it') : t('UI hidden · press H to show it')}
     </div>
   ) : null;
+}
+
+/** Touch screens' H key: hides the UI (the eye closes) and shows it again. Only drawn on touch layouts (CSS). */
+function EyeToggle() {
+  const hidden = useGame((s) => s.uiHidden);
+  return (
+    <button
+      className={`${styles.panel} ${styles.eye}`}
+      aria-pressed={hidden}
+      aria-label={hidden ? t('Show interface') : t('Hide interface')}
+      onClick={() => useGame.setState({ uiHidden: !hidden })}
+    >
+      <ItemIcon icon={hidden ? 'eyeClosed' : 'eye'} />
+    </button>
+  );
 }
 
 /**
@@ -157,8 +177,16 @@ export function Hud() {
   const lang = useLang((l) => l.lang);
   useEffect(() => loadLang(), []);
 
-  // Screenshot mode: only the scene, plus a brief reminder of how to bring the UI back.
-  if (playing && uiHidden) return <HiddenHint />;
+  // Screenshot mode: only the scene, a brief reminder of how to bring the UI back, and (so touch
+  // screens can bring it back, or change settings) the eye and the gear.
+  if (playing && uiHidden)
+    return (
+      <Fragment key={lang}>
+        <HiddenHint />
+        <EyeToggle />
+        <Settings />
+      </Fragment>
+    );
 
   return (
     <Fragment key={lang}>
@@ -197,6 +225,7 @@ export function Hud() {
         </>
       )}
 
+      {playing && <EyeToggle />}
       {playing && <Settings />}
 
       {playing && (

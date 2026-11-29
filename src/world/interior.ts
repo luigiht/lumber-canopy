@@ -28,7 +28,7 @@ import {
   lowBookshelf,
   recordPlayer,
 } from '@/voxel/models/interior';
-import { pottedPlant, potStyleFor } from '@/voxel/models/stations';
+import { plantVariant, pottedPlant, potStyleFor } from '@/voxel/models/stations';
 import { INTERIOR, interiorWalkable, type Floor } from '@/config/interior';
 import { DECOR_SLOTS, STATIONS } from '@/config/stations';
 import type { SpeciesId } from '@/game/plants';
@@ -254,7 +254,8 @@ export class Interior {
       const slot = DECOR_SLOTS[i]?.interior;
       const onFurniture = !!slot && slot.y > floorY[slot.floor] + 0.01;
       const style = potStyleFor(i, onFurniture);
-      if (sp) mesh.geometry = this.geo(`plant:${sp}:${style}`, () => pottedPlant(sp, 3, style));
+      const look = plantVariant(i, sp ?? '');
+      if (sp) mesh.geometry = this.geo(`plant:${sp}:${style}:${look}`, () => pottedPlant(sp, 3, style, look));
     }
   }
 

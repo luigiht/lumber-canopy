@@ -667,7 +667,7 @@
   .toasts {
     position: fixed;
     top: 12px;
-    right: 68px;
+    right: 120px;
     align-items: flex-end;
     max-width: min(300px, calc(100vw - 380px));
   }

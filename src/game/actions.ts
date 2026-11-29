@@ -2,14 +2,16 @@ import { t } from '@/i18n';
 import { useGame, type BuildState, type Panel } from './store';
 import { CABIN } from '@/config/cabin';
 import { DECOR_SLOTS, TABLE_SLOTS, slotPlace, stationById } from '@/config/stations';
-import { formatCost, itemDef, type Cost, type ItemId } from './items';
-import { rollCatch, rollOtterFind, rollTreeSeed } from './loot';
+import { formatCost, itemDef, parsePlantItem, type Cost, type ItemId } from './items';
+import { rollBirdGift, rollCatch, rollOtterFind, rollTreeSeed } from './loot';
+import { BIRDS } from '@/config/birds';
 import { FIELD, fieldBeds } from '@/config/field';
 import { FRIEND_FEEDS, OTTER_LEVELS, isFriend, otterLevel } from './otter';
 import { SEED_FACTOR, SPECIES, potStage, type Bed, type SpeciesId } from './plants';
-import { COMPOST_MAX, COMPOST_REFILL_HOURS, ROCK_MAX, ROCK_REFILL_HOURS, TREE_REGROW_HOURS, type NodeState } from './save';
+import { ROCK_MAX, ROCK_REFILL_HOURS, TREE_REGROW_HOURS, type NodeState } from './save';
 import { MAX_TOOL_LEVEL, TOOLS, TOOL_STATS, levelIndex, type ToolId } from './tools';
 import { requestSave } from './session';
+import { MAX_COMPOST_LEVEL, compostStats, COMPOST_LEVELS } from '@/config/compost';
 
 /* Game rules: everything the player does goes through here, and changes the store. */
 
@@ -141,6 +143,10 @@ export function interact(stationId: string) {
     openPanel('otter');
     return;
   }
+  if (stationId === 'bird') {
+    if (get().birdHere) openPanel('bird');
+    return;
+  }
   const def = stationById(stationId);
   if (!def) return;
   tutorialEvent('interact');
@@ -233,14 +239,17 @@ export function gatherSoil() {
   if (!engine) return;
   if (s.compost.left <= 0) {
     toast(t('The compost needs time. More soil in {time}.', { time: hoursText(s.compost.refillAt - s.elapsed) }));
+    if (s.compostLevel < MAX_COMPOST_LEVEL) once('compostUpgrade', t('Tip: upgrade the compost heap at the workbench so it holds more soil and refills faster.'));
     return;
   }
   engine.setTool(null);
   engine.work('compost', 2, () => {
     const now = get();
-    set({ compost: startNodeRefill(now.compost, 1, COMPOST_REFILL_HOURS) });
-    give({ soil: 1 });
-    toast(`+1 ${t('Soil')}`, 'good');
+    const stats = compostStats(now.compostLevel);
+    const take = Math.min(stats.perDig, now.compost.left);
+    set({ compost: startNodeRefill(now.compost, take, stats.refillHours) });
+    give({ soil: take });
+    toast(`+${take} ${t('Soil')}`, 'good');
     engine.setTool(get().selectedTool);
     requestSave(4000);
     if (get().compost.left > 0) gatherSoil();
@@ -279,7 +288,89 @@ export function tickWorld(elapsed: number) {
   const s = get();
   const due = (n: NodeState) => n.refillAt > 0 && elapsed >= n.refillAt;
   if (s.rocks.some(due)) set({ rocks: s.rocks.map((n) => (due(n) ? { left: ROCK_MAX, refillAt: 0 } : n)) });
-  if (due(s.compost)) set({ compost: { left: COMPOST_MAX, refillAt: 0 } });
+  if (due(s.compost)) set({ compost: { left: compostStats(s.compostLevel).max, refillAt: 0 } });
+  tickBird(elapsed);
+}
+
+// ---- Birds ------------------------------------------------------------------------------------
+
+const randIn = ([lo, hi]: readonly [number, number]) => lo + Math.random() * (hi - lo);
+
+/** Brings a bird by when one is due (in daylight, with the player outdoors), and sends it off once it's waited long enough. */
+function tickBird(elapsed: number) {
+  const s = get();
+  const engine = s.engine;
+  if (!engine) return;
+  if (s.birdHere) {
+    if (!s.birdBusy && elapsed >= s.bird.leaveAt) {
+      engine.birdLeave();
+      set({ birdHere: false, bird: { nextAt: elapsed + randIn(BIRDS.afterMissed), leaveAt: 0 }, panel: s.panel === 'bird' ? null : s.panel });
+    }
+    return;
+  }
+  if (s.birdBusy || s.screen !== 'playing' || !s.arrived || !s.tutorial.done || s.inside || s.sleep) return;
+  // A visit cut short by a reload carries on; otherwise a new bird comes once it's due, in daylight.
+  const visiting = s.bird.leaveAt > elapsed;
+  const daylight = s.hour >= BIRDS.dayFrom && s.hour < BIRDS.dayTo;
+  if (!visiting && !(elapsed >= s.bird.nextAt && daylight)) return;
+  if (!engine.birdArrive()) return;
+  set({ birdHere: true, bird: { ...s.bird, leaveAt: visiting ? s.bird.leaveAt : elapsed + BIRDS.stayHours } });
+  toast(t('A bird has landed near the cabin. It looks hungry: feed it a seed.'));
+}
+
+/** Feeds the waiting bird a seed: it flies off and brings back a gift (rarer seeds tempt rarer gifts), then leaves. */
+export function feedBird(seedId: ItemId) {
+  const s = get();
+  const engine = s.engine;
+  if (!engine || !s.birdHere || s.birdBusy) return;
+  const plant = parsePlantItem(seedId);
+  if (plant?.kind !== 'seed' || !spend({ [seedId]: 1 })) return;
+  birdBoost = Math.min(1, SPECIES[plant.species].price / 30);
+  if (!engine.birdFetch(onBirdGift)) {
+    give({ [seedId]: 1 });
+    return;
+  }
+  set({ birdBusy: true, panel: null });
+  toast(t('The bird takes the seed and flies off.'));
+  requestSave();
+}
+
+/** How much the last seed fed raises the chance of a rare gift. */
+let birdBoost = 0;
+
+/** The fed bird is back with its gift; it leaves again, and the next one takes a while. */
+function onBirdGift() {
+  const c = rollBirdGift(birdBoost);
+  give({ [c.item]: c.amount });
+  const name = itemDef(c.item).name;
+  toast(
+    c.rarity === 'rare' ? t('The bird brought you something special: {name}!', { name }) : t('The bird brought you {n} × {name}.', { n: c.amount, name }),
+    c.rarity === 'rare' ? 'rare' : 'good',
+  );
+  const now = get();
+  set({ birdBusy: false, birdHere: false, bird: { nextAt: now.elapsed + randIn(BIRDS.afterFed), leaveAt: 0 } });
+  requestSave(2000);
+}
+
+/** Upgrades the compost heap one level: it holds more, refills faster and (at the top) gives more per dig. Topped up straight away. */
+export function upgradeCompost() {
+  const level = get().compostLevel;
+  if (level >= MAX_COMPOST_LEVEL) return;
+  const cost = COMPOST_LEVELS[level].cost;
+  if (!spend(cost)) {
+    toast(t('Not enough yet. You still need {cost}.', { cost: formatCost(missingFor(cost)) }), 'warn');
+    return;
+  }
+  const next = compostStats(level + 1);
+  set({ compostLevel: level + 1, compost: { left: next.max, refillAt: 0 } });
+  toast(t('Compost heap upgraded to level {level}: {effect}.', { level: level + 1, effect: compostEffect(level + 1) }), 'good');
+  requestSave();
+}
+
+/** What a compost level does, in words. */
+export function compostEffect(level: number) {
+  const c = compostStats(level);
+  return t('holds {max} soil, refills in {h} in-game hours, {n} per dig', { max: c.max, h: c.refillHours, n: c.perDig });
 }
 
 // ---- Fishing ----------------------------------------------------------------------------------

@@ -59,14 +59,22 @@ Five piles along the riverbanks and garden edge. Each holds 6 stones and refills
 
 ### Compost
 
-Soil for pots and garden beds: 4 scoops, 2 s each, refilling 6 in-game hours after first use.
+Soil for pots and garden beds: each scoop takes 2 s, and the heap refills a while after its first use. It is upgraded at the workbench (`COMPOST_LEVELS` in `src/config/compost.ts`); an upgrade tops it up straight away, and the bin grows taller, gets a divider, then copper bands and a lid.
+
+| Level | Holds | Refills after | Soil per scoop | Upgrade cost |
+| --- | --- | --- | --- | --- |
+| 1 | 4 | 6 h | 1 | (start) |
+| 2 | 6 | 4.5 h | 1 | 4 stones, 3 scrap wood |
+| 3 | 8 | 3 h | 2 | 6 stones, 4 scrap wood, 3 nails, 2 metal |
+
+When the heap is empty, a one-time tip points to the upgrade.
 
 ### Seed trees
 
 The four broadleaf trees (every `broadleaf` placement in `src/config/world.ts`) now and then have seeds the wind blew into their branches. Three stand on the cabin side and one east of the river, near the drop-off.
 
 - **Picking** takes 1.8 s with empty hands and gives 1 seed, or 2 (35% chance) (`rollTreeSeed` in `src/game/loot.ts`).
-- **Species odds:** spider plant 4, pothos 4, Boston fern 2, lavender 2, ruby begonia 1.5, snake plant 1, peace lily 1, painted calathea 0.6, desert cactus 0.6, monstera 0.5, bird of paradise 0.3.
+- **Species odds:** spider plant 4, pothos 4, peperomia 3, Boston fern 2, lavender 2, aloe vera 2, ruby begonia 1.5, snake plant 1, peace lily 1, wax plant 1, painted calathea 0.6, desert cactus 0.6, string of pearls 0.6, monstera 0.5, fiddle-leaf fig 0.4, bird of paradise 0.3. Moth orchid seeds only come from birds.
 - **Regrowth:** a picked tree has seeds again after 10–16 in-game hours (`TREE_REGROW_HOURS` in `src/game/save.ts`). Its marker is dimmed until then.
 
 ## The cabin
@@ -98,7 +106,7 @@ A cutaway view (outdoors is hidden). Walls between the camera and the room hide 
 
 ## Plants
 
-Eleven species (`src/game/plants.ts`). Seeds take 1.5× longer than cuttings.
+Seventeen species (`src/game/plants.ts`). Seeds take 1.5× longer than cuttings.
 
 | Species | Hours (cutting) | Sells for | Trades for | Cuttings when propagated |
 | --- | --- | --- | --- | --- |
@@ -113,6 +121,14 @@ Eleven species (`src/game/plants.ts`). Seeds take 1.5× longer than cuttings.
 | Painted calathea | 11 | 16 coins | 2 metal, 2 nails | 2 |
 | Desert cactus | 12 | 12 coins | 3 nails | 2 |
 | Bird of paradise | 16 | 26 coins | 2 copper, 1 glass | 1 |
+| Peperomia | 6 | 9 coins | 1 glass, 1 nails | 3 |
+| Aloe vera | 9 | 11 coins | 1 metal, 1 glass | 2 |
+| Wax plant | 10 | 15 coins | 2 rope, 1 glass | 2 |
+| String of pearls | 12 | 18 coins | 2 glass, 1 copper | 3 |
+| Fiddle-leaf fig | 15 | 24 coins | 2 copper, 1 nails | 1 |
+| Moth orchid | 18 | 32 coins | 3 copper | 1 |
+
+**Every plant looks a little different.** Each species has four looks (`plantVariant` in `src/voxel/models/stations.ts`): its own leaf layout and size, and one of: the usual greens; deeper greens with pink blooms; brighter greens with warm blooms; or cream-variegated leaves with pastel blooms. Moth orchids also come in white, pink, lilac or yellow. A plant's look comes from its pot on the table, its display spot or its bed, so nothing extra is saved.
 
 - **Planting** (at the potting table) uses 1 pot, 1 soil and 1 seed or cutting.
 - **Pots** are made at the workbench from 2 scrap wood.
@@ -141,8 +157,9 @@ A rope-fenced patch of bare ground in front of the cabin, with raised beds where
 | Species | Seeds per harvest |
 | --- | --- |
 | Lavender | 4 |
-| Spider plant, pothos, Boston fern, peace lily, desert cactus, ruby begonia | 3 |
-| Snake plant, monstera, painted calathea, bird of paradise | 2 |
+| Spider plant, pothos, Boston fern, peace lily, desert cactus, ruby begonia, peperomia, aloe vera | 3 |
+| Snake plant, monstera, painted calathea, bird of paradise, wax plant, string of pearls, fiddle-leaf fig | 2 |
+| Moth orchid | 1 |
 
 The field marker reads "Seeds ready!" when a bed can be harvested.
 
@@ -187,6 +204,17 @@ A shy otter sits on the east bank just downstream of the bridge, reachable durin
 
 The otter's rare finds favour seeds (weight 3 each vs 1 for cuttings), so it sometimes pays for its own food.
 
+## Visiting birds
+
+Now and then a robin-like bird lands near the cabin: on a garden-field fence post, or on the grass by the path or the porch (`src/config/birds.ts`, `src/world/bird.ts`).
+
+- **When:** the first comes about 4 in-game hours into a new game. Birds only land in daylight (7:00–18:00), once the tutorial is done, while the player is outdoors.
+- **Waiting:** a "Feed the bird" marker floats over it. It waits 3 in-game hours, then flies off; the next comes 12–20 hours later.
+- **Feeding:** any seed. The bird flies off, comes back about 5 seconds later with a gift, then leaves. The next bird takes 20–32 in-game hours.
+- **Gifts** (`rollBirdGift` in `src/game/loot.ts`):
+  - 30% are rare, plus up to 30% more the pricier the seed fed. Rare gifts are one of: moth orchid seeds (bird-only), bird of paradise, fiddle-leaf fig, string of pearls, wax plant or monstera seeds, or copper.
+  - Otherwise: rope, nails or glass, or 2 peperomia or aloe vera seeds.
+
 ## Accounts and saving
 
 - **New game:** name (1–24 characters), email, and password (at least 8 characters). The form states: "We'll only use your email to save your game."
@@ -207,7 +235,7 @@ The otter's rare finds favour seeds (weight 3 each vs 1 for cuttings), so it som
 - **Top centre:** the tutorial step, then the current goal.
 - **Bottom centre:** tools (1/2/3), inventory (I) and plants (P).
 - **Bottom right:** rotate and zoom buttons.
-- **H** hides all UI for screenshots.
+- **H** hides all UI for screenshots. On phones and touch screens an **eye** button left of the gear does the same: while the UI is hidden only the eye (now closed) and the gear stay, and tapping the eye brings everything back.
 - **Language:** English, Spanish or Italian, chosen at the bottom of the start screens or in Settings → Language (remembered in the browser; the first time it follows the browser's language).
 - **Phones and touch screens** (900px wide or less, or touch without a mouse): the toolbar drops its key letters, Settings → Controls lists touch controls instead of keys, and the tutorial says "tap" instead of naming keys.
 

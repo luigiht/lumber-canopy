@@ -1,6 +1,6 @@
 import type { ModelFactory } from '../VoxelModel';
 import { pine, broadleaf, bush } from './trees';
-import { boulderCluster, smallBoulders, pebble, stump, logPile, grassTuft, flowerTuft, bridge } from './ground';
+import { boulderCluster, smallBoulders, pebble, stump, logPile, grassTuft, flowerTuft, bridge, fern } from './ground';
 
 export interface ModelDef {
   factory: ModelFactory;
@@ -33,6 +33,8 @@ export const MODELS = {
   logPile: { factory: logPile, variants: 1, castShadow: true, clearance: 1.4, collide: 1.25 },
   grassTuft: { factory: grassTuft, variants: 4, castShadow: false, clearance: 0.25 },
   flowerTuft: { factory: flowerTuft, variants: 4, castShadow: false, clearance: 0.25 },
+  /** Wild ferns on the wet rock ledge by the falls. */
+  fern: { factory: fern, variants: 4, castShadow: true, clearance: 0.4 },
   bridge: { factory: () => bridge(), variants: 1, castShadow: true, clearance: 0, structure: true },
 } satisfies Record<string, ModelDef>;
 

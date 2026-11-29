@@ -24,6 +24,8 @@ import { Cabin } from '@/world/cabin';
 import { Stations } from '@/world/stations';
 import { Interior } from '@/world/interior';
 import { Otter } from '@/world/otter';
+import { Bird } from '@/world/bird';
+import { BIRD_PERCHES } from '@/config/birds';
 import { INTERIOR_SPOTS, type Floor } from '@/config/interior';
 import { CABIN } from '@/config/cabin';
 import { ARRIVAL, GATE_X, GROUND_LANTERNS, TAXI_LANE, stationById } from '@/config/stations';
@@ -103,6 +105,7 @@ export class Engine {
   private arrival: Arrival | null = null;
   private gate = false;
   readonly otter: Otter;
+  readonly bird: Bird;
   /** Everything outdoors; hidden while inside the cabin. */
   private readonly outside = new THREE.Group();
   /**
@@ -200,6 +203,11 @@ export class Engine {
     for (const l of GROUND_LANTERNS) this.nav.blockRect({ minX: l.x - 0.1, maxX: l.x + 0.1, minZ: l.z - 0.1, maxZ: l.z + 0.1 });
     this.otter = this.createOtter(voxelMaterial);
     this.settled.add(this.otter.group);
+    this.bird = new Bird(
+      voxelMaterial,
+      BIRD_PERCHES.map((p) => ({ x: p.x, y: this.nav.heightAt(p.x, p.z) + p.lift, z: p.z })),
+    );
+    this.settled.add(this.bird.group);
     this.settled.add(this.stations.group);
     const [sx, sz] = this.nav.snap(ARRIVAL.spawn.x, ARRIVAL.spawn.z);
     this.character = new Character(this.nav, sx, sz, voxelMaterial);
@@ -263,7 +271,7 @@ export class Engine {
     this.time += dt;
     this.dayNight.update(dt);
     this.iso.update(dt);
-    this.water.update(dt, this.time);
+    this.water.update(dt, this.time, this.dayNight.nightFactor);
     this.updateArrival(dt);
     this.updatePending();
     this.updateBuild(dt);
@@ -271,6 +279,7 @@ export class Engine {
     this.character.update(dt, this.time);
     // Indoors the otter waits on the porch; its own state machine handles walking there.
     this.otter.update(dt, this.time, this.inside ? { x: CABIN_DOOR_SPOT[0], z: CABIN_DOOR_SPOT[1] } : this.character);
+    this.bird.update(dt, this.time);
     this.updateFishingLine();
     this.marker.update(dt, !this.character.walking);
     if (this.inside) this.interior.update(this.iso.yawAngle, this.dayNight.nightFactor);
@@ -474,6 +483,15 @@ export class Engine {
   private updatePending() {
     if (!this.pending || this.character.walking) return;
     const id = this.pending;
+    if (id === 'bird') {
+      this.pending = null;
+      const b = this.bird;
+      if (b.here && Math.hypot(this.character.x - b.x, this.character.z - b.z) < 2.2) {
+        this.character.face(b.x, b.z);
+        this.events.onArrive?.('bird');
+      }
+      return;
+    }
     if (id === 'otter') {
       this.pending = null;
       const o = this.otter;
@@ -648,6 +666,43 @@ export class Engine {
     return this.toScreen(o.x, o.group.position.y + 0.85, o.z);
   }
 
+  /** A bird flies in to a perch near the cabin; false if one's already about. */
+  birdArrive() {
+    return this.bird.arrive();
+  }
+
+  birdLeave() {
+    this.bird.leave();
+  }
+
+  /** The fed bird flies off for a gift; `onReturn` fires when it's back, then it leaves on its own. */
+  birdFetch(onReturn: () => void) {
+    return this.bird.fetch(onReturn);
+  }
+
+  /** Walks the player over to the waiting bird; `onArrive('bird')` fires there. */
+  goToBird() {
+    const b = this.bird;
+    if (this.inputLocked || this.inside || !b.here) return false;
+    this.stopTask();
+    if (Math.hypot(this.character.x - b.x, this.character.z - b.z) < 2.2) {
+      this.pending = 'bird';
+      return true;
+    }
+    const stand = BIRD_PERCHES[b.perchIndex]?.stand ?? [b.x, b.z];
+    if (this.blockedByGate(stand[0]) || !this.walkPath(this.nav.snap(stand[0], stand[1]))) return false;
+    this.pending = 'bird';
+    this.headingToSite = false;
+    return true;
+  }
+
+  /** Where the bird's marker floats, or null while none is waiting. */
+  birdAnchor() {
+    const b = this.bird;
+    if (this.inside || !b.here) return null;
+    return this.toScreen(b.x, b.y + 0.6, b.z);
+  }
+
   playerAnchor() {
     const c = this.character;
     return c.group.visible ? this.toScreen(c.x, c.group.position.y + 1.75, c.z) : null;
@@ -679,8 +734,15 @@ export class Engine {
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.iso.camera);
     if (this.inside) return this.onTapInside();
-    const hit = this.raycaster.intersectObjects([...this.otter.pickables, ...this.stations.pickables, ...this.pickables], true)[0];
+    const hit = this.raycaster.intersectObjects(
+      [...this.bird.pickables, ...this.otter.pickables, ...this.stations.pickables, ...this.pickables],
+      true,
+    )[0];
     if (!hit) return;
+    if (hit.object.userData.bird) {
+      if (this.goToBird()) this.events.onWalk?.();
+      return;
+    }
     if (hit.object.userData.otter) {
       if (this.goToOtter()) this.events.onWalk?.();
       return;

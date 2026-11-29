@@ -240,7 +240,14 @@ export class Terrain {
           const extra = ROCK_BLOCK * Math.floor(hash3(bi, seed, bk) * 2.2);
           // Lower toward the outside of the ledge so it reads as a slope of stacked blocks.
           const outer = sd > stream.halfWidth + ledge.reach * 0.75 ? -ROCK_BLOCK : 0;
-          this.height[c] = Math.max(ground + toVox(landHeight(cfg, x, z, sd)), base + extra + outer);
+          const land = ground + toVox(landHeight(cfg, x, z, sd));
+          let h = Math.max(land, base + extra + outer);
+          // Rounded blocks, like the forest boulders: most top corners are chipped off a voxel.
+          const lx = i % ROCK_BLOCK;
+          const lz = k % ROCK_BLOCK;
+          const corner = (lx === 0 || lx === ROCK_BLOCK - 1) && (lz === 0 || lz === ROCK_BLOCK - 1);
+          if (corner && h > land && hash3(i, 61, k) < 0.7) h--;
+          this.height[c] = h;
         } else {
           this.height[c] = ground + toVox(landHeight(cfg, x, z, sd));
           const bankW = 0.28 + hash3(i, 3, k) * 0.12;
@@ -259,6 +266,17 @@ export class Terrain {
         }
       }
     }
+  }
+
+  /** How wet the ground is from a waterfall's spray: 1 right beside a fall, fading to 0 about a tile and a half away. */
+  private nearFall(x: number, z: number, sd: number) {
+    const { steps, halfWidth } = this.cfg.stream;
+    let best = 0;
+    for (const s of steps.slice(0, -1)) {
+      const d = Math.hypot(Math.max(0, sd - halfWidth), z - (s.zBelow + 0.1));
+      best = Math.max(best, 1 - d / 1.6);
+    }
+    return best;
   }
 
   /**
@@ -300,28 +318,49 @@ export class Terrain {
     const j = (hash3(i, y, k) - 0.5) * 0.06;
 
     if (mat === Mat.Rock && y >= this.ground - 1) {
-      // Half-tile stone blocks, as in the reference: each has its own tone, a lighter top course and
-      // a darker underside (a bevel), darker joints between blocks, a speckled grain, and moss that
-      // caps the tops in soft patches and runs a little way down the faces.
+      // Half-tile weathered stone blocks, in the style of the forest boulders (stoneBlock in
+      // voxel/models/ground.ts): each has its own tone, a lit top course and shaded underside, edges
+      // that catch the light on the sunny side and darken into the joints on the other, a speckled
+      // grain, a crack down some faces, and a moss cap that drips over the edges.
       const bi = Math.floor(i / ROCK_BLOCK);
       const ly = (((y - this.ground) % ROCK_BLOCK) + ROCK_BLOCK) % ROCK_BLOCK;
       const by = Math.floor((y - this.ground) / ROCK_BLOCK);
       const bk = Math.floor(k / ROCK_BLOCK);
       const lx = i % ROCK_BLOCK;
       const lz = k % ROCK_BLOCK;
+      const last = ROCK_BLOCK - 1;
       const tone = hash3(bi, by, bk);
+      const salt = Math.floor(hash3(bk, bi, by + 5) * 97);
       let level = tone < 0.3 ? 3 : tone < 0.75 ? 2 : 1; // index into ROCK_TONES
-      // A lighter top course on the faces (the tops already catch the light, so they keep the block's tone).
-      if (ly === ROCK_BLOCK - 1 && depth > 0) level++;
+      if (ly === last) level++; // lit top course
       else if (ly === 0) level--; // shaded underside
-      if ((lx === 0 || lz === 0) && ly < ROCK_BLOCK - 1 && hash3(i, by, k + 77) < 0.55) level--; // joints
+      // Bevelled edges: the sunny (+x, +z) edges are lighter, the far ones sink into the joints.
+      const litX = lx === last;
+      const litZ = lz === last;
+      if (litX && litZ) level += 2;
+      else if (litX || litZ) level++;
+      else if ((lx === 0 || lz === 0) && ly < last && hash3(i, by, k + 77) < 0.6) level--;
+      // The top surface's rim is the palest stone.
+      if (depth === 0 && (litX || litZ)) level++;
       const grain = hash3(i, y, k);
-      if (grain < 0.09) level--;
-      else if (grain > 0.93) level++;
-      const moss = valueNoise2(x * 1.4, z * 1.4, 31) + j;
-      if (depth <= 1 && moss > 0.45) return depth === 0 ? (moss > 0.62 ? P.moss : P.mossDark) : P.mossDark;
-      // Moss creeping down the faces under the thicker patches.
-      if (depth <= 3 && moss > 0.6 && hash3(i, 41, k) < 0.5 + (moss - 0.6) * 2) return depth === 2 ? P.moss : P.mossDark;
+      if (grain < 0.1) level--;
+      else if (grain > 0.92) level++;
+      // Beside the falls the spray keeps the stone dark and wet, and moss hangs further down it.
+      const wet = this.nearFall(x, z, this.streamDist[this.idx(i, k)]);
+      if (wet > 0 && hash3(i, y, k + 3) < wet) level--;
+      // A short crack down the face of about a third of the blocks.
+      if (salt % 3 === 0 && depth > 0 && ly > 0 && ly < last && (salt & 1 ? lx : lz) === 1 + (salt % 2)) return P.stoneDeep;
+      // Moss: most blocks wear a patchy cap (a few are bare), with drips down the edges.
+      if (hash3(bi, by + 3, bk) > 0.2) {
+        const moss = Math.sin(i * 0.9 + salt) + Math.cos(k * 0.8 + salt * 0.5) + j;
+        const edge = lx === 0 || lz === 0 || litX || litZ;
+        if (depth === 0 && moss > -0.5) return moss > 0.6 ? P.moss : P.mossDark;
+        if (depth === 1 && moss > 0.5 && edge) return P.mossDark; // over the edge
+        if (depth === 2 && moss > 1.1 && edge && hash3(i, y, k + 9) < 0.6) return P.moss; // a drip
+        // Long, ragged curtains of moss down the wet faces by the falls.
+        if (wet > 0 && depth >= 1 && depth <= 2 + Math.floor(wet * 5 * hash3(i, 19, k)) && moss > 0.2 - wet)
+          return hash3(i, y, k + 21) < 0.35 ? P.moss : P.mossDark;
+      }
       return ROCK_TONES[Math.max(0, Math.min(ROCK_TONES.length - 1, level))];
     }
 
@@ -365,19 +404,42 @@ export class Terrain {
         const wt = this.waterTop[c];
         for (let y = top; y < wt; y++) {
           const z = this.colToWorld(k);
-          // Foam where the falls land and along the edges of the falls.
-          let col: number = P.water;
-          for (const s of this.cfg.stream.steps.slice(0, -1)) {
-            // Vertical streaks per column, like painted falling water.
-            if (z >= s.zBelow && z < s.zBelow + 0.9) col = hash3(i, 0, k >> 1) < 0.55 ? P.foam : P.waterLight;
-          }
-          if (col === P.water) {
-            const edge = this.streamDist[c] > this.cfg.stream.halfWidth - 0.2;
-            col = edge ? P.waterLight : valueNoise2(this.colToWorld(i) * 0.8, z * 0.8, 23) < 0.35 ? P.waterDeep : P.water;
-          }
+          const col = this.fallColor(i, y, k, z, wt) ?? this.poolColor(i, y, k, c, z);
           this.water.set(i, y, k, col);
         }
       }
+  }
+
+  /**
+   * A waterfall's sheet (the columns just below a step, carrying the upper level down): vertical
+   * bands of foam, aqua, light and mid blue per column, a foamy lip along the crest, white churn at
+   * the bottom and flecks of spray, like painted falling water.
+   */
+  private fallColor(i: number, y: number, k: number, z: number, wt: number): number | null {
+    const steps = this.cfg.stream.steps;
+    for (let s = 0; s < steps.length - 1; s++) {
+      const step = steps[s];
+      if (z < step.zBelow || z >= step.zBelow + 0.25) continue;
+      const lower = this.ground + Math.round(steps[s + 1].level * this.res);
+      if (y >= wt - 1) return P.foam; // the crest
+      if (y < lower + 2) return hash3(i, y, k) < 0.75 ? P.foam : P.waterSky; // churn where it lands
+      if (hash3(i, y, k + 13) < 0.06) return P.foam; // spray flecks
+      // Bands run down each column; a band shifts tone now and then on its way down.
+      const band = hash3(i, Math.floor((y - lower) / 5), 7);
+      return band < 0.16 ? P.foam : band < 0.46 ? P.waterSky : band < 0.74 ? P.waterLight : P.waterMid;
+    }
+    return null;
+  }
+
+  /** Stream water: foam churned up where a fall lands, thinning into aqua, then the usual river. */
+  private poolColor(i: number, y: number, k: number, c: number, z: number): number {
+    for (const s of this.cfg.stream.steps.slice(0, -1)) {
+      const d = (z - s.zBelow - 0.25) / 1.1;
+      if (d < 0 || d >= 1) continue;
+      return hash3(i, y, k) < 0.85 * (1 - d) ** 1.6 ? P.foam : d < 0.55 ? P.waterSky : P.waterLight;
+    }
+    const edge = this.streamDist[c] > this.cfg.stream.halfWidth - 0.2;
+    return edge ? P.waterLight : valueNoise2(this.colToWorld(i) * 0.8, z * 0.8, 23) < 0.35 ? P.waterDeep : P.water;
   }
 
   // ---- meshing ------------------------------------------------------------

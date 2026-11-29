@@ -12,6 +12,7 @@ import {
   pottedPlant,
   emptyRailPlanter,
   potStyleFor,
+  plantVariant,
   pottingTable,
   rockPile,
   rockPileEmpty,
@@ -72,6 +73,8 @@ export class Stations {
   private readonly beds: THREE.Mesh[] = [];
   private readonly bedPlants: THREE.Mesh[] = [];
   private fieldKey = '';
+  private compostMesh: THREE.Mesh | null = null;
+  private compostLevel = 1;
   private readonly positions = new Map<string, THREE.Vector3>();
   private decorKey = '';
   private tableKey = '';
@@ -105,13 +108,15 @@ export class Stations {
         continue;
       }
       const factories: Partial<Record<StationDef['kind'], () => VoxelModel>> = {
-        compost: compostHeap,
+        compost: () => compostHeap(1),
         potting: pottingTable,
         workbench,
         delivery: deliveryBox,
       };
       const factory = factories[def.kind];
-      if (factory) this.mesh(def.kind, factory, def, y);
+      if (!factory) continue;
+      const m = this.mesh(def.kind, factory, def, y);
+      if (def.kind === 'compost') this.compostMesh = m;
     }
 
     for (const slot of DECOR_SLOTS) {
@@ -236,6 +241,13 @@ export class Stations {
     return out.set(p.x, p.y + (MARKER_LIFT[def.kind] ?? 1), p.z);
   }
 
+  /** Swaps the compost bin's model for its upgrade level (same footprint at every level). */
+  setCompostLevel(level: number) {
+    if (!this.compostMesh || level === this.compostLevel) return;
+    this.compostLevel = level;
+    this.compostMesh.geometry = this.geo(`compost:${level}`, () => compostHeap(level));
+  }
+
   /** Shows each pile full, half gathered or empty. */
   setRocks(nodes: { left: number; max: number }[]) {
     nodes.forEach((n, i) => {
@@ -262,7 +274,8 @@ export class Stations {
       const dish = this.saucers[i];
       if (dish) dish.visible = open && !sp;
       const style = DECOR_SLOTS[i].porch ? 'planter' : potStyleFor(i);
-      if (show) m.geometry = this.geo(`plant:${sp}:3:${style}`, () => pottedPlant(sp!, 3, style));
+      const look = plantVariant(i, sp ?? '');
+      if (show) m.geometry = this.geo(`plant:${sp}:3:${style}:${look}`, () => pottedPlant(sp!, 3, style, look));
     });
   }
 
@@ -277,19 +290,21 @@ export class Stations {
       const b = open ? beds[i] : null;
       const plant = this.bedPlants[i];
       plant.visible = !!b;
-      if (b) plant.geometry = this.geo(`ground:${b.species}:${b.stage}`, () => groundPlant(b.species, b.stage));
+      const look = plantVariant(100 + i, b?.species ?? '');
+      if (b) plant.geometry = this.geo(`ground:${b.species}:${b.stage}:${look}`, () => groundPlant(b.species, b.stage, look));
     });
   }
 
   /** Pots growing on the potting table. */
-  setTablePots(pots: { species: SpeciesId; stage: GrowthStage }[]) {
-    const key = pots.map((p) => `${p.species}${p.stage}`).join(',');
+  setTablePots(pots: { id: number; species: SpeciesId; stage: GrowthStage }[]) {
+    const key = pots.map((p) => `${p.id}${p.species}${p.stage}`).join(',');
     if (key === this.tableKey) return;
     this.tableKey = key;
     this.tablePots.forEach((m, i) => {
       const p = pots[i];
       m.visible = !!p;
-      if (p) m.geometry = this.geo(`plant:${p.species}:${p.stage}`, () => pottedPlant(p.species, p.stage));
+      const look = p ? plantVariant(p.id, p.species) : 0;
+      if (p) m.geometry = this.geo(`plant:${p.species}:${p.stage}:terracotta:${look}`, () => pottedPlant(p.species, p.stage, 'terracotta', look));
     });
   }
 }

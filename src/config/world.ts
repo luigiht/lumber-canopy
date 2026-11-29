@@ -30,6 +30,8 @@ export interface ScatterRule {
     | 'clearingRim'
     | 'anywhereGrass'
     | 'streamBank'
+    /** Tops of the rock ledge the stream tumbles down, close to the water (in and just past the play area). */
+    | 'ledge'
     /** Detailed terrain outside the play area. */
     | 'outerForest'
     | 'outerMeadow'
@@ -201,6 +203,7 @@ export const WORLD = {
     { model: 'grassTuft', count: 110, spacing: 0, zone: 'anywhereGrass' },
     { model: 'flowerTuft', count: 70, spacing: 0, zone: 'anywhereGrass' },
     { model: 'flowerTuft', count: 30, spacing: 0, zone: 'streamBank' },
+    { model: 'fern', count: 26, spacing: 0.5, zone: 'ledge' },
     { model: 'pineOuter', count: 300, spacing: 1.45, zone: 'outerForest' },
     { model: 'bush', count: 50, spacing: 0.9, zone: 'outerMeadow' },
     { model: 'grassTuft', count: 140, spacing: 0, zone: 'outerMeadow' },
