@@ -1,0 +1,1033 @@
+/*
+ * The /landing page. Only the game's own tokens (app/globals.css): parchment, mist, amber and the wood
+ * tones, Pixelta for headings and buttons, DM Sans for text. Panels, cards and buttons follow the
+ * in-game wood UI (grain, a hard pixel bevel and a solid base); dividers are stepped pixel edges.
+ */
+
+.page {
+  --forest: #1d2a1f;
+  --header-tall: 96px;
+  --header-short: 68px;
+  --forest-deep: #141d16;
+  /* A stepped, pixel-art edge, like the game's terrain: teeth pointing up, solid along the bottom. */
+  --pixel-edge: polygon(
+    0 100%, 0 50%, 4% 50%, 4% 0, 9% 0, 9% 50%, 15% 50%, 15% 0, 22% 0, 22% 50%, 27% 50%, 27% 0, 34% 0, 34% 50%,
+    41% 50%, 41% 0, 46% 0, 46% 50%, 53% 50%, 53% 0, 60% 0, 60% 50%, 66% 50%, 66% 0, 72% 0, 72% 50%, 79% 50%, 79% 0,
+    85% 0, 85% 50%, 91% 50%, 91% 0, 96% 0, 96% 50%, 100% 50%, 100% 100%
+  );
+  --grain:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 9px),
+    linear-gradient(180deg, var(--wood-light), var(--wood));
+  min-height: 100vh;
+  color: var(--parchment);
+  font-family: var(--font-body);
+  background: var(--forest);
+  /* clip, not hidden: hidden makes this a scroll container, which stops the header sticking. */
+  overflow-x: clip;
+}
+
+.page :focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 3px;
+}
+
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 50;
+}
+
+.skip:focus {
+  top: 12px;
+}
+
+.wrap {
+  width: min(1120px, 100% - 32px);
+  margin-inline: auto;
+}
+
+/* ---- Pixel headings and text -------------------------------------------------------------- */
+
+.eyebrow {
+  margin: 0 0 6px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.h2 {
+  margin: 0;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-weight: normal;
+  font-size: clamp(30px, 6vw, 48px);
+  line-height: 1.05;
+}
+
+/* Paired headings: the second phrase in amber, on its own line. */
+.h2 span {
+  display: block;
+  color: var(--amber);
+}
+
+.lead {
+  max-width: 62ch;
+  margin: 14px 0 0;
+  font-size: 18px;
+  line-height: 1.55;
+  color: rgba(246, 231, 200, 0.88);
+}
+
+.sectionHead {
+  margin-bottom: 32px;
+}
+
+/* ---- Buttons: the game's carved wood, and the amber primary ---------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: 18px;
+  color: var(--parchment);
+  text-decoration: none;
+  background: linear-gradient(180deg, #7a4f2c, #5a3a22 55%, #4a2f1b);
+  border: 2px solid var(--wood-darker);
+  border-radius: 3px;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 214, 150, 0.35),
+    inset -2px -2px 0 rgba(20, 10, 4, 0.4),
+    0 3px 0 var(--wood-darker);
+  cursor: pointer;
+  transition:
+    transform 60ms,
+    filter 120ms;
+}
+
+.btn:hover {
+  filter: brightness(1.12);
+}
+
+.btn:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 2px 2px 0 rgba(20, 10, 4, 0.5),
+    0 1px 0 var(--wood-darker);
+}
+
+.primary {
+  color: var(--wood-darker);
+  text-shadow: 0 1px 0 rgba(255, 236, 200, 0.5);
+  background: linear-gradient(180deg, #ffc768, #f0a73c 55%, #d98c26);
+}
+
+.small {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 16px;
+}
+
+/* ---- Wood panels and cards ------------------------------------------------------------------ */
+
+.panel {
+  background: var(--grain);
+  border: 3px solid var(--wood-dark);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 2px var(--wood-edge),
+    0 4px 0 var(--wood-darker),
+    0 10px 24px rgba(0, 0, 0, 0.3);
+}
+
+.card {
+  background: rgba(58, 36, 20, 0.45);
+  border: 2px solid rgba(58, 36, 20, 0.7);
+  border-radius: 4px;
+}
+
+/* ---- Header ------------------------------------------------------------------------------- */
+
+/* Over the hero: transparent and tall. Scrolled (.scrolled): a shorter floating wood panel, like the game's HUD. */
+.header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  background: transparent;
+  transition:
+    background-color 200ms,
+    box-shadow 200ms;
+}
+
+.headerInner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: var(--header-tall);
+  border: 3px solid transparent;
+  border-radius: 6px;
+  transition:
+    min-height 200ms,
+    margin 200ms,
+    background-color 200ms,
+    box-shadow 200ms;
+}
+
+/* The game's wood panel: grain, a dark wood border, a light inner edge, a solid base and a soft shadow.
+   A little wider than the page column (padding + border), so the logo and links stay where they were. */
+.scrolled .headerInner {
+  width: min(1120px + 34px, 100% - 16px);
+  min-height: var(--header-short);
+  margin-top: 8px;
+  padding-inline: 14px;
+  background: var(--grain);
+  border-color: var(--wood-dark);
+  box-shadow:
+    inset 0 0 0 2px var(--wood-edge),
+    0 4px 0 var(--wood-darker),
+    0 10px 24px rgba(0, 0, 0, 0.4);
+}
+
+.brand {
+  display: inline-flex;
+  flex: none;
+  padding: 14px 8px 14px 0;
+}
+
+.scrolled .brand {
+  padding-block: 10px;
+}
+
+.brand img {
+  width: 140px;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.footer .brand {
+  padding: 0;
+}
+
+@media (max-width: 759px) {
+  .brand img {
+    width: 116px;
+  }
+}
+
+.nav {
+  display: none;
+  margin-left: auto;
+  gap: 22px;
+}
+
+.nav a,
+.footerNav a {
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: 17px;
+  color: var(--parchment);
+  text-decoration: none;
+}
+
+.nav a:hover,
+.footerNav a:hover {
+  color: var(--amber);
+}
+
+.headerPlay {
+  margin-left: auto;
+}
+
+@media (min-width: 760px) {
+  .nav {
+    display: flex;
+  }
+  .headerPlay {
+    margin-left: 8px;
+  }
+  .burger,
+  .menu {
+    display: none !important;
+  }
+}
+
+/* Phones: a menu button beside Play, opening the section links in a wood panel below the header. */
+.burger {
+  width: 44px;
+  padding: 0;
+}
+
+.burgerIcon {
+  display: grid;
+  gap: 4px;
+  width: 20px;
+}
+
+.burgerIcon span {
+  display: block;
+  height: 3px;
+  background: currentColor;
+  box-shadow: 0 1px 0 rgba(20, 10, 4, 0.5);
+  transition:
+    transform 150ms,
+    opacity 150ms;
+}
+
+/* Open: the bars fold into an X. */
+.burgerOpen span:nth-child(1) {
+  transform: translateY(7px) rotate(45deg);
+}
+
+.burgerOpen span:nth-child(2) {
+  opacity: 0;
+}
+
+.burgerOpen span:nth-child(3) {
+  transform: translateY(-7px) rotate(-45deg);
+}
+
+.menu {
+  display: grid;
+  margin-top: 8px;
+  padding: 6px 14px;
+}
+
+.menu a {
+  padding: 12px 2px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: 20px;
+  color: var(--parchment);
+  text-decoration: none;
+  border-bottom: 2px solid rgba(58, 36, 20, 0.6);
+}
+
+.menu a:last-child {
+  border-bottom: 0;
+}
+
+.menu a:hover {
+  color: var(--amber);
+}
+
+/* ---- Hero --------------------------------------------------------------------------------- */
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  /* The header floats over the top of the hero. */
+  padding: calc(var(--header-tall) + 40px) 0 88px;
+  min-height: min(86vh, 820px);
+  display: flex;
+  align-items: center;
+}
+
+.heroImage {
+  z-index: -2;
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+
+.heroVideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Portrait phones crop the sides: keep the cabin (right of centre in the footage) in view. */
+@media (max-width: 759px) {
+  .heroImage {
+    object-position: 70% 50%;
+  }
+}
+
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /* Dark behind the text on the left, clearing toward the cabin on the right; darker under the
+     header and fading into the page at the bottom. */
+  background:
+    linear-gradient(90deg, rgba(20, 29, 22, 0.9) 0%, rgba(20, 29, 22, 0.72) 35%, rgba(20, 29, 22, 0.2) 70%, rgba(20, 29, 22, 0.1) 100%),
+    linear-gradient(180deg, rgba(20, 29, 22, 0.55), transparent 22%, transparent 70%, var(--forest-deep) 99%);
+}
+
+@media (max-width: 759px) {
+  .hero::before {
+    background:
+      linear-gradient(180deg, rgba(20, 29, 22, 0.6), rgba(20, 29, 22, 0.55) 40%, rgba(20, 29, 22, 0.8) 75%, var(--forest-deep) 99%);
+  }
+}
+
+/* The same stepped edge as between the sections below: the next section's colour rising into the hero. */
+.hero::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 16px;
+  background: var(--forest);
+  clip-path: var(--pixel-edge);
+}
+
+.tagline {
+  margin: 0;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-weight: normal;
+  font-size: clamp(40px, 9vw, 76px);
+  line-height: 1;
+}
+
+.tagline span {
+  display: block;
+  color: var(--amber);
+}
+
+.ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+/* ---- Sections and pixel dividers ----------------------------------------------------------- */
+
+.section {
+  position: relative;
+  padding: 80px 0;
+  scroll-margin-top: var(--header-short);
+}
+
+.alt {
+  background: var(--forest-deep);
+}
+
+/* A stepped, pixel-art edge between sections, like the game's terrain. */
+.alt::before,
+.alt::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 16px;
+  background: var(--forest-deep);
+  clip-path: var(--pixel-edge);
+}
+
+.alt::before {
+  top: -15px;
+}
+
+.alt::after {
+  bottom: -15px;
+  transform: scaleY(-1);
+}
+
+/* ---- Gameplay steps ----------------------------------------------------------------------- */
+
+.steps {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+@media (min-width: 760px) {
+  .steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.step {
+  padding: 22px;
+}
+
+.stepTop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stepNum {
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: 34px;
+  color: var(--amber);
+}
+
+.stepIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  font-size: 28px;
+  background: rgba(58, 36, 20, 0.5);
+  border: 2px solid var(--wood-darker);
+  border-radius: 3px;
+}
+
+.step h3,
+.feature h3,
+.plant h3,
+.tool h3 {
+  margin: 14px 0 6px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-weight: normal;
+  font-size: 24px;
+}
+
+.step p,
+.feature p,
+.plant p {
+  margin: 0;
+  line-height: 1.5;
+  color: rgba(246, 231, 200, 0.9);
+}
+
+/* ---- Plant slider ------------------------------------------------------------------------ */
+
+/* One row of cards that slides sideways and snaps card by card; Back/Next sit beside the heading. */
+.sliderHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+.slider {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 2px;
+  scrollbar-width: none;
+  /* Room for the cards' shadows and the focus ring, inside the scroll box. */
+  padding: 4px 2px 16px;
+  margin: -4px -2px -16px;
+}
+
+.slider::-webkit-scrollbar {
+  display: none;
+}
+
+.plants {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 240px;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plants > li {
+  scroll-snap-align: start;
+}
+
+@media (max-width: 759px) {
+  /* A card and a bit of the next on phones, so it's clear the row slides. */
+  .plants {
+    grid-auto-columns: 64%;
+  }
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  filter: none;
+  transform: none;
+}
+
+.plant {
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+}
+
+.plantImage {
+  position: relative;
+  aspect-ratio: 1;
+  margin: -6px -6px 4px;
+  background: radial-gradient(circle at 50% 60%, rgba(255, 214, 150, 0.16), transparent 70%);
+}
+
+.plantImage img {
+  object-fit: contain;
+  image-rendering: pixelated;
+  transform: scale(1.35);
+  transform-origin: 50% 62%;
+}
+
+.plantHead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.plantHead h3 {
+  margin: 0;
+}
+
+.cardNum {
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: 18px;
+  color: var(--amber);
+}
+
+.plant p {
+  margin: 6px 0 12px;
+  flex: 1;
+  font-size: 15px;
+}
+
+.tag {
+  align-self: flex-start;
+  padding: 3px 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--wood-darker);
+  text-shadow: none;
+  background: var(--amber);
+  border: 2px solid var(--wood-darker);
+  border-radius: 3px;
+}
+
+/* ---- Cabin carousel ----------------------------------------------------------------------- */
+
+.carousel {
+  display: grid;
+  gap: 20px;
+  padding: 18px;
+}
+
+@media (min-width: 860px) {
+  .carousel {
+    grid-template-columns: 1.25fr 1fr;
+    align-items: center;
+    padding: 22px;
+  }
+}
+
+.slideImage {
+  position: relative;
+  aspect-ratio: 720 / 680;
+  overflow: hidden;
+  border: 3px solid var(--wood-darker);
+  border-radius: 4px;
+  background: var(--forest-deep);
+}
+
+.slideImage img {
+  object-fit: cover;
+}
+
+.counter {
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: 20px;
+  color: var(--amber);
+}
+
+.slideTitle {
+  margin: 6px 0 8px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-weight: normal;
+  font-size: clamp(28px, 5vw, 38px);
+}
+
+.slideText {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.cost {
+  margin: 12px 0 0;
+  font-size: 15px;
+  color: rgba(246, 231, 200, 0.85);
+}
+
+.cost strong {
+  font-weight: 600;
+  color: var(--amber);
+}
+
+/* Stage pips: one per stage, filled up to the one shown. */
+.pips {
+  display: flex;
+  gap: 6px;
+  margin: 18px 0;
+}
+
+.pip {
+  width: 100%;
+  height: 10px;
+  background: rgba(58, 36, 20, 0.6);
+  border: 2px solid var(--wood-darker);
+}
+
+.pipOn {
+  background: var(--amber);
+}
+
+.carouselButtons {
+  display: flex;
+  gap: 10px;
+}
+
+/* ---- Tools strip -------------------------------------------------------------------------- */
+
+.tools {
+  display: grid;
+  gap: 14px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 760px) {
+  .tools {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.tool {
+  padding: 16px;
+}
+
+.tool h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 0;
+}
+
+.levels {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.level {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 4px 10px;
+  align-items: center;
+  font-size: 14px;
+}
+
+.levelLabel {
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: 15px;
+  color: var(--amber);
+}
+
+/* A pixel bar, one third per level. */
+.bar {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+}
+
+.bar span {
+  flex: 1;
+  background: rgba(58, 36, 20, 0.6);
+  border: 2px solid var(--wood-darker);
+}
+
+.bar .on {
+  background: var(--amber);
+}
+
+.level p {
+  grid-column: 2;
+  margin: 0;
+  color: rgba(246, 231, 200, 0.9);
+}
+
+/* ---- Controls ----------------------------------------------------------------------------- */
+
+.tableWrap {
+  overflow-x: auto;
+  padding: 6px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.table caption {
+  text-align: left;
+}
+
+.table th,
+.table td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 2px solid rgba(58, 36, 20, 0.6);
+}
+
+.table thead th {
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-weight: normal;
+  font-size: 18px;
+  color: var(--amber);
+}
+
+.table tbody th {
+  font-weight: 600;
+}
+
+.table tr:last-child th,
+.table tr:last-child td {
+  border-bottom: 0;
+}
+
+.kbd {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 8px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: 15px;
+  color: var(--parchment);
+  background: linear-gradient(180deg, #7a4f2c, #5a3a22 55%, #4a2f1b);
+  border: 2px solid var(--wood-darker);
+  border-radius: 3px;
+  box-shadow: 0 2px 0 var(--wood-darker);
+}
+
+.none {
+  color: rgba(246, 231, 200, 0.55);
+}
+
+.views {
+  display: grid;
+  gap: 14px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 760px) {
+  .views {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1000px) {
+  .views {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.view {
+  padding: 16px;
+}
+
+.view h4 {
+  margin: 0 0 6px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-weight: normal;
+  font-size: 20px;
+  color: var(--amber);
+}
+
+.view p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.subhead {
+  margin: 44px 0 0;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-weight: normal;
+  font-size: 28px;
+}
+
+/* ---- Features ----------------------------------------------------------------------------- */
+
+.features {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 760px) {
+  .features {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.feature {
+  padding: 22px;
+}
+
+.feature .stepIcon {
+  margin-bottom: 2px;
+}
+
+/* ---- Closing CTA -------------------------------------------------------------------------- */
+
+.closing {
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.closing .lead {
+  margin-inline: auto;
+}
+
+.closing .ctas {
+  justify-content: center;
+}
+
+/* ---- FAQ ---------------------------------------------------------------------------------- */
+
+/* Two columns from tablet width up, one on phones. */
+.faq {
+  display: grid;
+  gap: 10px 14px;
+  align-items: start;
+}
+
+.faqColumn {
+  display: grid;
+  gap: 10px;
+}
+
+@media (min-width: 760px) {
+  .faq {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.faq details {
+  padding: 0;
+}
+
+.faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: 20px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A pixel plus that turns into a minus. */
+.faq summary::after {
+  content: '+';
+  flex: none;
+  font-size: 24px;
+  color: var(--amber);
+}
+
+.faq details[open] summary::after {
+  content: '−';
+}
+
+.faq details > p {
+  margin: 0;
+  padding: 0 18px 18px;
+  line-height: 1.55;
+  color: rgba(246, 231, 200, 0.9);
+}
+
+/* ---- Footer ------------------------------------------------------------------------------- */
+
+.footer {
+  padding: 40px 0 48px;
+  border-top: 3px solid var(--wood-dark);
+  background: var(--forest-deep);
+}
+
+.footerInner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.footerNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.footerMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 14px;
+  color: rgba(246, 231, 200, 0.75);
+}
+
+.footerMeta a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.footerMeta a:hover {
+  color: var(--amber);
+}
+
+/* ---- Motion ------------------------------------------------------------------------------- */
+
+:global(html):has(.page) {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(html):has(.page) {
+    scroll-behavior: auto;
+  }
+  .page * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

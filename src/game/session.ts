@@ -384,7 +384,7 @@ export async function deleteAccount() {
   if (id) await accounts().deleteAccount();
   if (id) writeJSON(backupKey(id), null);
   writeJSON(PENDING, null);
-  window.location.href = '/';
+  window.location.href = '/game';
 }
 
 /** Leaves the confirmation wait and plays now; saves stay in this browser until they sign in. */

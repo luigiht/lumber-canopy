@@ -74,13 +74,13 @@ Deploying: see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Once the repo is connec
 1. Create a Supabase project.
 2. Run [`supabase/schema.sql`](supabase/schema.sql) in the SQL editor. It creates the `profiles` and `progress` tables with row-level security (players can only read and write their own rows), a sign-up trigger, and the `delete_my_account()` function.
 3. Under **Authentication → Sign In / Providers**, make sure **Email** is enabled. Keeping **Confirm email** on is recommended.
-4. Under **Authentication → URL Configuration**, set the **Site URL** and add `<your site>/reset-password` to the redirect URLs.
+4. Under **Authentication → URL Configuration**, set the **Site URL** and add `<your site>/game` and `<your site>/reset-password` to the redirect URLs.
 5. Put the project URL and publishable key in `.env.local` and restart `pnpm dev`.
 
 ## Project structure
 
 ```
-app/                 Next.js routes: the game, /privacy, /reset-password, SEO files, icons
+app/                 Next.js routes: the landing page (/), the game (/game), /privacy, /reset-password, SEO files, icons
 src/config/          World layout, road, stations, cabin stages, interior, site text
 src/engine/          Renderer, isometric camera, day/night, post-processing passes
 src/world/           Terrain, water, props, mist and clouds, navigation, character, otter, cabin, interior

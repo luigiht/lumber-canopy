@@ -78,7 +78,7 @@ export default function ResetPasswordPage() {
         )}
         {done && <p role="status">{t('Your password is updated.')}</p>}
         <p>
-          <Link href="/">{t('Back to the game')}</Link>
+          <Link href="/game">{t('Back to the game')}</Link>
         </p>
       </article>
     </main>

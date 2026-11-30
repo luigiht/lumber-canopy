@@ -6,6 +6,7 @@ All notable changes to Lumber & Canopy are recorded here. The format follows [Ke
 
 ### Added
 
+- **Landing page at the root (`/`), with the game moving to `/game`:** what the game is and how it plays, built in the game's wood-and-pixel style. It covers the plants (all 17, rendered from the game's own models), the cabin's build stages in a carousel, tool levels, the otter, birds and other features, a mouse-and-keyboard vs touch controls table, and an FAQ (also published as structured data). Every count and list comes from the game's config, and every Play button leads to the game at `/game`. The old `/landing` address redirects to `/`, and sign-up confirmation emails now return players to `/game` (add `<site>/game` to Supabase's redirect URLs).
 - **Six new plants:** peperomia, aloe vera, wax plant, string of pearls, fiddle-leaf fig and moth orchid, each with its own voxel model. The orchid's seeds come only from visiting birds.
 - **Every plant looks a little different:** four looks per species (leaf layout, size, greens and flower colours), so a cabin full of the same plant still feels varied.
 - **Compost heap upgrades** at the workbench: level 2 holds 6 soil and refills in 4.5 h, and level 3 holds 8, refills in 3 h and gives 2 soil per scoop. The bin's look changes with each level.

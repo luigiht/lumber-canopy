@@ -1,60 +1,65 @@
-import Game from '@/game/Game';
+import type { Metadata } from 'next';
 import { SITE, SITE_URL } from '@/config/site';
+import { Header } from '@/landing/Header';
+import { Hero } from '@/landing/Hero';
+import { Gameplay } from '@/landing/Gameplay';
+import { Plants } from '@/landing/Plants';
+import { Cabin } from '@/landing/Cabin';
+import { Features } from '@/landing/Features';
+import { Faq, FAQ } from '@/landing/Faq';
+import { Closing, Footer } from '@/landing/Footer';
+import s from '@/landing/landing.module.css';
 
-/** Structured data so search engines and AI assistants can describe the game accurately. */
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@graph': [
-    {
-      '@type': 'WebSite',
-      '@id': `${SITE_URL}/#website`,
-      url: SITE_URL,
-      name: SITE.name,
-      description: SITE.description,
-      inLanguage: SITE.language,
-    },
-    {
-      '@type': 'VideoGame',
-      '@id': `${SITE_URL}/#game`,
-      name: SITE.name,
-      url: SITE_URL,
-      description: SITE.about,
-      abstract: SITE.description,
-      image: `${SITE_URL}/opengraph-image.jpg`,
-      screenshot: `${SITE_URL}/brand/background-intro.png`,
-      genre: SITE.genres,
-      keywords: SITE.keywords.join(', '),
-      featureList: SITE.features,
-      gamePlatform: ['Web browser', 'Desktop', 'Mobile'],
-      applicationCategory: 'GameApplication',
-      operatingSystem: 'Any (runs in a modern web browser)',
-      playMode: 'SinglePlayer',
-      numberOfPlayers: { '@type': 'QuantitativeValue', value: 1 },
-      inLanguage: SITE.language,
-      isAccessibleForFree: true,
-      offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
-      isPartOf: { '@id': `${SITE_URL}/#website` },
-    },
-  ],
+const title = `${SITE.name}: a cozy cabin and houseplant game`;
+const description =
+  'Lumber & Canopy is a free, cozy game you play in your browser. Build a cabin in a misty forest valley from reclaimed materials, fill it with houseplants, propagate them to earn upgrades, and befriend a river otter, all without cutting a single tree.';
+const imageAlt =
+  'Lumber & Canopy: a log cabin with a porch and smoking chimney beside a forest river and wooden bridge, with the game’s title.';
+
+export const metadata: Metadata = {
+  title: { absolute: title },
+  description,
+  keywords: SITE.keywords.filter((k) => !/voxel/i.test(k)),
+  alternates: { canonical: '/' },
+  openGraph: {
+    type: 'website',
+    url: '/',
+    siteName: SITE.name,
+    title,
+    description,
+    locale: SITE.locale,
+    images: [{ url: '/landing/og.png', width: 1200, height: 630, alt: imageAlt }],
+  },
+  twitter: { card: 'summary_large_image', title, description, images: ['/landing/og.png'] },
 };
 
-export default function Page() {
+/** The FAQ as structured data, so search engines and assistants can quote the answers. */
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  '@id': `${SITE_URL}/#faq`,
+  mainEntity: FAQ.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+};
+
+/** The landing page, at the root: what the game is, how it plays, and a way in. Every Play button goes to /game. */
+export default function LandingPage() {
   return (
-    <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-      {/* A plain description of the game for screen readers, search engines and AI assistants. */}
-      <section className="visually-hidden" aria-labelledby="about-game">
-        <h1 id="about-game">{SITE.name}</h1>
-        <p>{SITE.description}</p>
-        <p>{SITE.about}</p>
-        <h2>Features</h2>
-        <ul>
-          {SITE.features.map((f) => (
-            <li key={f}>{f}</li>
-          ))}
-        </ul>
-      </section>
-      <Game />
-    </>
+    <div className={s.page}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd).replace(/</g, '\\u003c') }} />
+      <a className={`${s.btn} ${s.small} ${s.skip}`} href="#content">
+        Skip to content
+      </a>
+      <Header />
+      <main id="content">
+        <Hero />
+        <Gameplay />
+        <Plants />
+        <Cabin />
+        <Features />
+        <Faq />
+        <Closing />
+      </main>
+      <Footer />
+    </div>
   );
 }

@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID },
   devIndicators: false,
+  // The landing page lived at /landing before moving to the root.
+  async redirects() {
+    return [{ source: '/landing', destination: '/', permanent: true }];
+  },
 };
 
 export default nextConfig;

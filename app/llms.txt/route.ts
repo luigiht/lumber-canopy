@@ -22,7 +22,8 @@ export function GET() {
     '- Saves: to your account (email and password), so you can continue on any device',
     '',
     '## Links',
-    `- [Play ${SITE.name}](${SITE_URL}/)`,
+    `- [About ${SITE.name}](${SITE_URL}/): what the game is and how it plays`,
+    `- [Play ${SITE.name}](${SITE_URL}/game)`,
     `- [Privacy](${SITE_URL}/privacy): we only use your email to save your game`,
     '',
   ].join('\n');

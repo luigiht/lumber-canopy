@@ -42,7 +42,7 @@ export class SupabaseAccountService implements AccountService {
     const { data, error } = await this.client.auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { name: cleanName(name) }, emailRedirectTo: window.location.origin },
+      options: { data: { name: cleanName(name) }, emailRedirectTo: `${window.location.origin}/game` },
     });
     if (error) throw mapError(error);
     // With confirmation on, Supabase hides whether an email is taken: such sign-ups come back with no identities.
@@ -73,7 +73,7 @@ export class SupabaseAccountService implements AccountService {
     const { error } = await this.client.auth.resend({
       type: 'signup',
       email: email.trim(),
-      options: { emailRedirectTo: window.location.origin },
+      options: { emailRedirectTo: `${window.location.origin}/game` },
     });
     if (error) throw mapError(error);
   }

@@ -31,7 +31,7 @@ Without the Supabase variables the deployed game still works, in offline mode (s
 In Supabase **Authentication → URL Configuration**:
 
 - **Site URL:** the production address (custom domain or `https://<project>.vercel.app`).
-- **Redirect URLs:** add `<site>/reset-password`, and `https://*-<team>.vercel.app/**` if you want sign-up and password-reset emails to work on preview deployments.
+- **Redirect URLs:** add `<site>/game` (where sign-up confirmation emails return to) and `<site>/reset-password`, and `https://*-<team>.vercel.app/**` if you want sign-up and password-reset emails to work on preview deployments.
 
 The database setup itself is in the main [README](../README.md#setting-up-supabase).
 

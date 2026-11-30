@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: SITE.name,
     short_name: SITE.shortName,
     description: SITE.description,
-    start_url: '/',
+    start_url: '/game',
     display: 'fullscreen',
     orientation: 'landscape',
     background_color: SITE.themeColor,

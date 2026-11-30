@@ -80,7 +80,7 @@ export default function PrivacyPage() {
         </ul>
 
         <p>
-          <Link href="/">Back to the game</Link>
+          <Link href="/game">Back to the game</Link>
         </p>
       </article>
     </main>
