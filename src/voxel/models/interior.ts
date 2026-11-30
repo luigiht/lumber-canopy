@@ -5,6 +5,9 @@ import { hash3 } from '../rng';
 /* Voxel models for the cabin interior (1 voxel = 1/16 tile). Each is pivoted at the centre of its
  * footprint on the floor, unless noted. Colours are kept local so the inside reads warm and cosy. */
 
+/** Window glass colours, for the panes' frost and raindrops (see voxel/surfaces.ts). */
+export const GLASS_COLORS = [0x9cc9e0, 0xd3ecf6];
+
 const C = {
   plank: 0xb98552,
   plankLight: 0xcf9a62,
@@ -14,8 +17,8 @@ const C = {
   wallLight: 0xa56d40,
   wallDark: 0x744a2a,
   trim: P.honey,
-  glass: 0x9cc9e0,
-  glassLight: 0xd3ecf6,
+  glass: GLASS_COLORS[0],
+  glassLight: GLASS_COLORS[1],
   tile: 0xd8d2c4,
   tileDark: 0x9f9a8e,
   rust: 0xa5523a,

@@ -169,7 +169,8 @@ export function startPlaying() {
   const save = s.loaded ?? newGameState();
   startPlayClock(save.playSeconds ?? 0);
   const where = accounts().mode === 'supabase' && !s.pendingEmail ? 'account' : 'browser';
-  set({ ...progressOf(save), screen: 'playing', loaded: null, newerSave: null, lastSave: s.loaded ? { at: save.savedAt, where } : null });
+  // The store's clock starts at the save's, so the growth clocks don't count the jump as time passed.
+  set({ ...progressOf(save), elapsed: save.clock.elapsed, screen: 'playing', loaded: null, newerSave: null, lastSave: s.loaded ? { at: save.savedAt, where } : null });
   engine.setTool(save.selectedTool);
   engine.setBuildSpeed(TOOL_STATS.hammer.buildSpeed[levelIndex(save.tools.hammer)]);
   engine.setGate(!save.tutorial.done);
@@ -194,7 +195,7 @@ export function onArrivalDone() {
 export function buildSave(): SaveState | null {
   const s = get();
   if (!s.engine) return null;
-  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, field, arrived, tutorial, stats, otter, bird } = s;
+  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, arrived, tutorial, stats, otter, bird } = s;
   return {
     version: 1,
     inventory,
@@ -208,6 +209,7 @@ export function buildSave(): SaveState | null {
     compost,
     compostLevel,
     seedTrees,
+    growth,
     field,
     arrived,
     tutorial,
@@ -329,7 +331,12 @@ export function keepThisGame() {
 }
 
 /** Progress fields: any change to one of these is saved within a couple of seconds. */
-const PROGRESS_KEYS = Object.keys(progressOf(newGameState())) as (keyof ReturnType<typeof progressOf>)[];
+/**
+ * Progress that triggers a save soon after it changes. The growth clocks are left out: like the game
+ * clock they tick several times a second, which would keep pushing that save back; they're saved with
+ * every other save, every few seconds, and when the tab is hidden or closed.
+ */
+const PROGRESS_KEYS = (Object.keys(progressOf(newGameState())) as (keyof ReturnType<typeof progressOf>)[]).filter((k) => k !== 'growth');
 
 let autosaveStarted = false;
 

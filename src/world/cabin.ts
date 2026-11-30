@@ -68,6 +68,9 @@ export class Cabin {
   private readonly smoke: Smoke;
   private readonly dayGlass = new THREE.Color(0x4a6278);
   private readonly nightGlass = new THREE.Color(0xffc062);
+  /** Autumn and winter: a deeper, warmer glow. */
+  private readonly cozyGlass = new THREE.Color(0xff9c45);
+  private readonly glass = new THREE.Color();
 
   constructor(groundY: number) {
     const parts = buildCabinModels();
@@ -84,7 +87,7 @@ export class Cabin {
         if (!m) return;
         const material = glow
           ? new THREE.MeshBasicMaterial({ color: this.dayGlass.clone() })
-          : toonMaterial({ side: THREE.DoubleSide });
+          : toonMaterial({ side: THREE.DoubleSide }, {});
         material.clippingPlanes = [plane];
         material.clipShadows = true;
         if (glow) this.glowMaterials.push(material as THREE.MeshBasicMaterial);
@@ -119,7 +122,7 @@ export class Cabin {
     };
 
     const plot = meshTight(parts.plot)!;
-    this.plot = new THREE.Mesh(plot.geo, toonMaterial());
+    this.plot = new THREE.Mesh(plot.geo, toonMaterial({}, {}));
     this.plot.castShadow = true;
     this.group.add(this.plot);
 
@@ -185,8 +188,11 @@ export class Cabin {
     }
   }
 
-  /** `working`: the player is on site, so work moves forward at `speed` (hammer level). */
-  update(dt: number, time: number, nightFactor: number, working: boolean, speed = 1) {
+  /**
+   * `working`: the player is on site, so work moves forward at `speed` (hammer level).
+   * `cozy` (0..1, from the season): warmer windows that glow a little even by day, and thicker smoke.
+   */
+  update(dt: number, time: number, nightFactor: number, working: boolean, speed = 1, cozy = 0) {
     if (this.phase === 'building' && working) {
       const stage = this.stage;
       this.stageT += (dt * speed) / stage.seconds;
@@ -199,10 +205,12 @@ export class Cabin {
       } else this.reveal(stage, this.stageT);
     }
 
-    for (const m of this.glowMaterials) m.color.copy(this.dayGlass).lerp(this.nightGlass, nightFactor);
+    const glow = this.phase === 'done' ? Math.max(nightFactor, cozy * 0.22) : nightFactor;
+    this.glass.copy(this.nightGlass).lerp(this.cozyGlass, cozy * 0.6);
+    for (const m of this.glowMaterials) m.color.copy(this.dayGlass).lerp(this.glass, glow);
     this.porchLight.intensity = this.phase === 'done' ? nightFactor * 6 : 0;
     for (const l of this.lanternLights) l.intensity = this.phase === 'done' ? nightFactor * 2.2 : 0;
-    this.smoke.update(dt, time, this.phase === 'done', nightFactor);
+    this.smoke.update(dt, time, this.phase === 'done', nightFactor, cozy);
   }
 }
 
@@ -243,7 +251,8 @@ class Smoke {
     }
   }
 
-  update(dt: number, time: number, on: boolean, nightFactor: number) {
+  /** `thick` (0..1): a fuller, denser plume when the fire's kept going in the cold months. */
+  update(dt: number, time: number, on: boolean, nightFactor: number, thick = 0) {
     this.mesh.visible = on;
     if (!on) return;
     this.material.color.setHex(0xd9d6d0).lerp(new THREE.Color(0x6d7389), nightFactor * 0.6);
@@ -263,11 +272,11 @@ class Smoke {
         snap(this.origin.y + a * 3.2),
         snap(this.origin.z + (this.seed[i] - 0.5) * 0.3 - a * 0.4),
       );
-      const size = snap(0.18 + a * 0.45 + this.seed[i] * 0.08);
+      const size = snap((0.18 + a * 0.45 + this.seed[i] * 0.08) * (1 + thick * 0.45));
       this.s.set(size, size, size);
       this.m.compose(this.p, this.q, this.s);
       this.mesh.setMatrixAt(i, this.m);
-      this.alpha.setX(i, Math.min(1, a * 6) * (1 - a) * 0.75);
+      this.alpha.setX(i, Math.min(1, a * 6) * (1 - a) * (0.75 + thick * 0.2));
     }
     this.mesh.instanceMatrix.needsUpdate = true;
     this.alpha.needsUpdate = true;

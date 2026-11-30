@@ -12,6 +12,8 @@ import { useTouchLayout } from './useTouchLayout';
 import { LanguageSelect } from './ScreenFooter';
 import { t } from '@/i18n';
 import { CONTROLS, TOUCH_CONTROLS } from '@/config/controls';
+import { setPrefs } from '@/game/prefs';
+import { SEASON_IDS, WEATHER, WEATHER_KINDS, seasonOf, type Season, type WeatherKind } from '@/config/seasons';
 
 interface Section {
   id: string;
@@ -313,9 +315,81 @@ function ControlsHelp() {
   );
 }
 
+/** Weather effects and sound. Kept in this browser, like the language. */
+function WeatherSettings() {
+  const prefs = useGame((s) => s.prefs);
+  return (
+    <>
+      <SettingRow label="Reduce weather effects">
+        <div className={styles.segmented} role="group" aria-label={t('Reduce weather effects')}>
+          {[false, true].map((on) => (
+            <button
+              key={String(on)}
+              className={prefs.reducedWeather === on ? styles.active : undefined}
+              aria-pressed={prefs.reducedWeather === on}
+              onClick={() => setPrefs({ reducedWeather: on })}
+            >
+              {on ? t('On') : t('Off')}
+            </button>
+          ))}
+        </div>
+      </SettingRow>
+      <p className={ui.note}>{t('Fewer raindrops and snowflakes, and no lightning flashes.')}</p>
+      <SettingRow label={t('Sound · {n}%', { n: Math.round(prefs.volume * 100) })}>
+        <input
+          className={styles.slider}
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={prefs.volume}
+          aria-label={t('Sound volume')}
+          onChange={(e) => setPrefs({ volume: Number(e.target.value) })}
+        />
+      </SettingRow>
+    </>
+  );
+}
+
+/** Development builds only: jump to any season and force any weather, for testing. */
+function DebugSettings() {
+  const engine = useGame((s) => s.engine);
+  const day = useGame((s) => s.day);
+  const weather = useGame((s) => s.weather);
+  return (
+    <>
+      <SettingRow label="Season">
+        <label className={ui.langSelect}>
+          <select value={seasonOf(day)} aria-label="Season" onChange={(e) => engine?.jumpToSeason(e.target.value as Season)}>
+            {SEASON_IDS.map((id) => (
+              <option key={id} value={id}>
+                {t(id)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </SettingRow>
+      <SettingRow label="Weather">
+        <label className={ui.langSelect}>
+          <select value={weather} aria-label="Weather" onChange={(e) => engine?.forceWeather(e.target.value as WeatherKind)}>
+            {WEATHER_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {t(WEATHER[k].label)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </SettingRow>
+      <p className={ui.note}>Development builds only. Jumping lands on the season&apos;s second day, once its colours have blended in.</p>
+    </>
+  );
+}
+
 /** Settings sections, in display order. Add new groups of options here. */
 const SECTIONS: Section[] = [
   { id: 'time', title: 'Time', content: <TimeSettings /> },
+  { id: 'weather', title: 'Weather and sound', content: <WeatherSettings /> },
+  ...(process.env.NODE_ENV === 'development' ? [{ id: 'debug', title: 'Debug', content: <DebugSettings /> }] : []),
   { id: 'controls', title: 'Controls', content: <ControlsHelp /> },
   {
     id: 'language',

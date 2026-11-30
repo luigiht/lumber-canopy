@@ -27,6 +27,12 @@ Cosy but moody: a misty, overcast forest valley in chunky voxels with ink outlin
   - Dusk: short and amber.
   - Night: deep blue.
   - Cabin windows glow from dusk, and bloom appears only at night.
+- **Seasons** (`src/config/seasons.ts`, `src/engine/seasonLook.ts`): models keep their palette colours, and a shader recolours each kind of surface per season (grass, broadleaf canopy, pines, shrubs, flowers), sprinkles spring flowers and autumn leaves on the grass, and lays snow on every top face. Summer is the palette itself. The overcast look stays: "clear" weather is a lighter overcast, and summer is only a little warmer and brighter.
+  - Spring: fresh light green, blossom, faster light-blue water, soft cool light.
+  - Summer: deep greens, warm and bright, long days.
+  - Autumn: olive-straw grass, orange, red and gold canopies thinning as leaves fall, darker teal water, golden light, earlier dusk.
+  - Winter: snow-white ground with grey-blue shading, bare broadleaf branches, snowy pine boughs, frozen stream edges, pale blue light, short days; warmer cabin windows and thicker chimney smoke.
+- **Weather:** rain and snow are voxel particles (thin streaks, 1/16 cubes) that darken with the light; fog pulls the radial fog and mist banks in; clouds grey and dim the sky.
 - **Mist:**
   - Radial fog from 18 to 40 tiles.
   - Flat mist sheets resting on the pine crowns.

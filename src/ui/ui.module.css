@@ -395,7 +395,8 @@
 }
 
 .marker:hover .markerName,
-.marker:focus-visible .markerName {
+.marker:focus-visible .markerName,
+.marker.named .markerName {
   display: inline;
 }
 
@@ -751,5 +752,59 @@
 @keyframes sleepText {
   from {
     opacity: 0;
+  }
+}
+
+/* Hearts popping up over the otter when it celebrates. */
+.hearts {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.heartPop {
+  position: absolute;
+  left: calc((var(--i) - 2) * 18px - 9px);
+  top: -40px;
+  font-size: calc(18px * var(--text-scale, 1));
+  opacity: 0;
+  animation: heartPop 2.4s ease-out forwards;
+  animation-delay: calc(var(--i) * 0.12s);
+}
+
+@keyframes heartPop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.4);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1.15);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-46px) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heartPop {
+    animation: heartFade 2.4s linear forwards;
+  }
+  @keyframes heartFade {
+    0%,
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
   }
 }

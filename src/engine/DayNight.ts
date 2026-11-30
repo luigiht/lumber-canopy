@@ -25,6 +25,21 @@ const KEYS: Key[] = [
   { h: 24, sky: 0x0d1220, hemiSky: 0x33456e, hemiGround: 0x11161e, hemi: 0.5, sun: 0x8fa4e8, sunI: 0.4 },
 ];
 
+/**
+ * The colour script above is timed for one day length: dawn around BASE_RISE and dusk around
+ * BASE_SET. Seasons stretch or squeeze the day by mapping the real hour onto that script.
+ */
+const BASE_RISE = 6.2;
+const BASE_SET = 17.8;
+
+/** Maps an hour onto the colour script for a day with the given sunrise and sunset. */
+export function scriptHour(h: number, sunrise: number, sunset: number) {
+  if (h >= sunrise && h <= sunset) return BASE_RISE + ((h - sunrise) / (sunset - sunrise)) * (BASE_SET - BASE_RISE);
+  const night = (h < sunrise ? h + 24 : h) - sunset;
+  const t = night / (sunrise + 24 - sunset);
+  return (BASE_SET + t * (BASE_RISE + 24 - BASE_SET)) % 24;
+}
+
 const ca = new THREE.Color();
 const cb = new THREE.Color();
 function mixHex(out: THREE.Color, a: number, b: number, t: number) {
@@ -49,6 +64,19 @@ export class DayNight {
   private readonly indoorNight = new THREE.Color(0x120f0e);
   /** 0 in full day, 1 at deep night. Later milestones use it for lanterns, windows and fireflies. */
   nightFactor = 0;
+  /** Today's sunrise and sunset (set from the season). */
+  sunrise = BASE_RISE;
+  sunset = BASE_SET;
+  /** Season light: multipliers on the sky, sun and ambient colours, and on the sun's strength. */
+  readonly skyTint = new THREE.Color(1, 1, 1);
+  readonly sunTint = new THREE.Color(1, 1, 1);
+  readonly ambientTint = new THREE.Color(1, 1, 1);
+  sunStrength = 1;
+  /** Weather: cloud cover dims and greys the light; fog pulls the mist in; flash is lightning. */
+  cloud = 0;
+  fogAmount = 0;
+  flash = 0;
+  private readonly grey = new THREE.Color();
 
   readonly hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
   readonly key = new THREE.DirectionalLight(0xffffff, 2);
@@ -57,8 +85,8 @@ export class DayNight {
 
   constructor(
     private readonly scene: THREE.Scene,
-    mistNear: number,
-    mistFar: number,
+    private readonly mistNear: number,
+    private readonly mistFar: number,
   ) {
     this.fog = new THREE.Fog(0xffffff, mistNear, mistFar);
     scene.fog = this.fog;
@@ -116,24 +144,30 @@ export class DayNight {
   }
 
   private apply() {
-    const h = this.hour;
+    const h = scriptHour(this.hour, this.sunrise, this.sunset);
     let i = 0;
     while (i < KEYS.length - 2 && KEYS[i + 1].h <= h) i++;
     const a = KEYS[i];
     const b = KEYS[i + 1];
     const t = THREE.MathUtils.smoothstep(h, a.h, b.h);
 
-    mixHex(this.background, a.sky, b.sky, t);
+    const cloud = this.cloud;
+    mixHex(this.background, a.sky, b.sky, t).multiply(this.skyTint);
+    // Clouds grey the sky towards its own brightness and dim it a little.
+    const lum = this.background.r * 0.3 + this.background.g * 0.55 + this.background.b * 0.15;
+    this.background.lerp(this.grey.setRGB(lum, lum, lum * 1.04), cloud * 0.55).multiplyScalar(1 - cloud * 0.22);
     if (this.indoor) {
       const night = THREE.MathUtils.clamp(1 - (Math.sin(((h - 6) / 12) * Math.PI) + 0.15) / 0.4, 0, 1);
       this.background.copy(this.indoorDay).lerp(this.indoorNight, night);
     }
     this.fog.color.copy(this.background);
-    mixHex(this.hemi.color, a.hemiSky, b.hemiSky, t);
+    this.fog.near = this.mistNear * (1 - 0.55 * this.fogAmount);
+    this.fog.far = this.mistFar * (1 - 0.4 * this.fogAmount);
+    mixHex(this.hemi.color, a.hemiSky, b.hemiSky, t).multiply(this.ambientTint);
     mixHex(this.hemi.groundColor, a.hemiGround, b.hemiGround, t);
-    this.hemi.intensity = THREE.MathUtils.lerp(a.hemi, b.hemi, t);
-    mixHex(this.key.color, a.sun, b.sun, t);
-    this.key.intensity = THREE.MathUtils.lerp(a.sunI, b.sunI, t);
+    this.hemi.intensity = THREE.MathUtils.lerp(a.hemi, b.hemi, t) * (1 - cloud * 0.12) + this.flash * 2.2;
+    mixHex(this.key.color, a.sun, b.sun, t).multiply(this.sunTint);
+    this.key.intensity = THREE.MathUtils.lerp(a.sunI, b.sunI, t) * this.sunStrength * (1 - cloud * 0.55);
 
     // Sun arcs from the back-left (morning) overhead to the right (evening); the moon takes the opposite arc.
     const theta = ((h - 6) / 12) * Math.PI;

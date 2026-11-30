@@ -1,6 +1,8 @@
 'use client';
 
 import { t } from '@/i18n';
+import { growthRate } from '@/config/seasons';
+import { GrowthNote } from './GrowthNote';
 
 import { useGame } from '@/game/store';
 import { FIELD, fieldBeds } from '@/config/field';
@@ -36,7 +38,12 @@ function BuildRow({ label, cost }: { label: string; cost: Cost }) {
  */
 export function FieldPanel() {
   const field = useGame((s) => s.field);
-  const elapsed = useGame((s) => s.elapsed);
+  // Beds grow on their own clock, at the season's pace (and faster in the rain).
+  const elapsed = useGame((s) => s.growth.beds);
+  const day = useGame((s) => s.day);
+  const hour = useGame((s) => s.hour);
+  const raining = useGame((s) => s.weather === 'rain' || s.weather === 'lightRain' || s.weather === 'showers' || s.weather === 'storm');
+  const rate = growthRate('beds', day, hour, raining ? 1 : 0);
   const inventory = useGame((s) => s.inventory);
   const open = fieldBeds(field.level);
   const next = nextFieldBuild();
@@ -55,6 +62,7 @@ export function FieldPanel() {
       ) : (
         <>
           <Section title={t('Beds · {n} of {total} sown', { n: field.beds.slice(0, open).filter(Boolean).length, total: open })}>
+            <GrowthNote rate={rate} raining={raining} />
             <ul className={ui.list}>
               {field.beds.slice(0, open).map((bed, i) => {
                 if (!bed)
@@ -120,7 +128,7 @@ export function FieldPanel() {
                         </button>
                       </div>
                     ) : (
-                      <p className={ui.note}>{t('Seeds in about {time} of game time.', { time: hours(potHoursLeft(bed, elapsed)) })}</p>
+                      <p className={ui.note}>{t('Seeds in about {time} of game time.', { time: hours(potHoursLeft(bed, elapsed) / rate) })}</p>
                     )}
                   </li>
                 );

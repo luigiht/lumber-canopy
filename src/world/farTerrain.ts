@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PALETTE as P } from '@/voxel/palette';
 import { patchToonShadows, toonMaterial } from '@/engine/toon';
+import { patchSeason } from '@/engine/seasonLook';
 import { valueNoise2 } from '@/voxel/rng';
 import { roadOffset, type RoadConfig } from '@/config/world';
 import { landHeight, type Terrain } from './terrain';
@@ -331,6 +332,8 @@ float tNoise(vec2 p) {
   diffuseColor.rgb *= col;
 }`,
       );
+    // Grass kinds take the season's colours; every top face but water takes snow.
+    patchSeason(shader, { surfExpr: '(int(vKind + 0.5) == 2 ? -1.0 : (int(vKind + 0.5) == 0 || int(vKind + 0.5) == 4 ? 1.0 : 0.0))' });
   };
   return material;
 }

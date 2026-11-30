@@ -109,6 +109,26 @@ export function broadleaf(rng: Rng): VoxelModel {
       return P.leaf;
     }, (x, y, z) => (hash3(x, y + salt, z) - 0.5) * 0.15);
   }
+  // Twigs fanning out inside each canopy blob: hidden by the leaves, they make the bare winter
+  // tree. Hashed rather than drawn from `rng`, so the trees' shapes stay as they were.
+  blobs.forEach(([bx, by, bz, r], bi) => {
+    for (let i = 0; i < 6; i++) {
+      const a = hash3(bi, i, salt) * Math.PI * 2;
+      const up = 0.25 + hash3(i, bi, salt + 1) * 0.6;
+      const len = r * (0.55 + hash3(salt, bi, i) * 0.2);
+      const fx = bx + (c - bx) * 0.15;
+      const fz = bz + (c - bz) * 0.15;
+      const fy = by - r * 0.35;
+      for (let s = 0; s <= 1; s += 1 / len) {
+        const px = fx + Math.cos(a) * len * s * Math.sqrt(1 - up * up);
+        const pz = fz + Math.sin(a) * len * s * Math.sqrt(1 - up * up);
+        const py = fy + len * s * up;
+        m.set(px, py, pz, s < 0.5 ? P.bark : P.barkDark);
+      }
+    }
+    // A short limb from the trunk to the blob, so no twig floats.
+    for (let s = 0; s <= 1; s += 0.06) m.set(c + (bx - c) * s, trunkTop - 2 + (by - r * 0.35 - trunkTop + 2) * s, c + (bz - c) * s, P.bark);
+  });
   return m;
 }
 

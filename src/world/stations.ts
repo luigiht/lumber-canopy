@@ -27,6 +27,9 @@ import { CABIN } from '@/config/cabin';
 import type { GrowthStage, SpeciesId } from '@/game/plants';
 import type { NavGrid } from './nav';
 
+/** Surface kind that opts out of the season look (see engine/seasonLook.ts): plants never get snow. */
+const NO_SEASON = () => -1;
+
 const TABLE_TOP = 12 / 16;
 /** Porch plants and the door marker stand on the porch deck. */
 const PORCH_DECK = CABIN_DECK_Y;
@@ -194,10 +197,11 @@ export class Stations {
     this.group.add(this.bobber, this.line);
   }
 
-  private geo(key: string, factory: () => VoxelModel) {
+  /** `plant`: a plant and its pot, which stay as they are all year (no snow, rain or season colours). */
+  private geo(key: string, factory: () => VoxelModel, plant = false) {
     let g = this.geoCache.get(key);
     if (!g) {
-      g = meshModel(factory());
+      g = meshModel(factory(), undefined, plant ? NO_SEASON : undefined);
       this.geoCache.set(key, g);
     }
     return g;
@@ -275,7 +279,7 @@ export class Stations {
       if (dish) dish.visible = open && !sp;
       const style = DECOR_SLOTS[i].porch ? 'planter' : potStyleFor(i);
       const look = plantVariant(i, sp ?? '');
-      if (show) m.geometry = this.geo(`plant:${sp}:3:${style}:${look}`, () => pottedPlant(sp!, 3, style, look));
+      if (show) m.geometry = this.geo(`plant:${sp}:3:${style}:${look}`, () => pottedPlant(sp!, 3, style, look), true);
     });
   }
 
@@ -291,7 +295,7 @@ export class Stations {
       const plant = this.bedPlants[i];
       plant.visible = !!b;
       const look = plantVariant(100 + i, b?.species ?? '');
-      if (b) plant.geometry = this.geo(`ground:${b.species}:${b.stage}:${look}`, () => groundPlant(b.species, b.stage, look));
+      if (b) plant.geometry = this.geo(`ground:${b.species}:${b.stage}:${look}`, () => groundPlant(b.species, b.stage, look), true);
     });
   }
 
@@ -304,7 +308,7 @@ export class Stations {
       const p = pots[i];
       m.visible = !!p;
       const look = p ? plantVariant(p.id, p.species) : 0;
-      if (p) m.geometry = this.geo(`plant:${p.species}:${p.stage}:terracotta:${look}`, () => pottedPlant(p.species, p.stage, 'terracotta', look));
+      if (p) m.geometry = this.geo(`plant:${p.species}:${p.stage}:terracotta:${look}`, () => pottedPlant(p.species, p.stage, 'terracotta', look), true);
     });
   }
 }

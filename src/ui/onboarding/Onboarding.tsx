@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import Image from 'next/image';
 import { useGame } from '@/game/store';
 import { parsePlantItem } from '@/game/items';
-import { FRIEND_FEEDS, OTTER_LEVELS, nextLevelAt, otterLevel } from '@/game/otter';
+import { FRIEND_FEEDS, OTTER_LEVELS, nextLevelAt, otterLevel, otterDisplayName } from '@/game/otter';
 import type { SaveState } from '@/game/save';
 import { accounts, isEmail, NAME_MAX, PASSWORD_MIN, validateSignUp } from '@/services/account';
 import {
@@ -384,11 +384,11 @@ function plantsOwned(save: SaveState) {
   return save.pots.length + inBag + save.decor.filter(Boolean).length;
 }
 
-function otterText(feeds: number) {
+function otterText(feeds: number, name: string) {
   const level = otterLevel(feeds);
   if (level === 0)
     return feeds === 0
-      ? t('Not met yet. It lives by the river and loves seeds.')
+      ? t('Not met yet. {name} lives by the river and loves seeds.', { name })
       : t('Getting to know you: {n} of {max} seeds shared', { n: feeds, max: FRIEND_FEEDS });
   const next = nextLevelAt(feeds);
   const shared = t('{level} · {n} seeds shared', { level: t(OTTER_LEVELS[level - 1].name), n: feeds });
@@ -430,8 +430,8 @@ function WelcomeScreen() {
         </dd>
         <dt>{t('Time played')}</dt>
         <dd>{save.clock.day === 1 ? t('1 day in the valley') : t('{n} days in the valley', { n: save.clock.day })}</dd>
-        <dt>{t('Otter')}</dt>
-        <dd>{otterText(save.otter.feeds)}</dd>
+        <dt>{otterDisplayName(save.otter.name)}</dt>
+        <dd>{otterText(save.otter.feeds, save.otter.name)}</dd>
       </dl>
       <div className={styles.actions}>
         <button className={ui.primary} onClick={startPlaying} disabled={!ready} autoFocus>

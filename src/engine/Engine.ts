@@ -33,6 +33,12 @@ import type { BuildState } from '@/game/store';
 import type { CabinSave } from '@/game/save';
 import type { ToolId } from '@/game/tools';
 import { WORLD, roadCenterX, roadSlope } from '@/config/world';
+import { SEASONS, daylight, firstDayOf, seasonMoment, type Season, type WeatherKind } from '@/config/seasons';
+import { Weather, type WeatherSave } from './Weather';
+import { Ambience } from './Ambience';
+import { canopyDepthMaterial, lookColor, lookValue, updateSeasonLook } from './seasonLook';
+import { Precipitation } from '@/world/precipitation';
+import { mistDensity } from '@/world/mist';
 
 export interface EngineEvents {
   onHour?: (hour: number, day: number, elapsed: number) => void;
@@ -48,6 +54,8 @@ export interface EngineEvents {
   onGate?: () => void;
   /** The taxi intro finished and the player has control. */
   onArrivalDone?: () => void;
+  /** The weather turned (a new spell began). */
+  onWeather?: (kind: WeatherKind) => void;
   /** The player went inside or outside the cabin, or changed floor. */
   onArea?: (inside: boolean, floor: Floor) => void;
   /** A timed task stopped early because the player walked away. */
@@ -129,6 +137,17 @@ export class Engine {
   private hourEmitAt = 0;
   private readonly debug: DebugConsole;
   private readonly tmp = new THREE.Vector3();
+  readonly weather = new Weather();
+  private readonly precip: Precipitation;
+  private readonly ambience: Ambience;
+  private reducedWeather = false;
+  /** Lightning: seconds to the next strike, and how far into the current flash. */
+  private nextStrike = 4;
+  private strikeT = -1;
+  private readonly thunders: number[] = [];
+  private roofed = false;
+  private readonly waterTint = new THREE.Color();
+  private readonly waterRef = new THREE.Color(SEASONS.Summer.look.water.tint);
 
   constructor(
     private readonly container: HTMLElement,
@@ -154,19 +173,25 @@ export class Engine {
     this.iso.attach(this.renderer.domElement);
     this.dayNight = new DayNight(this.scene, WORLD.mist.near, WORLD.mist.far);
 
+    // Characters, animals and the interior keep their colours; the valley takes the season's look.
     const voxelMaterial = toonMaterial();
+    const scenery = toonMaterial({}, {});
     this.terrain = new Terrain();
     const far = new FarTerrain(this.terrain);
     this.terrain.outsideHeight = (x, z) => far.heightAt(x, z);
     this.outside.add(far.buildMesh());
-    for (const m of this.terrain.buildTerrainMeshes(voxelMaterial)) {
+    for (const m of this.terrain.buildTerrainMeshes(scenery)) {
       this.outside.add(m);
       this.pickables.push(m);
     }
     this.water = new Water(this.terrain);
     this.outside.add(this.water.group);
     this.pickables.push(this.water.group);
-    this.props = new Props(new Ground(this.terrain, far), voxelMaterial);
+    this.props = new Props(new Ground(this.terrain, far), {
+      scenery,
+      canopy: toonMaterial({}, { canopy: true }),
+      canopyDepth: canopyDepthMaterial(),
+    });
     this.outside.add(this.props.group);
 
     // The player walks on the ground and across bridge decks.
@@ -194,10 +219,10 @@ export class Engine {
     this.cabin = new Cabin(cabinY);
     this.outside.add(this.settled);
     this.settled.add(this.cabin.group);
-    this.stations = new Stations(this.nav, voxelMaterial, cabinY);
+    this.stations = new Stations(this.nav, scenery, cabinY);
     // Benches, the compost heap, the delivery box and the garden field are solid: paths (the player's and the otter's) go around them.
     for (const r of this.stations.footprints()) this.nav.blockRect(r);
-    this.lanterns = new Lanterns(voxelMaterial, this.lanternSpots());
+    this.lanterns = new Lanterns(scenery, this.lanternSpots());
     this.settled.add(this.lanterns.group);
     // Ground lanterns are small, but nobody walks through them.
     for (const l of GROUND_LANTERNS) this.nav.blockRect({ minX: l.x - 0.1, maxX: l.x + 0.1, minZ: l.z - 0.1, maxZ: l.z + 0.1 });
@@ -219,6 +244,12 @@ export class Engine {
     this.navOutside = this.nav;
     this.interior = new Interior(voxelMaterial);
     this.scene.add(this.outside, this.interior.group);
+    this.precip = new Precipitation(this.terrain);
+    // Leaves fall from the broadleaf trees nearest the clearing.
+    this.precip.setTrees([...this.props.canopies].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)));
+    this.outside.add(this.precip.group);
+    this.ambience = new Ambience();
+    this.weather.onChange = (kind) => this.events.onWeather?.(kind);
 
     // Illustrated look: render into a multisampled target with depth, ink the outlines, let lamps
     // bloom a little at night, then grade the colours for the moody atmosphere.
@@ -246,6 +277,12 @@ export class Engine {
       night: this.dayNight.nightFactor.toFixed(2),
       camera: `quarter ${this.iso.quarter}  target ${this.iso.target.x.toFixed(1)}, ${this.iso.target.z.toFixed(1)}`,
       cabin: `${this.cabin.phase} ${Math.round(this.cabin.progress * 100)}%`,
+      season: (() => {
+        const m = seasonMoment(this.dayNight.day, this.dayNight.hour);
+        return `${m.season} (from ${m.from} ${Math.round(m.blend * 100)}%)  day ${this.dayNight.day}`;
+      })(),
+      weather: `${this.weather.kind} (from ${this.weather.from})  until +${(this.weather.until - this.dayNight.elapsed).toFixed(1)}h`,
+      ground: `snow ${this.weather.snowCover.toFixed(2)}  wet ${this.weather.wet.toFixed(2)}`,
       player: `${this.character.x.toFixed(2)}, ${this.character.z.toFixed(2)}${this.character.walking ? '  walking' : ''}`,
     }));
     this.loop();
@@ -271,6 +308,7 @@ export class Engine {
     this.time += dt;
     this.dayNight.update(dt);
     this.iso.update(dt);
+    this.updateSeason(dt);
     this.water.update(dt, this.time, this.dayNight.nightFactor);
     this.updateArrival(dt);
     this.updatePending();
@@ -282,9 +320,11 @@ export class Engine {
     this.bird.update(dt, this.time);
     this.updateFishingLine();
     this.marker.update(dt, !this.character.walking);
-    if (this.inside) this.interior.update(this.iso.yawAngle, this.dayNight.nightFactor);
+    if (this.inside) this.interior.update(this.iso.yawAngle, this.dayNight.nightFactor, this.cozy);
     this.mist.update(dt, this.time, this.dayNight.hour, this.dayNight.background, this.dayNight.nightFactor, this.iso.yawAngle);
     this.outline.uniforms.fogColor.value.copy(this.dayNight.background);
+    this.outline.uniforms.fogNear.value = this.dayNight.fog.near;
+    this.outline.uniforms.fogFar.value = this.dayNight.fog.far;
     const glow = this.dayNight.nightFactor * 0.6;
     this.bloom.strength = glow;
     this.bloom.enabled = glow > 0.02;
@@ -296,6 +336,119 @@ export class Engine {
       this.events.onHour?.(this.dayNight.hour, this.dayNight.day, this.dayNight.elapsed);
     }
   };
+
+  // ---- Seasons and weather --------------------------------------------------------------------
+
+  /** Cabin cosiness from the season: thicker smoke, warmer windows, a brighter fire. */
+  private cozy = 0;
+
+  /** Moves the season look, the weather and its effects to the clock. */
+  private updateSeason(dt: number) {
+    const dn = this.dayNight;
+    const moment = seasonMoment(dn.day, dn.hour);
+    const { sunrise, sunset } = daylight(dn.day, dn.hour);
+    dn.sunrise = sunrise;
+    dn.sunset = sunset;
+    this.weather.update(dn.elapsed, dn.day, dn.hour);
+    const w = this.weather.now;
+
+    lookColor(dn.skyTint, moment, (l) => l.sky);
+    lookColor(dn.sunTint, moment, (l) => l.sun);
+    lookColor(dn.ambientTint, moment, (l) => l.ambient);
+    dn.sunStrength = lookValue(moment, (l) => l.sunIntensity);
+    dn.cloud = w.cloud;
+    dn.fogAmount = w.fog;
+    // Thunder is heard inside too; the flash only lights up the valley.
+    const flash = this.updateLightning(dt, w.storm);
+    dn.flash = this.inside ? 0 : flash;
+
+    updateSeasonLook({ moment, snow: this.weather.snowCover, wet: this.weather.wet, rain: w.rain, time: this.time });
+    lookColor(this.waterTint, moment, (l) => l.water.tint);
+    const ref = this.waterRef;
+    this.water.setSeason(
+      this.waterTint.setRGB(this.waterTint.r / ref.r, this.waterTint.g / ref.g, this.waterTint.b / ref.b),
+      lookValue(moment, (l) => l.water.flow) * (1 + w.rain * 0.15),
+      lookValue(moment, (l) => l.water.ice),
+    );
+    this.mist.densityOverride = w.fog > 0.02 ? Math.max(mistDensity(dn.hour), w.fog) : null;
+    this.cozy = lookValue(moment, (l) => l.cozy);
+
+    // Falling leaves in autumn (more in the wind), petals in spring.
+    const leafFall = lookValue(moment, (l) => l.leafFall);
+    const petals = lookValue(moment, (l) => l.petals);
+    this.precip.setLeafColors(petals > leafFall ? [0xf0c4cf, 0xf6e9ec, 0xe8a8b8] : SEASONS.Autumn.look.leaves);
+    this.precip.reduced = this.reducedWeather;
+    this.precip.update(this.time, this.iso.target, {
+      rain: w.rain,
+      snow: w.snow,
+      wind: w.wind,
+      leafFall: Math.min(1, Math.max(petals * 0.5, leafFall * (0.35 + w.wind * 0.65))),
+      windLeaves: leafFall * Math.max(0, w.wind - 0.4) * 1.6,
+      light: Math.max(0.15, 1 - dn.nightFactor) * (1 - w.cloud * 0.25),
+    });
+    this.ambience.update({ rain: w.rain, wind: w.wind, snow: w.snow, inside: this.inside });
+  }
+
+  /** Lightning flashes during storms (none with reduced effects), each followed by thunder. Returns the flash. */
+  private updateLightning(dt: number, storm: number) {
+    for (let i = this.thunders.length - 1; i >= 0; i--) {
+      this.thunders[i] -= dt;
+      if (this.thunders[i] <= 0) {
+        this.thunders.splice(i, 1);
+        this.ambience.thunder(this.inside);
+      }
+    }
+    if (storm < 0.5) {
+      this.strikeT = -1;
+      return 0;
+    }
+    this.nextStrike -= dt;
+    if (this.nextStrike <= 0) {
+      this.nextStrike = 7 + Math.random() * 14;
+      this.strikeT = 0;
+      // Distant: the thunder comes a few seconds after the flash.
+      this.thunders.push(1 + Math.random() * 3);
+    }
+    if (this.strikeT < 0) return 0;
+    this.strikeT += dt;
+    const t = this.strikeT;
+    if (t > 0.5) this.strikeT = -1;
+    if (this.reducedWeather) return 0;
+    // A bright flicker, a pause, then a fading second flash.
+    return t < 0.07 ? 1 : t < 0.16 ? 0.15 : t < 0.22 ? 0.75 : Math.max(0, 0.75 - (t - 0.22) * 3);
+  }
+
+  /** Fewer weather particles and no lightning flashes (accessibility and performance). */
+  setReducedWeather(on: boolean) {
+    this.reducedWeather = on;
+  }
+
+  /** Sound volume, 0..1 (0 mutes). */
+  setVolume(v: number) {
+    this.ambience.setVolume(v);
+  }
+
+  /** Debug: jump ahead to the second day of `season` (so its colours have fully blended in). */
+  jumpToSeason(season: Season) {
+    const dn = this.dayNight;
+    let day = firstDayOf(season, dn.day) + 1;
+    if (day < dn.day) day += 28;
+    dn.day = day;
+    this.events.onHour?.(dn.hour, dn.day, dn.elapsed);
+  }
+
+  /** Debug: switch the weather now. */
+  forceWeather(kind: WeatherKind) {
+    this.weather.force(kind, this.dayNight.elapsed);
+  }
+
+  /** Rain and snow stop at the roofline once the cabin is built. */
+  private updateRoof() {
+    const done = this.cabin.phase === 'done';
+    if (done === this.roofed) return;
+    this.roofed = done;
+    this.precip.setRoof(done ? this.cabin.group : null);
+  }
 
   // ---- Arrival by taxi ------------------------------------------------------------------------
 
@@ -358,11 +511,18 @@ export class Engine {
   // ---- Saving and restoring -------------------------------------------------------------------
 
   /** Restores a saved game: clock, cabin, where the player stood. */
-  restore(save: { clock: { hour: number; day: number; elapsed: number }; cabin: CabinSave; player: { x: number; z: number } | null }) {
+  restore(save: {
+    clock: { hour: number; day: number; elapsed: number };
+    cabin: CabinSave;
+    player: { x: number; z: number } | null;
+    weather?: WeatherSave;
+  }) {
     this.dayNight.day = save.clock.day;
     this.dayNight.elapsed = save.clock.elapsed;
+    this.weather.restore(save.weather, save.clock.elapsed, save.clock.day);
     this.setHour(save.clock.hour);
     this.cabin.restore(save.cabin.phase, save.cabin.stageIndex, save.cabin.stageT);
+    this.updateRoof();
     if (this.cabin.phase !== 'plot') this.nav.blockRect(this.cabin.footprint);
     this.paidStage = save.cabin.paidStage;
     const p = save.player ?? ARRIVAL.spawn;
@@ -383,6 +543,7 @@ export class Engine {
         stageT: this.cabin.stageT,
         paidStage: this.paidStage,
       } satisfies CabinSave,
+      weather: this.weather.snapshot(),
       // Saved games always resume outdoors: just outside the door if you were inside.
       player: this.inside
         ? { x: CABIN_DOOR_SPOT[0], z: CABIN_DOOR_SPOT[1] }
@@ -565,7 +726,8 @@ export class Engine {
     // "Heading to build" ends once they arrive or stop somewhere else.
     if (here || !this.character.walking) this.headingToSite = false;
     const working = cabin.phase === 'building' && here && !waiting;
-    cabin.update(dt, this.time, this.dayNight.nightFactor, working, this.buildSpeed);
+    cabin.update(dt, this.time, this.dayNight.nightFactor, working, this.buildSpeed, this.cozy);
+    this.updateRoof();
     this.lanterns.update(this.dayNight.nightFactor);
     if (this.task) this.character.setWorkTarget(this.task.face, this.task.mode);
     else this.character.setWorkTarget(working ? [CABIN.x, CABIN.z] : null);
@@ -657,6 +819,18 @@ export class Engine {
     this.pending = 'otter';
     this.headingToSite = false;
     return true;
+  }
+
+  /** The otter is out of the water and close to the player, outdoors (for its celebration). */
+  otterNearPlayer() {
+    const o = this.otter;
+    const c = this.character;
+    return !this.inside && !o.busy && o.group.visible && c.group.visible && Math.hypot(c.x - o.x, c.z - o.z) < 4;
+  }
+
+  /** A happy hop and wiggle (best friends, or a new name). */
+  otterCelebrate() {
+    this.otter.celebrate();
   }
 
   /** Where the otter's marker floats, or null while it's out of sight. */
@@ -874,5 +1048,6 @@ export class Engine {
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.debug.dispose();
+    this.ambience.dispose();
   }
 }

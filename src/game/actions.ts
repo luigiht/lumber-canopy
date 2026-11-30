@@ -6,9 +6,10 @@ import { formatCost, itemDef, parsePlantItem, type Cost, type ItemId } from './i
 import { rollBirdGift, rollCatch, rollOtterFind, rollTreeSeed } from './loot';
 import { BIRDS } from '@/config/birds';
 import { FIELD, fieldBeds } from '@/config/field';
-import { FRIEND_FEEDS, OTTER_LEVELS, isFriend, otterLevel } from './otter';
+import { FRIEND_FEEDS, OTTER_DEFAULT_NAME, OTTER_LEVELS, checkOtterName, isBestFriend, isFriend, otterLevel } from './otter';
 import { SEED_FACTOR, SPECIES, potStage, type Bed, type SpeciesId } from './plants';
 import { ROCK_MAX, ROCK_REFILL_HOURS, TREE_REGROW_HOURS, type NodeState } from './save';
+import { daylight, growthRate } from '@/config/seasons';
 import { MAX_TOOL_LEVEL, TOOLS, TOOL_STATS, levelIndex, type ToolId } from './tools';
 import { requestSave } from './session';
 import { MAX_COMPOST_LEVEL, compostStats, COMPOST_LEVELS } from '@/config/compost';
@@ -262,17 +263,23 @@ export function pickSeeds(index: number) {
   const tree = s.seedTrees[index];
   const engine = s.engine;
   if (!tree || !engine) return;
-  if (s.elapsed < tree.readyAt) {
-    toast(t('No seeds caught in the branches right now. Check back in {time}.', { time: hoursText(tree.readyAt - s.elapsed) }));
+  if (s.growth.trees < tree.readyAt) {
+    // Seed trees refill on their own clock, which runs faster in spring and stops in winter.
+    const rate = growthRate('trees', s.day, s.hour);
+    toast(
+      rate <= 0
+        ? t('The branches are bare for winter. Seeds will catch in them again in spring.')
+        : t('No seeds caught in the branches right now. Check back in {time}.', { time: hoursText((tree.readyAt - s.growth.trees) / rate) }),
+    );
     return;
   }
   engine.setTool(null);
   engine.work(`tree:${index}`, 1.8, () => {
     const now = get();
-    if (now.elapsed < (now.seedTrees[index]?.readyAt ?? 0)) return;
+    if (now.growth.trees < (now.seedTrees[index]?.readyAt ?? 0)) return;
     const [min, max] = TREE_REGROW_HOURS;
     const seedTrees = now.seedTrees.slice();
-    seedTrees[index] = { readyAt: now.elapsed + min + Math.random() * (max - min) };
+    seedTrees[index] = { readyAt: now.growth.trees + min + Math.random() * (max - min) };
     const found = rollTreeSeed();
     set({ seedTrees, stats: { ...now.stats, gathered: now.stats.gathered + found.amount } });
     give({ [found.item]: found.amount });
@@ -290,6 +297,7 @@ export function tickWorld(elapsed: number) {
   if (s.rocks.some(due)) set({ rocks: s.rocks.map((n) => (due(n) ? { left: ROCK_MAX, refillAt: 0 } : n)) });
   if (due(s.compost)) set({ compost: { left: compostStats(s.compostLevel).max, refillAt: 0 } });
   tickBird(elapsed);
+  maybeCelebrateOtter();
 }
 
 // ---- Birds ------------------------------------------------------------------------------------
@@ -311,8 +319,10 @@ function tickBird(elapsed: number) {
   if (s.birdBusy || s.screen !== 'playing' || !s.arrived || !s.tutorial.done || s.inside || s.sleep) return;
   // A visit cut short by a reload carries on; otherwise a new bird comes once it's due, in daylight.
   const visiting = s.bird.leaveAt > elapsed;
-  const daylight = s.hour >= BIRDS.dayFrom && s.hour < BIRDS.dayTo;
-  if (!visiting && !(elapsed >= s.bird.nextAt && daylight)) return;
+  // Daylight follows the season's day length, within the birds' usual hours.
+  const sun = daylight(s.day, s.hour);
+  const isDay = s.hour >= Math.max(BIRDS.dayFrom, sun.sunrise + 0.5) && s.hour < Math.min(BIRDS.dayTo, sun.sunset - 0.5);
+  if (!visiting && !(elapsed >= s.bird.nextAt && isDay)) return;
   if (!engine.birdArrive()) return;
   set({ birdHere: true, bird: { ...s.bird, leaveAt: visiting ? s.bird.leaveAt : elapsed + BIRDS.stayHours } });
   toast(t('A bird has landed near the cabin. It looks hungry: feed it a seed.'));
@@ -462,23 +472,24 @@ export function feedOtter(seedId: ItemId) {
   const s = get();
   const engine = s.engine;
   if (!engine) return;
+  const name = s.otter.name;
   if (s.otterBusy) {
-    toast(t('The otter is off diving. It’ll be back soon.'));
+    toast(t('{name} is off diving. They’ll be back soon.', { name }));
     return;
   }
   if (!seedId.startsWith('seed:') || !spend({ [seedId]: 1 })) return;
   const before = s.otter.feeds;
   const feeds = before + 1;
-  set({ otter: { feeds } });
+  set({ otter: { ...s.otter, feeds } });
   if (!isFriend(feeds)) {
     const left = FRIEND_FEEDS - feeds;
-    toast(t('The otter munches the seed happily. {n} more and it’ll trust you.', { n: left }), 'good');
+    toast(t('{name} munches the seed happily. {n} more and they’ll trust you.', { name, n: left }), 'good');
   } else {
     if (!isFriend(before)) {
       engine.setOtterFriend(true);
-      toast(t('The otter is your friend! It’ll follow you now, and dive for treasures when you feed it.'), 'rare');
+      toast(t('{name} is your friend! They’ll follow you now, and dive for treasures when you feed them.', { name }), 'rare');
     } else if (otterLevel(feeds) > otterLevel(before)) {
-      toast(t('Your otter is now your {level}: it finds rarer things!', { level: t(OTTER_LEVELS[otterLevel(feeds) - 1].name).toLowerCase() }), 'rare');
+      toast(t('{name} is now your {level}: they find rarer things!', { name, level: t(OTTER_LEVELS[otterLevel(feeds) - 1].name).toLowerCase() }), 'rare');
     }
     set({ otterBusy: true, panel: null });
     engine.otterFetch(onOtterFind);
@@ -494,11 +505,62 @@ function onOtterFind() {
   give({ [c.item]: c.amount });
   set({ otterBusy: false });
   const name = itemDef(c.item).name;
+  const otter = s.otter.name;
   toast(
-    c.rarity === 'rare' ? t('The otter found something special: {name}!', { name }) : t('The otter brought you {n} × {name}.', { n: c.amount, name }),
+    c.rarity === 'rare'
+      ? t('{otter} found something special: {name}!', { otter, name })
+      : t('{otter} brought you {n} × {name}.', { otter, n: c.amount, name }),
     c.rarity === 'rare' ? 'rare' : 'good',
   );
   requestSave(4000);
+}
+
+/**
+ * The first time the otter is the player's best friend (and right there with them, outdoors), it
+ * celebrates: hearts pop above it, it hops about, and it asks for a new name. Plays once per game,
+ * older saves already at full hearts included. Checked as the clock moves.
+ */
+function maybeCelebrateOtter() {
+  const s = get();
+  const engine = s.engine;
+  if (!engine || s.screen !== 'playing' || !s.arrived || s.inside || s.otterBusy || s.sleep || s.panel || s.fishing) return;
+  if (s.otter.celebrated || !isBestFriend(s.otter.feeds) || !engine.otterNearPlayer()) return;
+  set({ otter: { ...s.otter, celebrated: true }, otterCheer: performance.now() });
+  engine.otterCelebrate();
+  toast(t('{name} is your best friend now!', { name: s.otter.name }), 'rare');
+  // Let the hearts and the happy hop play, then ask about a new name. If something else is open by
+  // then, the offer waits in the otter's panel (Rename is always there once you're best friends).
+  setTimeout(() => {
+    const now = get();
+    if (now.screen === 'playing' && !now.panel && !now.sleep) set({ panel: 'otterName', renameOffer: true });
+  }, 1800);
+  requestSave();
+}
+
+/** Opens the name panel (from the otter's panel). Renaming unlocks at best friend, and stays open any time after. */
+export function openOtterName() {
+  if (!isBestFriend(get().otter.feeds)) return;
+  set({ panel: 'otterName', renameOffer: false });
+}
+
+/** Gives the otter a new name; returns false if it isn't valid. */
+export function renameOtter(raw: string) {
+  const s = get();
+  const { name, problem } = checkOtterName(raw);
+  if (problem || !isBestFriend(s.otter.feeds)) return false;
+  const changed = name !== s.otter.name;
+  set({ otter: { ...s.otter, name }, panel: 'otter', renameOffer: false, otterCheer: changed ? performance.now() : s.otterCheer });
+  if (changed) {
+    s.engine?.otterCelebrate();
+    toast(t('Say hello to {name}!', { name }), 'good');
+  }
+  requestSave();
+  return true;
+}
+
+/** Back to the otter's first name. */
+export function resetOtterName() {
+  return renameOtter(OTTER_DEFAULT_NAME);
 }
 
 // ---- Plants -----------------------------------------------------------------------------------
@@ -524,7 +586,7 @@ export function plant(itemId: ItemId) {
   const pot = {
     id: s.nextPotId,
     species,
-    plantedAt: s.elapsed,
+    plantedAt: s.growth.pots,
     hours: sp.hours * (kind === 'seed' ? SEED_FACTOR : 1),
     from: kind,
   };
@@ -540,7 +602,7 @@ export function plant(itemId: ItemId) {
 function takeMaturePot(potId: number) {
   const s = get();
   const pot = s.pots.find((p) => p.id === potId);
-  if (!pot || potStage(pot, s.elapsed) !== 3) return null;
+  if (!pot || potStage(pot, s.growth.pots) !== 3) return null;
   return pot;
 }
 
@@ -560,7 +622,7 @@ export function takeCuttings(potId: number) {
   if (!pot) return;
   const sp = SPECIES[pot.species];
   set((s) => ({
-    pots: s.pots.map((p) => (p.id === potId ? { ...p, plantedAt: s.elapsed - p.hours * 0.55 } : p)),
+    pots: s.pots.map((p) => (p.id === potId ? { ...p, plantedAt: s.growth.pots - p.hours * 0.55 } : p)),
     stats: { ...s.stats, propagated: s.stats.propagated + 1 },
   }));
   give({ [`cutting:${pot.species}`]: sp.cuttings });
@@ -659,7 +721,7 @@ export function plantBed(index: number, seedId: ItemId) {
     toast(t('Sowing needs {cost} more.', { cost: formatCost(missingFor(cost)) }), 'warn');
     return;
   }
-  const bed: Bed = { species, plantedAt: s.elapsed, hours: bedSeedHours(species) };
+  const bed: Bed = { species, plantedAt: s.growth.beds, hours: bedSeedHours(species) };
   set((st) => {
     const beds = st.field.beds.slice();
     beds[index] = bed;
@@ -673,7 +735,7 @@ export function plantBed(index: number, seedId: ItemId) {
 export function harvestBed(index: number) {
   const s = get();
   const bed = s.field.beds[index];
-  if (!bed || potStage(bed, s.elapsed) !== 3) return;
+  if (!bed || potStage(bed, s.growth.beds) !== 3) return;
   const n = SPECIES[bed.species].fieldSeeds;
   set((st) => {
     const beds = st.field.beds.slice();
@@ -688,7 +750,7 @@ export function harvestBed(index: number) {
 /** Beds whose seeds are ready to harvest. */
 export const readyBeds = () => {
   const s = get();
-  return s.field.beds.filter((b) => b && potStage(b, s.elapsed) === 3).length;
+  return s.field.beds.filter((b) => b && potStage(b, s.growth.beds) === 3).length;
 };
 
 // ---- Cabin ------------------------------------------------------------------------------------
@@ -738,7 +800,7 @@ export function currentGoal(): string | null {
     }
     return s.build.phase === 'plot' ? t('You have the materials: click “Build cabin” at the plot.') : t('Keep building your cabin.');
   }
-  if (s.pots.some((p) => potStage(p, s.elapsed) === 3)) return t('A plant is ready! Put it in your bag, or take cuttings, at the potting table.');
+  if (s.pots.some((p) => potStage(p, s.growth.pots) === 3)) return t('A plant is ready! Put it in your bag, or take cuttings, at the potting table.');
   if (readyBeds()) return t('Seeds are ready in the garden field.');
   if (s.field.level === 0) return t('Build a garden field in front of your cabin to grow more seeds.');
   const insideSlots = DECOR_SLOTS.map((d, i) => (d.interior ? i : -1)).filter((i) => i >= 0);

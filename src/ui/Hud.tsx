@@ -2,18 +2,20 @@
 
 import { Fragment, useEffect, useState } from 'react';
 import { useGame } from '@/game/store';
-import { seasonOf } from '@/config/calendar';
+import { SeasonLabel, SeasonNotice } from './SeasonHud';
+import { isNightAt } from '@/config/seasons';
 import { TOOLS, TOOL_IDS } from '@/game/tools';
 import { openPanel, selectTool, stopFishing } from '@/game/actions';
 import { Settings } from './Settings';
 import { BuildPrompt } from './BuildPrompt';
-import { Coach, FishingGame, NewerSaveNotice, ResourceBar, TaskBar, Toasts, ToolBar, WorldMarkers } from './GameHud';
+import { Coach, FishingGame, NewerSaveNotice, OtterHearts, ResourceBar, TaskBar, Toasts, ToolBar, WorldMarkers } from './GameHud';
 import { InventoryPanel } from './panels/InventoryPanel';
 import { PlantsPanel } from './panels/PlantsPanel';
 import { WorkbenchPanel } from './panels/WorkbenchPanel';
 import { DeliveryPanel } from './panels/DeliveryPanel';
 import { PlacePanel } from './panels/PlacePanel';
 import { OtterPanel } from './panels/OtterPanel';
+import { OtterNamePanel } from './panels/OtterNamePanel';
 import { BirdPanel } from './panels/BirdPanel';
 import { BedPanel, SleepOverlay } from './panels/BedPanel';
 import { FieldPanel } from './panels/FieldPanel';
@@ -31,7 +33,6 @@ function formatHour(h: number) {
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
-const isNight = (h: number) => h < 6 || h >= 19;
 
 /** I: inventory, P: plants, 1–3: tools, H: hide the UI, Esc: stop fishing. Off while typing or a dialog is open. */
 function useHotkeys(enabled: boolean) {
@@ -73,6 +74,8 @@ function Panels() {
       return <PlacePanel />;
     case 'otter':
       return <OtterPanel />;
+    case 'otterName':
+      return <OtterNamePanel />;
     case 'bird':
       return <BirdPanel />;
     case 'bed':
@@ -193,6 +196,7 @@ export function Hud() {
       {playing && arrived && (
         <>
           <WorldMarkers />
+          <OtterHearts />
           <TaskBar />
         </>
       )}
@@ -203,11 +207,9 @@ export function Hud() {
         <div className={styles.topLeftStack}>
           <div className={`${styles.panel} ${styles.topLeft}`} aria-label={t('Calendar')}>
             <span className={styles.clock} aria-label={`Time ${formatHour(hour)}`}>
-              <ItemIcon icon={isNight(hour) ? 'moon' : 'sun'} /> {formatHour(hour)}
+              <ItemIcon icon={isNightAt(day, hour) ? 'moon' : 'sun'} /> {formatHour(hour)}
             </span>
-            <span className={styles.calendar}>
-              {t('{season} · Day {day}', { season: t(seasonOf(day)), day })}
-            </span>
+            <SeasonLabel day={day} />
           </div>
           {arrived && <ResourceBar />}
           <Toasts />
@@ -215,6 +217,7 @@ export function Hud() {
       )}
       {/* Centred on the page (bottom on phones), above the notifications. */}
       {playing && <NewerSaveNotice />}
+      {playing && arrived && <SeasonNotice day={day} />}
 
       {playing && arrived && (
         <>

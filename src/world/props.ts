@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { WORLD, type Placement, type ScatterRule, type WorldConfig } from '@/config/world';
 import { MODELS, type ModelDef, type ModelKey } from '@/voxel/models';
-import { meshModel } from '@/voxel/greedyMesh';
+import { greedyMesh, PROP_VOXEL, type VoxelSource } from '@/voxel/greedyMesh';
+import { CANOPY_COLORS, Surf, surfaceClass } from '@/voxel/surfaces';
+import type { VoxelModel } from '@/voxel/VoxelModel';
 import { hash3, makeRng, type Rng } from '@/voxel/rng';
 import { Mat, roadDist, type Terrain } from './terrain';
-import { ARRIVAL, DECOR_SLOTS, GROUND_LANTERNS, STATIONS } from '@/config/stations';
+import { ARRIVAL, DECOR_SLOTS, GROUND_LANTERNS, STATIONS, type StationDef } from '@/config/stations';
 import type { FarTerrain } from './farTerrain';
 import { CABIN } from '@/config/cabin';
 
@@ -39,12 +41,23 @@ export class Ground {
  * Generates every model variant once, greedy-meshes it, and draws all placements of that
  * variant through a single InstancedMesh.
  */
+export interface PropMaterials {
+  /** Season-aware scenery material. */
+  scenery: THREE.Material;
+  /** Broadleaf canopies: the same, plus leaves that thin out and fall. */
+  canopy: THREE.Material;
+  /** Shadow pass for the canopies, so bare trees cast bare shadows. */
+  canopyDepth: THREE.Material;
+}
+
 export class Props {
   readonly group = new THREE.Group();
   readonly instances: PropInstance[] = [];
   readonly meshes = new Map<string, THREE.InstancedMesh>();
+  /** Broadleaf canopies: centre, height and radius, for falling leaves. */
+  readonly canopies: { x: number; y: number; z: number; r: number }[] = [];
 
-  constructor(ground: Ground, material: THREE.Material, cfg: WorldConfig = WORLD) {
+  constructor(ground: Ground, materials: PropMaterials, cfg: WorldConfig = WORLD) {
     const terrain = ground.terrain;
     const rng = makeRng(cfg.seed);
     // Structures claim their footprint first; nothing else may overlap them.
@@ -58,13 +71,17 @@ export class Props {
         Math.hypot(Math.max(0, k.minX - x, x - k.maxX), Math.max(0, k.minZ - z, z - k.maxZ)),
     });
     // Stations, plant slots and the taxi drop-off get room to stand and walk around.
+    const outdoor = STATIONS.filter((s) => s.area !== 'inside' && s.kind !== 'fishing' && s.kind !== 'door');
+    // A station's ground and the spot where the player stands beside it.
+    const stationClear = (s: { kind: StationDef['kind']; x: number; z: number; spot: [number, number] }) => [
+      // Seed trees are broadleaf placements themselves: only the spot beside the trunk is kept clear.
+      ...(s.kind === 'tree' ? [] : [{ x: s.x, z: s.z, r: s.kind === 'field' ? 1.6 : 1.0 }]),
+      { x: s.spot[0], z: s.spot[1], r: 0.5, except: s.kind === 'tree' ? ('broadleaf' as ModelKey) : undefined },
+    ];
     const spots = [
-      // Outdoor stations only (the bridge and cabin door are part of their structures).
-      ...STATIONS.filter((s) => s.area !== 'inside' && s.kind !== 'fishing' && s.kind !== 'door').flatMap((s) => [
-        // Seed trees are broadleaf placements themselves: only the spot beside the trunk is kept clear.
-        ...(s.kind === 'tree' ? [] : [{ x: s.x, z: s.z, r: s.kind === 'field' ? 1.6 : 1.0 }]),
-        { x: s.spot[0], z: s.spot[1], r: 0.5, except: s.kind === 'tree' ? ('broadleaf' as ModelKey) : undefined },
-      ]),
+      // Outdoor stations only (the bridge and cabin door are part of their structures). A station that
+      // moved keeps its old site clear here, so the random layout below comes out exactly as before.
+      ...outdoor.flatMap((s) => stationClear(s.laidOutAt ? { ...s, ...s.laidOutAt } : s)),
       ...DECOR_SLOTS.filter((d) => !d.interior).map((d) => ({ x: d.x, z: d.z, r: 0.45 })),
       ...GROUND_LANTERNS.map((l) => ({ x: l.x, z: l.z, r: 0.35 })),
       { x: ARRIVAL.spawn.x, z: ARRIVAL.spawn.z, r: 1.2 },
@@ -92,10 +109,18 @@ export class Props {
 
     // Assign variants and group by mesh.
     const byKey = new Map<string, PropInstance[]>();
+    // At a moved station's new site, scenery in its way is left out (after the random draws, so
+    // nothing else changes).
+    const moved = outdoor.filter((s) => s.laidOutAt).flatMap(stationClear);
+    const inTheWay = (p: Placement) => {
+      const def = MODELS[p.model] as ModelDef;
+      return !def.structure && moved.some((c) => Math.hypot(p.x - c.x, p.z - c.z) - c.r < def.clearance + 0.15);
+    };
     placed.forEach((p, id) => {
       const def: ModelDef = MODELS[p.model];
       const variant = p.variant ?? Math.floor(rng() * def.variants);
       const rot = p.rot ?? Math.floor(rng() * 4);
+      if (inTheWay(p)) return;
       const y = p.model === 'bridge' ? this.bridgeY(terrain, p) : ground.heightAt(p.x, p.z) + (p.lift ?? 0);
       const inst: PropInstance = { id, model: p.model, variant, x: p.x, y, z: p.z, rot, slot: 0 };
       const key = `${p.model}:${variant}`;
@@ -113,20 +138,36 @@ export class Props {
     for (const [key, list] of byKey) {
       const [model, v] = key.split(':') as [ModelKey, string];
       const def: ModelDef = MODELS[model];
-      const geo = meshModel(def.factory(makeRng(cfg.seed * 977 + hashKey(model) * 31 + Number(v))), def.voxelSize);
-      const mesh = new THREE.InstancedMesh(geo, material, list.length);
-      list.forEach((inst, i) => {
-        q.setFromAxisAngle(up, (inst.rot * Math.PI) / 2);
-        m.compose(new THREE.Vector3(inst.x, inst.y, inst.z), q, one);
-        mesh.setMatrixAt(i, m);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.computeBoundingSphere();
-      mesh.castShadow = def.castShadow;
-      mesh.receiveShadow = true;
-      mesh.name = key;
-      this.meshes.set(key, mesh);
-      this.group.add(mesh);
+      const vm = def.factory(makeRng(cfg.seed * 977 + hashKey(model) * 31 + Number(v)));
+      const vs = def.voxelSize ?? PROP_VOXEL;
+      // Broadleaf trees mesh their canopy apart from the wood, so the leaves can turn and fall.
+      const parts: [string, THREE.BufferGeometry, THREE.Material][] =
+        model === 'broadleaf'
+          ? [
+              [key, meshPart(vm, vs, (c) => !CANOPY_COLORS.has(c)), materials.scenery],
+              [`${key}:canopy`, meshPart(vm, vs, (c) => CANOPY_COLORS.has(c)), materials.canopy],
+            ]
+          : [[key, meshPart(vm, vs, undefined, model === 'bush' ? shrubClass : surfaceClass), materials.scenery]];
+      if (model === 'broadleaf') {
+        const g = vm.grid;
+        for (const inst of list) this.canopies.push({ x: inst.x, y: inst.y + g.sy * vs * 0.75, z: inst.z, r: g.sx * vs * 0.3 });
+      }
+      for (const [name, geo, material] of parts) {
+        const mesh = new THREE.InstancedMesh(geo, material, list.length);
+        list.forEach((inst, i) => {
+          q.setFromAxisAngle(up, (inst.rot * Math.PI) / 2);
+          m.compose(new THREE.Vector3(inst.x, inst.y, inst.z), q, one);
+          mesh.setMatrixAt(i, m);
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.computeBoundingSphere();
+        mesh.castShadow = def.castShadow;
+        mesh.receiveShadow = true;
+        if (material === materials.canopy) mesh.customDepthMaterial = materials.canopyDepth;
+        mesh.name = name;
+        this.meshes.set(name, mesh);
+        this.group.add(mesh);
+      }
     }
   }
 
@@ -135,6 +176,32 @@ export class Props {
     return Math.max(terrain.heightAt(p.x - 1.5, p.z), terrain.heightAt(p.x + 1.5, p.z)) - 1 / 16 + (p.lift ?? 0);
   }
 }
+
+/** Greedy-meshes the voxels of a model whose colour passes `keep` (all of them by default), tagged by surface kind. */
+function meshPart(model: VoxelModel, voxelSize: number, keep?: (color: number) => boolean, classify = surfaceClass) {
+  const g = model.grid;
+  const src: VoxelSource = keep
+    ? {
+        get: (x, y, z) => {
+          const c = g.get(x, y, z);
+          return c && keep(c & 0xffffff) ? c : 0;
+        },
+      }
+    : g;
+  return greedyMesh(src, {
+    min: [0, 0, 0],
+    max: [g.sx, g.sy, g.sz],
+    voxelSize,
+    offset: [-model.pivot.x * voxelSize, -model.pivot.y * voxelSize, -model.pivot.z * voxelSize],
+    classify,
+  });
+}
+
+/** Bushes borrow the broadleaf's light leaf colour for their tops; they turn as shrubs, not as tree canopies. */
+const shrubClass = (c: number) => {
+  const k = surfaceClass(c);
+  return k === Surf.Leaf ? Surf.Shrub : k;
+};
 
 function hashKey(s: string) {
   let h = 0;

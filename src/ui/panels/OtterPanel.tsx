@@ -4,8 +4,8 @@ import { t } from '@/i18n';
 
 import { useGame } from '@/game/store';
 import { itemDef, parsePlantItem, type ItemId } from '@/game/items';
-import { FRIEND_FEEDS, OTTER_LEVELS, isFriend, nextLevelAt, otterLevel } from '@/game/otter';
-import { feedOtter } from '@/game/actions';
+import { FRIEND_FEEDS, OTTER_LEVELS, isBestFriend, isFriend, nextLevelAt, otterDisplayName, otterLevel } from '@/game/otter';
+import { feedOtter, openOtterName } from '@/game/actions';
 import { Dialog } from '../Dialog';
 import { ItemIcon } from '../ItemIcon';
 import ui from '../ui.module.css';
@@ -13,6 +13,8 @@ import ui from '../ui.module.css';
 /** Friendship hearts, the seeds you can feed, and what the otter is up to. */
 export function OtterPanel() {
   const feeds = useGame((s) => s.otter.feeds);
+  const name = useGame((s) => s.otter.name);
+  const best = isBestFriend(feeds);
   const busy = useGame((s) => s.otterBusy);
   const inventory = useGame((s) => s.inventory);
   const friend = isFriend(feeds);
@@ -23,7 +25,7 @@ export function OtterPanel() {
   const filled = friend ? level : feeds;
 
   return (
-    <Dialog title={friend ? t('Your otter friend') : t('River otter')} onClose={() => useGame.setState({ panel: null })}>
+    <Dialog title={otterDisplayName(name)} onClose={() => useGame.setState({ panel: null })}>
       <div className={ui.spread}>
         <span className={ui.row} aria-label={t('{n} of {total} hearts', { n: filled, total: hearts })}>
           {Array.from({ length: hearts }, (_, i) => (
@@ -36,8 +38,8 @@ export function OtterPanel() {
       </div>
       <p className={ui.p}>
         {friend
-          ? t('Feed it a seed and it dives into the river to bring you something back. The closer you are, the rarer its finds.')
-          : t('This otter watches you from the riverbank. Feed it seeds to win its trust: {n} more to go.', { n: FRIEND_FEEDS - feeds })}
+          ? t('Feed {name} a seed and they dive into the river to bring you something back. The closer you are, the rarer their finds.', { name })
+          : t('{name} watches you from the riverbank. Feed them seeds to win their trust: {n} more to go.', { name, n: FRIEND_FEEDS - feeds })}
       </p>
       <p className={ui.note}>
         {t('Seeds fed: {n}', { n: feeds })}
@@ -48,7 +50,7 @@ export function OtterPanel() {
           {t('Diving for treasure…')}
         </p>
       ) : seeds.length === 0 ? (
-        <p className={ui.p}>{t('You have no seeds. Seeds turn up in bottles while fishing, and your otter friend finds them too.')}</p>
+        <p className={ui.p}>{t('You have no seeds. Seeds turn up in bottles while fishing, and {name} finds them too.', { name })}</p>
       ) : (
         <ul className={ui.list}>
           {seeds.map((id) => (
@@ -63,6 +65,18 @@ export function OtterPanel() {
           ))}
         </ul>
       )}
+      <div className={ui.spread}>
+        <span className={ui.note}>{best ? t('You’re best friends: rename them any time.') : t('Become best friends to rename.')}</span>
+        <button
+          className={ui.text}
+          onClick={openOtterName}
+          disabled={!best}
+          aria-disabled={!best}
+          title={best ? undefined : t('Become best friends to rename.')}
+        >
+          {t('Rename')}
+        </button>
+      </div>
     </Dialog>
   );
 }

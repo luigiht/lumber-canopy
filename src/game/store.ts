@@ -3,7 +3,9 @@ import type { Engine } from '@/engine/Engine';
 import type { Account } from '@/services/account';
 import type { SpeciesId, Pot } from './plants';
 import type { ToolId } from './tools';
-import { newGameState, type BirdSave, type FieldSave, type NodeState, type Stats, type SaveState } from './save';
+import { newGameState, type BirdSave, type FieldSave, type GrowthClocks, type NodeState, type Stats, type SaveState } from './save';
+import type { WeatherKind } from '@/config/seasons';
+import type { OtterSave } from './otter';
 
 export interface BuildState {
   phase: 'plot' | 'building' | 'done';
@@ -41,6 +43,7 @@ export type Panel =
   | 'delivery'
   | 'place'
   | 'otter'
+  | 'otterName'
   | 'bird'
   | 'bed'
   | 'field'
@@ -75,12 +78,21 @@ export interface Progress {
   compost: NodeState;
   compostLevel: number;
   seedTrees: { readyAt: number }[];
+  growth: GrowthClocks;
   field: FieldSave;
   arrived: boolean;
   tutorial: { done: boolean; step: number };
   stats: Stats;
-  otter: { feeds: number };
+  otter: OtterSave;
   bird: BirdSave;
+}
+
+/** Player preferences kept in this browser (see game/prefs.ts). */
+export interface Prefs {
+  /** Fewer weather particles and no lightning flashes. */
+  reducedWeather: boolean;
+  /** Sound volume, 0..1. */
+  volume: number;
 }
 
 export interface Display {
@@ -124,6 +136,10 @@ interface GameState extends Progress {
   placeSlot: number | null;
   /** The otter is off diving for a find. */
   otterBusy: boolean;
+  /** performance.now() when the otter last celebrated (hearts pop above it). */
+  otterCheer: number;
+  /** The name panel opened from the best-friend celebration (asks first, then shows the form). */
+  renameOffer: boolean;
   /** A bird is perched near the cabin. */
   birdHere: boolean;
   /** The bird has been fed and is off fetching a gift. */
@@ -133,6 +149,9 @@ interface GameState extends Progress {
   toasts: Toast[];
   fishing: FishingState | null;
   display: Display;
+  prefs: Prefs;
+  /** The weather right now (mirrors the engine, for the HUD). */
+  weather: WeatherKind;
 }
 
 export const SPEEDS = [
@@ -143,9 +162,9 @@ export const SPEEDS = [
 ] as const;
 
 export function progressOf(save: SaveState): Progress {
-  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, field, arrived, tutorial, stats, otter, bird } =
+  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, arrived, tutorial, stats, otter, bird } =
     save;
-  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, field, arrived, tutorial, stats, otter, bird };
+  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, arrived, tutorial, stats, otter, bird };
 }
 
 export const useGame = create<GameState>(() => ({
@@ -183,10 +202,14 @@ export const useGame = create<GameState>(() => ({
   floor: 0,
   placeSlot: null,
   otterBusy: false,
+  otterCheer: 0,
+  renameOffer: false,
   birdHere: false,
   birdBusy: false,
   sleep: null,
   toasts: [],
   fishing: null,
   display: { brightness: 1, textScale: 1 },
+  prefs: { reducedWeather: false, volume: 0.7 },
+  weather: 'clear',
 }));

@@ -112,6 +112,34 @@ The character carries a hammer, rod or pickaxe; the original axe was removed.
 
 **Why:** toon shading lights back faces partly, so shadow acne showed up as small triangles along the meshes. Those faces are already in the darkest band, so nothing is lost.
 
+## Seasons and weather
+
+### Season colours come from a shader, not new models
+
+**Decision:** voxel colours stay as modelled. The mesher tags each face with a surface kind (`aSurf`: grass, leaf, pine, shrub, flower, window glass), and a shared shader patch (`src/engine/seasonLook.ts`) recolours each kind per season, adds flowers, fallen leaves and blossom by hashing the voxel cell, and puts snow on every top face. Broadleaf canopies are meshed apart from their wood, so leaves can drop out voxel by voxel; hidden twigs inside the canopy form the bare winter tree.
+
+**Why:** the brief asked for palettes over new models, and one set of uniforms recolours the whole valley each frame with no re-meshing.
+
+**Implication:** a new outdoor palette colour that should change with the seasons needs an entry in `src/voxel/surfaces.ts`. Characters, animals and the interior use the plain material and never take snow.
+
+### Growth runs on season-paced clocks
+
+**Decision:** pots, garden beds and seed trees measure time on their own clocks (`growth` in the save), which move with the in-game clock times the season's rate.
+
+**Why:** growth was "elapsed hours since planting", so a rate that changes mid-growth needed a clock that keeps count rather than one timestamp. Older saves start their clocks at their elapsed hours, so nothing in progress jumps.
+
+### What the brief asked for that the game doesn't have
+
+**Decision:** the brief's Cozy meter, seasonal shop items, a journal, watering, window light for displayed plants and a fire you light were not built. The nearest real systems took their place: growth speed for the potting table and beds, rain as watering for the beds, seed trees for "tree regrowth", and frost and raindrops on the inside of the windows for weather seen from indoors (the outdoors isn't drawn while you're inside).
+
+**Why:** each needs a system of its own first; agreed with the user before building.
+
+### Weather sounds are synthesised
+
+**Decision:** rain, the roof patter, wind and thunder are made with the Web Audio API from noise (`src/engine/Ambience.ts`). There were no sounds in the game before.
+
+**Why:** no sound files to source or license, tiny to ship, and the layers crossfade directly from the weather's values.
+
 ## Interface
 
 ### Pixel-art icons as text grids

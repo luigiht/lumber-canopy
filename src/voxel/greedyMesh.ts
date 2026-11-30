@@ -20,6 +20,11 @@ export interface MeshOptions {
   skipFaces?: Partial<Record<FaceDir, boolean>>;
   /** Multiply colour per face direction for a crisp, hand-shaded look. */
   faceShade?: Partial<Record<FaceDir, number>>;
+  /**
+   * Surface kind per colour (see `surfaceClass` in voxel/surfaces.ts), written to the `aSurf`
+   * attribute so season-aware materials can recolour grass, leaves and pines. Omitted: all 0.
+   */
+  classify?: (color: number) => number;
 }
 
 export type FaceDir = 'px' | 'nx' | 'py' | 'ny' | 'pz' | 'nz';
@@ -57,6 +62,8 @@ export function greedyMesh(src: VoxelSource, opts: MeshOptions): THREE.BufferGeo
   const normals: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
+  const surf: number[] = [];
+  const classify = opts.classify;
 
   const pos = [0, 0, 0];
   const nb = [0, 0, 0];
@@ -131,7 +138,9 @@ export function greedyMesh(src: VoxelSource, opts: MeshOptions): THREE.BufferGeo
             const [r, g, bl] = toLinear(c & 0xffffff);
             const nrm = [0, 0, 0];
             nrm[d] = dir;
+            const kind = classify ? classify(c & 0xffffff) : 0;
             for (const cr of corners) {
+              surf.push(kind);
               positions.push(cr[0] * s + off[0], cr[1] * s + off[1], cr[2] * s + off[2]);
               normals.push(nrm[0], nrm[1], nrm[2]);
               colors.push(r * faceShade, g * faceShade, bl * faceShade);
@@ -152,6 +161,7 @@ export function greedyMesh(src: VoxelSource, opts: MeshOptions): THREE.BufferGeo
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setAttribute('aSurf', new THREE.Float32BufferAttribute(surf, 1));
   geo.setIndex(positions.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(indices, 1) : new THREE.Uint16BufferAttribute(indices, 1));
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
@@ -162,9 +172,10 @@ export function greedyMesh(src: VoxelSource, opts: MeshOptions): THREE.BufferGeo
 export const PROP_VOXEL = 1 / 16;
 
 /** Meshes a whole model with its pivot at the origin. */
-export function meshModel(model: VoxelModel, voxelSize = PROP_VOXEL): THREE.BufferGeometry {
+export function meshModel(model: VoxelModel, voxelSize = PROP_VOXEL, classify?: (color: number) => number): THREE.BufferGeometry {
   const g = model.grid;
   return greedyMesh(g, {
+    classify,
     min: [0, 0, 0],
     max: [g.sx, g.sy, g.sz],
     voxelSize,

@@ -16,7 +16,18 @@ export class Water {
     uSky: { value: new THREE.Color(P.waterSky) },
     /** Where each fall lands (x, y, z) and its half width (w), for churning foam on the pool. */
     uFalls: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+    /** Flow time: advances faster in spring and slower in winter, so ripples and falls change pace smoothly. */
+    uFlowT: { value: 0 },
+    /** Season colour multiplier (1 = the palette's own blue). */
+    uTint: { value: new THREE.Vector3(1, 1, 1) },
+    /** Winter ice: frozen edges (the centre keeps flowing) and iced columns on the falls, 0..1. */
+    uIce: { value: 0 },
+    /** Distance from the stream's centre line in half-widths, per terrain column; and where the map sits. */
+    uStream: { value: null as THREE.DataTexture | null },
+    uStreamMap: { value: new THREE.Vector3() },
   };
+  private flow = 1;
+  private ice = 0;
   private readonly splash: Splash;
   private readonly mist: FallMist;
 
@@ -29,6 +40,16 @@ export class Water {
       falls.push({ base: new THREE.Vector3(terrain.streamXAt(z), steps[s + 1].level, z), top: steps[s].level, halfWidth });
     }
     falls.slice(0, 2).forEach((f, i) => this.uniforms.uFalls.value[i].set(f.base.x, f.base.y, f.base.z, f.halfWidth));
+
+    // How far each terrain column is from the centre line, for the ice creeping in from the banks.
+    const n = terrain.cols;
+    const dist = new Float32Array(n * n);
+    for (let i = 0; i < n * n; i++) dist[i] = Math.min(4, terrain.streamDist[i] / halfWidth);
+    const tex = new THREE.DataTexture(dist, n, n, THREE.RedFormat, THREE.FloatType);
+    tex.minFilter = tex.magFilter = THREE.NearestFilter;
+    tex.needsUpdate = true;
+    this.uniforms.uStream.value = tex;
+    this.uniforms.uStreamMap.value.set(-terrain.cfg.size / 2, -terrain.cfg.size / 2, terrain.cfg.size);
 
     const material = toonMaterial();
     material.onBeforeCompile = (shader) => {
@@ -47,6 +68,11 @@ uniform float uTime;
 uniform vec3 uFoam;
 uniform vec3 uSky;
 uniform vec4 uFalls[2];
+uniform float uFlowT;
+uniform vec3 uTint;
+uniform float uIce;
+uniform sampler2D uStream;
+uniform vec3 uStreamMap;
 varying vec3 vWPos;
 varying vec3 vWNrm;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }`,
@@ -59,9 +85,9 @@ float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); 
   vec3 col = diffuseColor.rgb;
   // Top: bands drifting downstream (+z) plus twinkling highlight voxels.
   vec2 cell = floor(vWPos.xz * 16.0);
-  float band = sin((cell.y / 16.0 - uTime * 0.9) * 7.0 + sin(cell.x / 16.0 * 3.1) * 1.6);
+  float band = sin((cell.y / 16.0 - uFlowT * 0.9) * 7.0 + sin(cell.x / 16.0 * 3.1) * 1.6);
   col *= mix(1.0, 1.0 + 0.18 * step(0.35, band), top);
-  float tw = h21(cell + floor(uTime * 3.0) * 0.37);
+  float tw = h21(cell + floor(uFlowT * 3.0) * 0.37);
   col = mix(col, uFoam, top * step(0.975, tw) * 0.85);
   // Churning foam on the pool below each fall: dense at the foot, bubbling and thinning downstream.
   for (int f = 0; f < 2; f++) {
@@ -70,17 +96,26 @@ float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); 
     vec2 d = vec2((vWPos.x - F.x) / (F.w + 0.4), (vWPos.z - F.z) / 1.4);
     float near = 1.0 - length(d);
     if (near <= 0.0) continue;
-    float churn = h21(cell * 0.5 + floor(uTime * 6.0 + h21(cell) * 4.0) * 0.61);
+    float churn = h21(cell * 0.5 + floor(uFlowT * 6.0 + h21(cell) * 4.0) * 0.61);
     col = mix(col, uFoam, top * step(1.0 - near * 0.9, churn));
     col = mix(col, uSky, top * (1.0 - step(1.0 - near * 0.9, churn)) * near * 0.5);
   }
   // Sides: streaks falling at each column's own speed, bright dashes and darker gaps.
   float sx = floor((vWPos.x + vWPos.z) * 16.0);
   float speed = 1.4 + h21(vec2(sx, 3.0)) * 1.6;
-  vec2 sc = vec2(sx, floor((vWPos.y + uTime * speed) * 12.0));
+  vec2 sc = vec2(sx, floor((vWPos.y + uFlowT * speed) * 12.0));
   float s = h21(sc);
   col = mix(col, uFoam, (1.0 - top) * step(0.74, s) * 0.8);
   col *= mix(1.0, 0.82, (1.0 - top) * step(s, 0.1));
+  col *= uTint;
+  // Ice: the banks freeze inwards while the centre keeps flowing, and some columns of the falls freeze.
+  if (uIce > 0.01) {
+    float sd = texture2D(uStream, (vWPos.xz - uStreamMap.xy) / uStreamMap.z).r;
+    float iceTop = top * step(1.0 - uIce * 0.5, sd + (h21(cell * 0.25) - 0.5) * 0.12);
+    float iceFall = (1.0 - top) * step(h21(vec2(sx, 9.0)), uIce * 0.6);
+    vec3 iceCol = mix(vec3(0.74, 0.84, 0.9), vec3(0.9, 0.94, 0.97), step(0.72, h21(cell * 0.5 + 3.0)));
+    col = mix(col, iceCol, max(iceTop, iceFall));
+  }
   diffuseColor.rgb = col;
 }`,
         );
@@ -99,8 +134,19 @@ float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); 
   /** `night` is 0 in full day, 1 at deep night: the spray and mist fade into the dark. */
   update(dt: number, time: number, night = 0) {
     this.uniforms.uTime.value = time;
-    this.splash.update(dt, night);
+    this.uniforms.uFlowT.value += dt * this.flow;
+    // Fewer droplets and less spray as the falls ice over.
+    this.splash.update(dt * this.flow, night);
+    this.splash.mesh.count = Math.round(this.splash.capacity * (1 - this.ice * 0.6));
     this.mist.update(dt, night);
+  }
+
+  /** Season look: colour multiplier, flow speed (1 = normal) and ice (0..1). */
+  setSeason(tint: THREE.Color, flow: number, ice: number) {
+    this.uniforms.uTint.value.set(tint.r, tint.g, tint.b);
+    this.flow = flow;
+    this.ice = ice;
+    this.uniforms.uIce.value = ice;
   }
 }
 
@@ -118,6 +164,9 @@ interface Fall {
 class Splash {
   readonly mesh: THREE.InstancedMesh;
   private readonly count = 240;
+  get capacity() {
+    return this.count;
+  }
   private readonly material: THREE.MeshLambertMaterial;
   private readonly pos: Float32Array;
   private readonly vel: Float32Array;

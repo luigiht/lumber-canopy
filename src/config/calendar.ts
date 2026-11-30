@@ -1,13 +1,9 @@
-/** In-game calendar. Seasons cycle in this order, each lasting `daysPerSeason` in-game days. */
+import { DAYS_PER_SEASON, SEASON_IDS } from './seasons';
+
+/** In-game calendar. Seasons cycle in this order, each lasting `daysPerSeason` in-game days (see seasons.ts). */
 export const CALENDAR = {
-  daysPerSeason: 7,
-  seasons: ['Spring', 'Summer', 'Autumn', 'Winter'] as const,
+  daysPerSeason: DAYS_PER_SEASON,
+  seasons: SEASON_IDS,
 };
 
-export type Season = (typeof CALENDAR.seasons)[number];
-
-/** Season for a 1-based day count. */
-export function seasonOf(day: number): Season {
-  const { seasons, daysPerSeason } = CALENDAR;
-  return seasons[Math.floor((day - 1) / daysPerSeason) % seasons.length];
-}
+export { seasonOf, dayInSeason, type Season } from './seasons';

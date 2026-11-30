@@ -4,6 +4,7 @@ import { FIELD } from '@/config/field';
 import { PALETTE as P } from '@/voxel/palette';
 import { VoxelGrid } from '@/voxel/VoxelModel';
 import { greedyMesh } from '@/voxel/greedyMesh';
+import { surfaceClass } from '@/voxel/surfaces';
 import { hash3, valueNoise2 } from '@/voxel/rng';
 
 export const enum Mat {
@@ -471,6 +472,7 @@ export class Terrain {
           offset: this.offset(),
           occludes: (x, y, z) => this.outsideXZ(x, y, z) || this.grid.get(x, y, z) !== 0,
           skipFaces: { ny: true },
+          classify: surfaceClass,
         });
         const mesh = new THREE.Mesh(geo, material);
         mesh.receiveShadow = true;

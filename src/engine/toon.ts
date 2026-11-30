@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { patchSeason, type SeasonPatch } from './seasonLook';
 
 let gradient: THREE.DataTexture | null = null;
 
@@ -38,9 +39,21 @@ export function patchToonShadows(shader: { fragmentShader: string }) {
   );
 }
 
-/** Cel-shaded material for voxel geometry with baked vertex colours. */
-export function toonMaterial(params: THREE.MeshToonMaterialParameters = {}) {
+/**
+ * Cel-shaded material for voxel geometry with baked vertex colours. With `season`, it also takes
+ * the season look (recoloured foliage, snow, wet surfaces): see seasonLook.ts.
+ */
+export function toonMaterial(params: THREE.MeshToonMaterialParameters = {}, season?: SeasonPatch) {
   const material = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient(), ...params });
-  material.onBeforeCompile = patchToonShadows;
+  if (!season) {
+    material.onBeforeCompile = patchToonShadows;
+    return material;
+  }
+  material.onBeforeCompile = (shader) => {
+    patchToonShadows(shader);
+    patchSeason(shader, season);
+  };
+  // The patch is one closure for every option, so tell three.js which program each needs.
+  material.customProgramCacheKey = () => `toon-season:${season.canopy ? 'canopy' : ''}:${season.surfExpr ?? ''}`;
   return material;
 }

@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+
 /** Friendship with the river otter: it grows with every seed you feed it. */
 
 export interface OtterLevel {
@@ -33,4 +35,46 @@ export function otterLevel(feeds: number) {
 /** Feeds needed for the next level, or null at the top. */
 export function nextLevelAt(feeds: number) {
   return OTTER_LEVELS.find((l) => feeds < l.feeds)?.feeds ?? null;
+}
+
+// ---- Name -------------------------------------------------------------------------------------
+
+/** The otter's name until the player gives it a new one. */
+export const OTTER_DEFAULT_NAME = 'Otis';
+export const OTTER_NAME_MAX = 16;
+
+/** Saved otter state: seeds fed, its name, and whether the best-friend celebration has played. */
+export interface OtterSave {
+  feeds: number;
+  name: string;
+  /** The best-friend celebration (with the offer to rename) has been shown. */
+  celebrated: boolean;
+}
+
+/** Full hearts: renaming unlocks here. */
+export const isBestFriend = (feeds: number) => otterLevel(feeds) === OTTER_LEVELS.length;
+
+export type NameProblem = 'empty' | 'long' | 'chars' | 'letter';
+
+/**
+ * Checks a name the player typed: trimmed (inner runs of spaces become one), 1–16 characters,
+ * only letters, numbers, spaces, apostrophes and hyphens, with at least one letter.
+ */
+export function checkOtterName(raw: string): { name: string; problem: NameProblem | null } {
+  const name = raw.trim().replace(/\s+/g, ' ').replace(/’/g, "'");
+  if (!name) return { name, problem: 'empty' };
+  if ([...name].length > OTTER_NAME_MAX) return { name, problem: 'long' };
+  if (!/^[\p{L}\p{M}\p{N}' -]+$/u.test(name)) return { name, problem: 'chars' };
+  if (!/\p{L}/u.test(name)) return { name, problem: 'letter' };
+  return { name, problem: null };
+}
+
+/** How the otter is always named: "Otis, the otter", "Pebble, the otter". */
+export const otterDisplayName = (name: string) => t('{name}, the otter', { name });
+
+/** A saved name, or the default when it's missing or no longer valid. */
+export function validOtterName(raw: unknown) {
+  if (typeof raw !== 'string') return OTTER_DEFAULT_NAME;
+  const { name, problem } = checkOtterName(raw);
+  return problem ? OTTER_DEFAULT_NAME : name;
 }

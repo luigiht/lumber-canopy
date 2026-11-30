@@ -8,6 +8,8 @@ import { SPEEDS, useGame } from './store';
 import { interact, onBuild, payStage, stopFishing, tickWorld, toast, tutorialEvent } from './actions';
 import { initSession, onArrivalDone } from './session';
 import { loadDisplay } from './display';
+import { loadPrefs } from './prefs';
+import { growthRate } from '@/config/seasons';
 import { ROCK_MAX } from './save';
 import { potStage } from './plants';
 import { fieldBeds } from '@/config/field';
@@ -20,9 +22,22 @@ export default function Game() {
     if (!el) return;
     const engine = new Engine(el, {
       onHour: (hour, day, elapsed) => {
-        useGame.setState({ hour, day, elapsed });
+        const s = useGame.getState();
+        // Growth clocks move with the in-game clock at the season's pace; rain waters the beds.
+        const dt = elapsed - s.elapsed;
+        let growth = s.growth;
+        if (s.screen === 'playing' && dt > 0 && dt <= 48) {
+          const rain = engine.weather.now.rain;
+          growth = {
+            pots: growth.pots + dt * growthRate('pots', day, hour),
+            beds: growth.beds + dt * growthRate('beds', day, hour, rain),
+            trees: growth.trees + dt * growthRate('trees', day, hour),
+          };
+        }
+        useGame.setState({ hour, day, elapsed, growth });
         tickWorld(elapsed);
       },
+      onWeather: (weather) => useGame.setState({ weather }),
       onRotate: (quarter) => useGame.setState({ quarter }),
       onBuild,
       payStage,
@@ -43,6 +58,7 @@ export default function Game() {
     engine.setIntroMode(useGame.getState().screen !== 'playing');
     useGame.setState({ engine, ready: true });
     loadDisplay();
+    loadPrefs();
     // Handy for debugging from the console.
     (window as unknown as { __engine?: Engine }).__engine = engine;
 
@@ -53,16 +69,16 @@ export default function Game() {
       engine.stations.setCompostLevel(s.compostLevel);
       engine.stations.setDecor(s.decor, s.build.phase === 'done');
       engine.interior.setDecor(s.decor);
-      engine.stations.setTablePots(s.pots.map((p) => ({ id: p.id, species: p.species, stage: potStage(p, s.elapsed) })));
+      engine.stations.setTablePots(s.pots.map((p) => ({ id: p.id, species: p.species, stage: potStage(p, s.growth.pots) })));
       engine.stations.setField(
         fieldBeds(s.field.level),
-        s.field.beds.map((b) => (b ? { species: b.species, stage: potStage(b, s.elapsed) } : null)),
+        s.field.beds.map((b) => (b ? { species: b.species, stage: potStage(b, s.growth.beds) } : null)),
       );
     };
     syncWorld();
     const unsubscribe = useGame.subscribe((s, prev) => {
       if (s.screen !== prev.screen) engine.setIntroMode(s.screen !== 'playing');
-      if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.compostLevel !== prev.compostLevel || s.elapsed !== prev.elapsed || s.build.phase !== prev.build.phase)
+      if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.compostLevel !== prev.compostLevel || s.growth !== prev.growth || s.build.phase !== prev.build.phase)
         syncWorld();
     });
 

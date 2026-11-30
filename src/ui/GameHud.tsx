@@ -6,7 +6,7 @@ import { MATERIALS, MATERIAL_IDS, parsePlantItem } from '@/game/items';
 import { TOOLS, TOOL_IDS } from '@/game/tools';
 import { DECOR_SLOTS, STATIONS } from '@/config/stations';
 import { SPECIES, potStage } from '@/game/plants';
-import { isFriend } from '@/game/otter';
+import { isFriend, otterDisplayName } from '@/game/otter';
 import {
   TUTORIAL_STEPS,
   cast,
@@ -148,19 +148,61 @@ const MARKER_ICON: Record<string, string> = {
   field: 'sprout',
 };
 
+const CHEER_MS = 2600;
+
+/** Hearts popping up over the otter when it celebrates (best friends, or a new name). */
+export function OtterHearts() {
+  const engine = useGame((s) => s.engine);
+  const cheer = useGame((s) => s.otterCheer);
+  const el = useRef<HTMLDivElement>(null);
+  const [on, setOn] = useState(false);
+
+  useEffect(() => {
+    if (!cheer || !engine) return;
+    setOn(true);
+    let raf = 0;
+    const tick = () => {
+      const p = engine.otterAnchor();
+      if (el.current) {
+        el.current.style.visibility = p ? 'visible' : 'hidden';
+        if (p) el.current.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+    const timer = setTimeout(() => setOn(false), CHEER_MS);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    };
+  }, [cheer, engine]);
+
+  if (!on) return null;
+  return (
+    <div ref={el} className={ui.hearts} aria-hidden="true" key={cheer}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <span key={i} className={ui.heartPop} style={{ ['--i' as string]: i }}>
+          <ItemIcon icon="heart" />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** Floating buttons over everything the player can use; clicking one walks there. */
 export function WorldMarkers() {
   const engine = useGame((s) => s.engine);
   const rocks = useGame((s) => s.rocks);
   const seedTrees = useGame((s) => s.seedTrees);
-  const elapsed = useGame((s) => s.elapsed);
-  const fieldReady = useGame((s) => s.field.beds.some((b) => b && potStage(b, s.elapsed) === 3));
+  const treeClock = useGame((s) => s.growth.trees);
+  const fieldReady = useGame((s) => s.field.beds.some((b) => b && potStage(b, s.growth.beds) === 3));
   const inside = useGame((s) => s.inside);
   const floor = useGame((s) => s.floor);
   const decor = useGame((s) => s.decor);
   const cabinDone = useGame((s) => s.build.phase === 'done');
   const otterFriend = useGame((s) => isFriend(s.otter.feeds));
   const otterBusy = useGame((s) => s.otterBusy);
+  const otterName = useGame((s) => s.otter.name);
   const birdHere = useGame((s) => s.birdHere && !s.birdBusy);
   const shown = STATIONS.filter((s) => {
     if (s.area === 'inside') return inside && (s.floor ?? 0) === floor;
@@ -191,7 +233,7 @@ export function WorldMarkers() {
       {shown.map((s) => {
         const index = Number(s.id.split(':')[1]);
         const empty =
-          (s.kind === 'rocks' && rocks[index]?.left <= 0) || (s.kind === 'tree' && elapsed < (seedTrees[index]?.readyAt ?? 0));
+          (s.kind === 'rocks' && rocks[index]?.left <= 0) || (s.kind === 'tree' && treeClock < (seedTrees[index]?.readyAt ?? 0));
         const planted = s.kind === 'slot' && s.slot !== undefined ? decor[s.slot] : null;
         const hint = s.kind === 'field' && fieldReady ? t('Seeds ready!') : t(s.hint);
         const label = planted ? t('{name}: pick up or swap', { name: t(SPECIES[planted].name) }) : `${t(s.name)}: ${hint}`;
@@ -222,18 +264,23 @@ export function WorldMarkers() {
             if (el) refs.current.set('otter', el);
             else refs.current.delete('otter');
           }}
-          className={`${hud.worldButton} ${ui.marker} ${otterBusy ? ui.dim : ''}`}
+          className={`${hud.worldButton} ${ui.marker} ${ui.named} ${otterBusy ? ui.dim : ''}`}
           style={{ animation: 'none' }}
           title={
-            otterBusy ? t('Your otter is diving') : otterFriend ? t('Your otter friend: feed it a seed') : t('River otter: feed it seeds')
+            otterBusy
+              ? t('{name} is diving', { name: otterName })
+              : otterFriend
+                ? t('{name}: feed them a seed', { name: otterDisplayName(otterName) })
+                : t('{name}: feed them seeds', { name: otterDisplayName(otterName) })
           }
-          aria-label={otterFriend ? t('Your otter friend') : t('River otter')}
+          aria-label={otterDisplayName(otterName)}
           onClick={() => engine?.goToOtter()}
         >
           <span className={ui.icon} aria-hidden="true">
             <ItemIcon icon="otter" />
           </span>
-          <span className={ui.markerName}>{otterFriend ? 'Otter friend' : 'Feed the otter'}</span>
+          {/* The otter's name tag, floating over its head. */}
+          <span className={ui.markerName}>{otterName}</span>
         </button>
       )}
       {!inside && birdHere && (

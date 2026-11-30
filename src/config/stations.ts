@@ -47,15 +47,22 @@ export interface StationDef {
   floor?: Floor;
   /** For 'slot' stations: index into DECOR_SLOTS. */
   slot?: number;
+  /**
+   * Where the scenery was laid out around this station before it moved (see world/props.ts). The
+   * old site stays clear during layout so the forest's random arrangement doesn't shift; at the new
+   * site, scenery overlapping the station is simply left out.
+   */
+  laidOutAt?: { x: number; z: number; spot: [number, number] };
 }
 
-/** Loose stone piles: riverbanks, paths and the garden edge. Index = rock node index in saves. */
-const ROCK_SPOTS: { x: number; z: number; spot: [number, number] }[] = [
+/** Loose stone piles along the riverbanks. Index = rock node index in saves (keep the order, so saved piles stay matched). */
+const ROCK_SPOTS: { x: number; z: number; spot: [number, number]; laidOutAt?: StationDef['laidOutAt'] }[] = [
   { x: 10.6, z: 5.2, spot: [11.3, 5.9] },
   { x: 6.0, z: 4.2, spot: [5.3, 4.9] },
   { x: 4.4, z: -5.6, spot: [3.7, -4.9] },
   { x: 4.6, z: 7.3, spot: [3.9, 8.0] },
-  { x: -7.0, z: 0.8, spot: [-6.3, 1.5] },
+  // Downstream on the cabin-side bank, at the bottom of the river.
+  { x: 5.73, z: 11.0, spot: [5.03, 11.0], laidOutAt: { x: -7.0, z: 0.8, spot: [-6.3, 1.5] } },
 ];
 
 /**
@@ -94,6 +101,7 @@ export const STATIONS: StationDef[] = [
       z: r.z,
       spot: r.spot,
       face: [r.x, r.z],
+      laidOutAt: r.laidOutAt,
     }),
   ),
   ...SEED_TREES.map(

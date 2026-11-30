@@ -27,7 +27,10 @@ import {
   wardrobe,
   lowBookshelf,
   recordPlayer,
+  GLASS_COLORS,
 } from '@/voxel/models/interior';
+import { toonMaterial } from '@/engine/toon';
+import { Surf } from '@/voxel/surfaces';
 import { plantVariant, pottedPlant, potStyleFor } from '@/voxel/models/stations';
 import { INTERIOR, interiorWalkable, type Floor } from '@/config/interior';
 import { DECOR_SLOTS, STATIONS } from '@/config/stations';
@@ -62,6 +65,9 @@ export class Interior {
   readonly navs: [NavGrid, NavGrid];
   private readonly walls: Wall[] = [];
   private readonly lamps: { light: THREE.PointLight; base: number; night: number }[] = [];
+  private fire: { light: THREE.PointLight; base: number; night: number } | null = null;
+  /** Walls use their own material: their window panes frost over and catch raindrops. */
+  private readonly wallMaterial = toonMaterial({}, {});
   private readonly slotPlants = new Map<number, THREE.Mesh>();
   private readonly slotSaucers = new Map<number, THREE.Mesh>();
   private readonly geoCache = new Map<string, THREE.BufferGeometry>();
@@ -141,6 +147,7 @@ export class Interior {
     this.lamp(-0.6, g + 1.6, -2.4, 0xffb060, 0.6, 5);
     this.lamp(-4.5, g + 0.9, 3.15, 0xffb060, 0.3, 2);
     this.lamp(minX + 1.2, g + 0.6, 0.7, 0xff8a3a, 1.4, 5); // the fire's glow
+    this.fire = this.lamps[this.lamps.length - 1];
 
     // Kitchen.
     const cw = Math.round((4.95 - 1.45) * T);
@@ -221,6 +228,10 @@ export class Interior {
 
   private addWall(model: VoxelModel, x: number, z: number, rotY: number, nx: number, nz: number) {
     const mesh = this.add(model, x, 0, z, rotY);
+    // Only the panes take the season; everything else is marked -1 so no snow or rain lands indoors.
+    mesh.geometry.dispose();
+    mesh.geometry = meshModel(model, undefined, (c) => (GLASS_COLORS.includes(c) ? Surf.Glass : -1));
+    mesh.material = this.wallMaterial;
     // Walls don't cast shadows, so daylight still reaches the cutaway rooms.
     mesh.castShadow = false;
     this.walls.push({ mesh, nx, nz });
@@ -233,12 +244,12 @@ export class Interior {
     this.lamps.push({ light, base, night });
   }
 
-  /** Hides walls facing the camera; lamps glow brighter at night. */
-  update(yaw: number, nightFactor: number) {
+  /** Hides walls facing the camera; lamps glow brighter at night, and the fire burns higher when it's cold (`cozy`). */
+  update(yaw: number, nightFactor: number, cozy = 0) {
     const cx = Math.sin(yaw);
     const cz = Math.cos(yaw);
     for (const w of this.walls) w.mesh.visible = w.nx * cx + w.nz * cz < 0.2;
-    for (const l of this.lamps) l.light.intensity = l.base + l.night * nightFactor;
+    for (const l of this.lamps) l.light.intensity = l.base * (l === this.fire ? 1 + cozy * 0.8 : 1) + l.night * nightFactor;
   }
 
   /** Plants placed in the cabin; empty spots show a saucer. */

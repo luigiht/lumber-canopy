@@ -28,6 +28,46 @@ The numbers below are the current values. Where each one lives is noted so this 
 - Plants grow and piles refill on **elapsed in-game hours**, which only move forward (scrubbing the time-of-day slider doesn't count).
 - **Sleeping** in the bed (bedroom loft) skips to the next 07:00 (`WAKE_HOUR` in `src/game/actions.ts`), with the skipped hours counted as elapsed.
 
+## Seasons and weather
+
+Settings live in `src/config/seasons.ts`.
+
+- **Seasons:** spring → summer → autumn → winter, 7 in-game days each (`DAYS_PER_SEASON`), so a year is 28 days. The season comes from the day count, so it's part of every save. The very first day of a game is fully spring; after that each season's colours, light and day length blend in over its first in-game day.
+- **HUD:** the season's icon and "Autumn · Day 3" (the day within the season) under the clock, and an icon for the weather when it isn't clear. When a new season begins during play, a notification on the right says so, then disappears on its own.
+- **Day length:**
+
+| Season | Sunrise | Sunset |
+| --- | --- | --- |
+| Spring | 06:15 | 19:15 |
+| Summer | 05:15 | 20:45 |
+| Autumn | 07:00 | 17:45 |
+| Winter | 07:45 | 16:30 |
+
+  Birds only land between 7:00 and 18:00 and at least half an hour inside daylight.
+- **Weather** is picked from a weighted table per season and lasts 2–8 in-game hours, fading into the next over an hour:
+
+| Season | Weather (weight) |
+| --- | --- |
+| Spring | clear 5, morning mist 3, light rain 1.5, showers 1 |
+| Summer | clear 9, thunderstorm 1 |
+| Autumn | overcast 4, fog 3, windy 2, rain 1 |
+| Winter | clear 3, light snow 4, heavy snow 2 |
+
+  Morning mist burns off by late morning; showers come and go about every 1.6 hours. A new season's weather takes over as soon as it starts.
+- **Snow** builds up while it snows (full cover after about 4–5 hours of heavy snow) and stays all winter, which also keeps a patchy base cover between snowfalls. It melts over the first hours of spring, faster in the rain.
+- **Growth speed** (pots on the potting table, garden beds, seed trees refilling):
+
+| Season | Pots | Beds | Seed trees |
+| --- | --- | --- | --- |
+| Spring | 120% | 125% | 150% |
+| Summer | 115% | 110% | 100% |
+| Autumn | 90% | 85% | 80% |
+| Winter | 70% | 50% | paused |
+
+  Rain counts as watering: beds grow 25 points faster while it rains. Nothing ever dies, and the Plants and Field panels say how the season is treating them.
+- **Settings → Weather and sound:** sound volume, and **Reduce weather effects** (about a third of the raindrops and snowflakes, and no lightning flashes; thunder still rumbles). Both are kept in this browser.
+- **Development builds** add Settings → Debug: jump to any season (its second day, so the colours have blended in) and force any weather.
+
 ## Gathering
 
 ### Fishing (bridge)
@@ -48,7 +88,7 @@ Finds (`src/game/loot.ts`): uncommon 24%, common otherwise.
 
 ### Loose stones
 
-Five piles along the riverbanks and garden edge. Each holds 6 stones and refills 8 in-game hours after it's first touched (`ROCK_MAX`, `ROCK_REFILL_HOURS`). Gathering repeats automatically while the player stays put.
+Five piles along the riverbanks. Each holds 6 stones and refills 8 in-game hours after it's first touched (`ROCK_MAX`, `ROCK_REFILL_HOURS`). Gathering repeats automatically while the player stays put.
 
 | Holding | Time per gather | Stones |
 | --- | --- | --- |
@@ -75,7 +115,7 @@ The four broadleaf trees (every `broadleaf` placement in `src/config/world.ts`) 
 
 - **Picking** takes 1.8 s with empty hands and gives 1 seed, or 2 (35% chance) (`rollTreeSeed` in `src/game/loot.ts`).
 - **Species odds:** spider plant 4, pothos 4, peperomia 3, Boston fern 2, lavender 2, aloe vera 2, ruby begonia 1.5, snake plant 1, peace lily 1, wax plant 1, painted calathea 0.6, desert cactus 0.6, string of pearls 0.6, monstera 0.5, fiddle-leaf fig 0.4, bird of paradise 0.3. Moth orchid seeds only come from birds.
-- **Regrowth:** a picked tree has seeds again after 10–16 in-game hours (`TREE_REGROW_HOURS` in `src/game/save.ts`). Its marker is dimmed until then.
+- **Regrowth:** a picked tree has seeds again after 10–16 growth-hours (`TREE_REGROW_HOURS` in `src/game/save.ts`): faster in spring, and not at all in winter (see [Seasons and weather](#seasons-and-weather)). Its marker is dimmed until then.
 
 ## The cabin
 
@@ -203,6 +243,14 @@ A shy otter sits on the east bank just downstream of the bridge, reachable durin
 | Best friend | 25 | 30% | +1 |
 
 The otter's rare finds favour seeds (weight 3 each vs 1 for cuttings), so it sometimes pays for its own food.
+
+### Naming the otter
+
+- **Name:** the otter is called Otis to begin with, and is always shown as "Otis, the otter" (`otterDisplayName` in `src/game/otter.ts`). Its name tag floats over its head, and the panel, tooltips, notifications and the welcome-back summary all use it.
+- **Unlock:** at Best friend (25 seeds). The first time the otter is your best friend and next to you outdoors, hearts pop above it, it hops for joy, and it asks: "You and Otis are best friends! Would you like to give them a new name?" with **Rename** and **Maybe later**. This plays once per game; older saves already at Best friend get it the next time they play.
+- **Any time after:** whether or not you renamed at the celebration, the otter's panel always has **Rename**, as often as you like, with **Reset to Otis**. Before Best friend the button is there but locked: "Become best friends to rename."
+- **Rules:** 1–16 characters after trimming; letters, numbers, spaces, apostrophes and hyphens; at least one letter. The form checks as you type.
+- **Saved** with the game (`otter.name`, `otter.celebrated`). Older saves load as Otis.
 
 ## Visiting birds
 

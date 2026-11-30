@@ -1,6 +1,8 @@
 'use client';
 
 import { t } from '@/i18n';
+import { growthRate } from '@/config/seasons';
+import { GrowthNote } from './GrowthNote';
 
 import { useGame } from '@/game/store';
 import { DECOR_SLOTS, slotPlace } from '@/config/stations';
@@ -20,7 +22,10 @@ const hours = (h: number) => (h < 1 ? `${Math.max(1, Math.round(h * 60))} min` :
  * placed by walking to a plant spot (see PlacePanel).
  */
 export function PlantsPanel({ atTable }: { atTable: boolean }) {
-  const { pots, elapsed, inventory, decor } = useGame();
+  const { pots, growth, inventory, decor, day, hour } = useGame();
+  // Pots grow on their own clock, at the season's pace.
+  const elapsed = growth.pots;
+  const rate = growthRate('pots', day, hour);
   const capacity = tableCapacity();
   const startable = Object.keys(inventory).filter((id) => {
     const p = parsePlantItem(id);
@@ -32,6 +37,7 @@ export function PlantsPanel({ atTable }: { atTable: boolean }) {
   return (
     <Dialog title={atTable ? t('Potting table') : t('Plants')} onClose={() => useGame.setState({ panel: null })} wide>
       <Section title={t('On the potting table · {n} of {total}', { n: pots.length, total: capacity })}>
+        <GrowthNote rate={rate} />
         {pots.length === 0 ? (
           <p className={ui.p}>{t('Nothing growing yet.')}</p>
         ) : (
@@ -74,7 +80,7 @@ export function PlantsPanel({ atTable }: { atTable: boolean }) {
                       </button>
                     </div>
                   ) : (
-                    <p className={ui.note}>{t('Mature in about {time} of game time.', { time: hours(potHoursLeft(pot, elapsed)) })}</p>
+                    <p className={ui.note}>{t('Mature in about {time} of game time.', { time: hours(potHoursLeft(pot, elapsed) / rate) })}</p>
                   )}
                 </li>
               );

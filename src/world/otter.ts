@@ -38,6 +38,8 @@ export class Otter {
   private phase = 0;
   private walkBlend = 0;
   private repathAt = 0;
+  /** Seconds left of a happy celebration (hops and a wiggle). */
+  private joy = 0;
   private dive: Dive | null = null;
   private onReturn: (() => void) | null = null;
   /** Where to wait when the player is indoors (the porch steps). */
@@ -210,12 +212,26 @@ export class Otter {
     this.tail.rotation.x = 0.12 + (1 - w) * 0.12; // a little raised so it shows
     this.body.rotation.x = 0;
     this.body.position.y = Math.abs(Math.cos(this.phase)) * 0.03 * w + Math.sin(time * 2.6) * 0.008 * (1 - w);
+    if (this.joy > 0) {
+      // Happy: three little hops with a wiggle, tail wagging hard.
+      this.joy = Math.max(0, this.joy - dt);
+      const k = Math.min(1, this.joy / 0.4);
+      this.body.position.y += Math.abs(Math.sin(this.joy * 7.8)) * 0.16 * k;
+      this.body.rotation.x = -Math.abs(Math.sin(this.joy * 7.8)) * 0.25 * k;
+      this.tail.rotation.y = Math.sin(time * 18) * 0.6;
+      this.yaw += Math.sin(this.joy * 10) * 0.03 * k;
+    }
 
     if (this.state !== 'diving') {
       const targetY = this.nav.heightAt(this.x, this.z);
       this.y += (targetY - this.y) * (1 - Math.exp(-dt * 14));
     }
     this.sync();
+  }
+
+  /** Hops for joy for a couple of seconds. */
+  celebrate() {
+    this.joy = 2.4;
   }
 
   /** Slips into the water, swims out of sight for a while, then climbs back out with a find. */
