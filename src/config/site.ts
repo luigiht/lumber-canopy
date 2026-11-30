@@ -57,3 +57,7 @@ export const SITE = {
   shareImageAlt:
     'Lumber & Canopy: a voxel log cabin with a porch and smoking chimney beside a forest river and wooden bridge, with the game’s title.',
 } as const;
+
+/** The page title shared by the landing page (/) and the game (/game). */
+export const PAGE_TITLE = `${SITE.name} — a cozy cabin and houseplant game`;
+
