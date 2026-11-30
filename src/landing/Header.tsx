@@ -2,15 +2,27 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import { useT } from '@/i18n';
 import { NAV } from './data';
 import { PlayButton } from './PlayButton';
 import s from './landing.module.css';
+
+/** The first thing a keyboard reaches: jumps past the header to the page's content. */
+export function SkipLink() {
+  const t = useT();
+  return (
+    <a className={`${s.btn} ${s.small} ${s.skip}`} href="#content">
+      {t('Skip to content')}
+    </a>
+  );
+}
 
 /**
  * Floats over the hero, transparent and tall; once the page scrolls it settles into a shorter wood
  * panel like the game's HUD. On phones the section links fold into a menu button.
  */
 export function Header() {
+  const t = useT();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
@@ -42,13 +54,13 @@ export function Header() {
   return (
     <header ref={header} className={`${s.header} ${scrolled || open ? s.scrolled : ''}`}>
       <div className={`${s.wrap} ${s.headerInner}`}>
-        <a className={s.brand} href="#top" aria-label="Lumber & Canopy, back to top">
+        <a className={s.brand} href="#top" aria-label={t('Lumber & Canopy, back to top')}>
           <Image src="/brand/logo-parchment.svg" alt="Lumber & Canopy" width={702} height={327} priority />
         </a>
-        <nav className={s.nav} aria-label="Sections">
+        <nav className={s.nav} aria-label={t('Sections')}>
           {NAV.map((n) => (
             <a key={n.href} href={n.href}>
-              {n.label}
+              {t(n.label)}
             </a>
           ))}
         </nav>
@@ -58,7 +70,7 @@ export function Header() {
           className={`${s.btn} ${s.small} ${s.burger}`}
           aria-expanded={open}
           aria-controls="mobile-menu"
-          aria-label={open ? 'Close menu' : 'Open menu'}
+          aria-label={open ? t('Close menu') : t('Open menu')}
           onClick={() => setOpen(!open)}
         >
           <span className={`${s.burgerIcon} ${open ? s.burgerOpen : ''}`} aria-hidden="true">
@@ -69,10 +81,10 @@ export function Header() {
         </button>
       </div>
       {open && (
-        <nav id="mobile-menu" className={`${s.wrap} ${s.panel} ${s.menu}`} aria-label="Sections">
+        <nav id="mobile-menu" className={`${s.wrap} ${s.panel} ${s.menu}`} aria-label={t('Sections')}>
           {NAV.map((n) => (
             <a key={n.href} href={n.href} onClick={() => setOpen(false)}>
-              {n.label}
+              {t(n.label)}
             </a>
           ))}
         </nav>

@@ -1,21 +1,23 @@
+'use client';
+
+import { useT } from '@/i18n';
 import { ItemIcon } from '@/ui/ItemIcon';
 import { BIRD_ONLY, SPECIES } from '@/game/plants';
 import { COMPOST_LEVELS } from '@/config/compost';
-import { COUNTS, OTTER_NAMES } from './data';
+import { COUNTS, OTTER_NAMES, listOf } from './data';
 import s from './landing.module.css';
 
-const birdOnly = BIRD_ONLY.map((id) => SPECIES[id].name.toLowerCase()).join(' and ');
-
+/** English text with {placeholders}, filled in when shown (see vars below). */
 const FEATURES = [
   {
     icon: 'otter',
     title: 'A shy otter',
-    text: `Feed it ${COUNTS.friendFeeds} seeds and it trusts you, follows you around and dives for treasures. It grows from ${OTTER_NAMES.map((n) => n.toLowerCase()).join(' to ')}, and its finds get rarer.`,
+    text: 'Feed it {friendFeeds} seeds and it trusts you, follows you around and dives for treasures. It grows from {otterFirst} to {otterLast}, and its finds get rarer.',
   },
   {
     icon: 'bird',
     title: 'Visiting birds',
-    text: `Now and then a bird lands by the cabin. Feed it a seed and it flies off and brings back a gift. Only birds know where to find ${birdOnly} seeds.`,
+    text: 'Now and then a bird lands by the cabin. Feed it a seed and it flies off and brings back a gift. Only birds know where to find {birdOnly} seeds.',
   },
   {
     icon: 'seed',
@@ -25,7 +27,7 @@ const FEATURES = [
   {
     icon: 'soil',
     title: 'A compost heap',
-    text: `Scoop soil for every pot and bed, and upgrade the heap ${COMPOST_LEVELS.length - 1} times so it holds more and refills faster.`,
+    text: 'Scoop soil for every pot and bed, and upgrade the heap {compostUpgrades} times so it holds more and refills faster.',
   },
   {
     icon: 'potted',
@@ -35,19 +37,31 @@ const FEATURES = [
   {
     icon: 'moon',
     title: 'Days and seasons',
-    text: `Mist drifts down the valley, lanterns glow at night, and ${COUNTS.seasons} seasons of ${COUNTS.daysPerSeason} days turn as you play. Sleep in your bed to wake at sunrise.`,
+    text: 'Mist drifts down the valley, lanterns glow at night, and {seasons} seasons of {daysPerSeason} days turn as you play. Sleep in your bed to wake at sunrise.',
   },
 ];
 
 export function Features() {
+  const t = useT();
+  const lower = (name: string) => t(name).toLowerCase();
+  const vars = {
+    ...COUNTS,
+    otterFirst: lower(OTTER_NAMES[0]),
+    otterLast: lower(OTTER_NAMES[OTTER_NAMES.length - 1]),
+    birdOnly: listOf(
+      BIRD_ONLY.map((id) => lower(SPECIES[id].name)),
+      t('and'),
+    ),
+    compostUpgrades: COMPOST_LEVELS.length - 1,
+  };
   return (
     <section className={`${s.section} ${s.alt}`} id="features" aria-labelledby="features-title">
       <div className={s.wrap}>
         <div className={s.sectionHead}>
-          <p className={s.eyebrow}>More to find</p>
+          <p className={s.eyebrow}>{t('More to find')}</p>
           <h2 className={s.h2} id="features-title">
-            A valley full of
-            <span>small surprises</span>
+            {t('A valley full of')}
+            <span>{t('small surprises')}</span>
           </h2>
         </div>
         <ul className={s.features}>
@@ -56,8 +70,8 @@ export function Features() {
               <span className={s.stepIcon} aria-hidden="true">
                 <ItemIcon icon={f.icon} />
               </span>
-              <h3>{f.title}</h3>
-              <p>{f.text}</p>
+              <h3>{t(f.title)}</h3>
+              <p>{t(f.text, vars)}</p>
             </li>
           ))}
         </ul>

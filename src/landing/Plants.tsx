@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { useT } from "@/i18n";
 import { COUNTS, PLANTS, num } from "./data";
 import s from "./landing.module.css";
 
 /** Every houseplant in one row that slides: swipe, scroll, arrow keys, or the Back and Next buttons. */
 export function Plants() {
+  const t = useT();
   const track = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
 
@@ -46,15 +48,16 @@ export function Plants() {
       <div className={s.wrap}>
         <div className={`${s.sectionHead} ${s.sliderHead}`}>
           <div>
-            <p className={s.eyebrow}>Plants</p>
+            <p className={s.eyebrow}>{t("Plants")}</p>
             <h2 className={s.h2} id="plants-title">
-              Every leaf
-              <span>tells a different story</span>
+              {t("Every leaf")}
+              <span>{t("tells a different story")}</span>
             </h2>
             <p className={s.lead}>
-              {COUNTS.plants} houseplants to grow, propagate and show off in{" "}
-              {COUNTS.spots} spots around your cabin. Some sprout in a day; some
-              take their time.
+              {t(
+                "{plants} houseplants to grow, propagate and show off in {spots} spots around your cabin. Some sprout in a day; some take their time.",
+                COUNTS,
+              )}
             </p>
           </div>
           <div className={s.carouselButtons}>
@@ -63,18 +66,18 @@ export function Plants() {
               className={`${s.btn} ${s.small}`}
               onClick={() => slide(-1)}
               disabled={edges.start}
-              aria-label="Previous plants"
+              aria-label={t("Previous plants")}
             >
-              ← Back
+              ← {t("Back")}
             </button>
             <button
               type="button"
               className={`${s.btn} ${s.small}`}
               onClick={() => slide(1)}
               disabled={edges.end}
-              aria-label="Next plants"
+              aria-label={t("Next plants")}
             >
-              Next →
+              {t("Next")} →
             </button>
           </div>
         </div>
@@ -83,7 +86,7 @@ export function Plants() {
           className={s.slider}
           tabIndex={0}
           role="region"
-          aria-label="Houseplants, scroll sideways for more"
+          aria-label={t("Houseplants, scroll sideways for more")}
           onKeyDown={(e) => {
             if (e.key === "ArrowRight") {
               e.preventDefault();
@@ -100,7 +103,7 @@ export function Plants() {
                 <div className={s.plantImage}>
                   <Image
                     src={`/landing/plants/${p.id}.png`}
-                    alt={`${p.name} in a pot, as it looks in the game`}
+                    alt={t("{name} in a pot, as it looks in the game", { name: t(p.name) })}
                     fill
                     sizes="260px"
                     loading="lazy"
@@ -108,10 +111,10 @@ export function Plants() {
                 </div>
                 <div className={s.plantHead}>
                   <span className={s.cardNum}>{num(i)}</span>
-                  <h3>{p.name}</h3>
+                  <h3>{t(p.name)}</h3>
                 </div>
-                <p>{p.blurb}</p>
-                <span className={s.tag}>{p.tag}</span>
+                <p>{t(p.blurb)}</p>
+                <span className={s.tag}>{t(p.tag)}</span>
               </li>
             ))}
           </ul>

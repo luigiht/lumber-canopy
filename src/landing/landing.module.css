@@ -230,8 +230,7 @@
   gap: 22px;
 }
 
-.nav a,
-.footerNav a {
+.nav a {
   font-family: var(--font-title);
   -webkit-font-smoothing: none;
   font-size: 17px;
@@ -239,8 +238,7 @@
   text-decoration: none;
 }
 
-.nav a:hover,
-.footerNav a:hover {
+.nav a:hover {
   color: var(--amber);
 }
 
@@ -982,18 +980,32 @@
   background: var(--forest-deep);
 }
 
+/* Logo, copyright and links stacked and centred; in three columns once there's room. */
 .footerInner {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  justify-items: center;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
 }
 
-.footerNav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
+/* Plain running text (not a flex row like .footerMeta), so the link sits snug against its full stop. */
+.footerMeta.copyright {
+  display: block;
+  margin: 0;
+  text-align: center;
+}
+
+@media (min-width: 960px) {
+  .footerInner {
+    grid-template-columns: 1fr auto 1fr;
+    gap: 24px;
+  }
+  .footerInner > :first-child {
+    justify-self: start;
+  }
+  .footerLinks {
+    justify-self: end;
+  }
 }
 
 .footerMeta {
