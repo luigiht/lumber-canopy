@@ -33,7 +33,7 @@ The numbers below are the current values. Where each one lives is noted so this 
 Settings live in `src/config/seasons.ts`.
 
 - **Seasons:** spring → summer → autumn → winter, 7 in-game days each (`DAYS_PER_SEASON`), so a year is 28 days. The season comes from the day count, so it's part of every save. The very first day of a game is fully spring; after that each season's colours, light and day length blend in over its first in-game day.
-- **HUD:** the season's icon and "Autumn · Day 3" (the day within the season) under the clock, and an icon for the weather when it isn't clear. When a new season begins during play, a notification on the right says so, then disappears on its own.
+- **HUD:** the season's icon and "Autumn · Day 45" under the clock. The day is the total number of in-game days since the game began: it never starts over with a new season or year, and matches the welcome-back summary, and an icon for the weather when it isn't clear. When a new season begins during play, a notification on the right says so, then disappears on its own.
 - **Day length:**
 
 | Season | Sunrise | Sunset |
@@ -65,7 +65,7 @@ Settings live in `src/config/seasons.ts`.
 | Winter | 70% | 50% | paused |
 
   Rain counts as watering: beds grow 25 points faster while it rains. Nothing ever dies, and the Plants and Field panels say how the season is treating them.
-- **Settings → Weather and sound:** sound volume, and **Reduce weather effects** (about a third of the raindrops and snowflakes, and no lightning flashes; thunder still rumbles). Both are kept in this browser.
+- **No weather settings:** weather always plays in full. The game has no sound yet.
 - **Development builds** add Settings → Debug: jump to any season (its second day, so the colours have blended in) and force any weather.
 
 ## Gathering
@@ -277,11 +277,36 @@ Now and then a robin-like bird lands near the cabin: on a garden-field fence pos
 - **Returning players** see a summary first: everything collected in the bag (materials, seeds, cuttings, grown plants and coins), plants (planted, in your care, on display), time played as days in the valley, and the otter's friendship.
 - **Settings → Account** (the last section) offers **Log out**, **Delete account** (permanent) and a link to the Privacy page. Both buttons also show for players still waiting to confirm their email; for them, Delete removes the progress kept in the browser.
 
+## Naturalist's journal
+
+A book of everything discovered in the valley (`src/game/journal.ts`), opened with the book button left of Plants, or **J**. 49 pages in four chapters, plus the otter's page:
+
+| Chapter | Pages | A page unlocks when |
+| --- | --- | --- |
+| Plants | 17, one per species | a pot or garden bed of it first reaches full size |
+| Bird gifts | 12, one per possible gift | a bird first brings it |
+| Otter finds | 9: driftwood, scrap wood, metal, nails, glass, rope, copper, seeds, cuttings | the otter first brings it; the seeds and cuttings pages list each species it has found |
+| Weather | 11, one per kind | that weather first comes while playing |
+
+- **Pages:** a discovered page shows its icon, the date it was first found ("Autumn · Day 45", counted the same way as the HUD), and a description; a locked one shows "?" and a hint. New pages are marked until opened, and each discovery shows a notification.
+- **The otter's page:** its name (with Rename once you're best friends), hearts, seeds shared, finds brought back, and the dates you met and became friends, good friends and best friends, plus every rename.
+- **Rewards**, once each (`CHAPTER_REWARDS`):
+
+| Chapter complete | Reward |
+| --- | --- |
+| Plants | 30 coins, 1 moth orchid seed |
+| Bird gifts | 20 coins, 2 bird of paradise seeds |
+| Otter finds | 15 coins, 2 copper |
+| Weather | 20 coins |
+| All 49 pages | a Naturalist stamp in the journal, and a curio cabinet (pressed leaves, a feather, river stones and a jar of seeds) in the bedroom loft |
+
+- **Older saves** start the journal with what they already show: plants on display, in the bag or already grown, and the otter's friendship levels. Those pages carry no date.
+
 ## HUD and controls
 
 - **Top left:** clock and calendar, then the resource bar in two rows of four (driftwood, scrap wood, stones, metal, soil, rope, seeds and cuttings, coins).
 - **Top centre:** the tutorial step, then the current goal.
-- **Bottom centre:** tools (1/2/3), inventory (I) and plants (P).
+- **Bottom centre:** tools (1/2/3), inventory (I), the naturalist's journal (J) and plants (P). The journal button shows an amber dot while there are new pages to read.
 - **Bottom right:** rotate and zoom buttons.
 - **H** hides all UI for screenshots. On phones and touch screens an **eye** button left of the gear does the same: while the UI is hidden only the eye (now closed) and the gear stay, and tapping the eye brings everything back.
 - **Language:** English, Spanish or Italian, chosen at the bottom of the start screens or in Settings → Language (remembered in the browser; the first time it follows the browser's language).

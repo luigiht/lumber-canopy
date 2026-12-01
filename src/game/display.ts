@@ -6,6 +6,8 @@ import { useGame, type Display } from './store';
  */
 
 const KEY = 'lc.display';
+/** Weather preferences from an older version (reduced effects, sound volume); no longer used. */
+const OLD_PREFS = 'lc.prefs';
 
 function applyDisplay(display: Display) {
   useGame.getState().engine?.setBrightness(display.brightness);
@@ -15,6 +17,7 @@ function applyDisplay(display: Display) {
 export function loadDisplay() {
   try {
     localStorage.removeItem(KEY);
+    localStorage.removeItem(OLD_PREFS);
   } catch {
     // Storage blocked: nothing saved to clear.
   }

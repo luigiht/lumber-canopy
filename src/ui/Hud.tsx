@@ -16,6 +16,7 @@ import { DeliveryPanel } from './panels/DeliveryPanel';
 import { PlacePanel } from './panels/PlacePanel';
 import { OtterPanel } from './panels/OtterPanel';
 import { OtterNamePanel } from './panels/OtterNamePanel';
+import { JournalPanel } from './panels/JournalPanel';
 import { BirdPanel } from './panels/BirdPanel';
 import { BedPanel, SleepOverlay } from './panels/BedPanel';
 import { FieldPanel } from './panels/FieldPanel';
@@ -34,7 +35,7 @@ function formatHour(h: number) {
 }
 
 
-/** I: inventory, P: plants, 1–3: tools, H: hide the UI, Esc: stop fishing. Off while typing or a dialog is open. */
+/** I: inventory, J: journal, P: plants, 1–3: tools, H: hide the UI, Esc: stop fishing. Off while typing or a dialog is open. */
 function useHotkeys(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
@@ -47,6 +48,7 @@ function useHotkeys(enabled: boolean) {
       else if (s.uiHidden) return;
       else if (e.code === 'KeyI') openPanel('inventory');
       else if (e.code === 'KeyP') openPanel('plants');
+      else if (e.code === 'KeyJ') openPanel('journal');
       else if (e.key === 'Escape' && s.fishing) stopFishing();
       else {
         const tool = TOOL_IDS.find((id) => TOOLS[id].key === e.key);
@@ -76,6 +78,8 @@ function Panels() {
       return <OtterPanel />;
     case 'otterName':
       return <OtterNamePanel />;
+    case 'journal':
+      return <JournalPanel />;
     case 'bird':
       return <BirdPanel />;
     case 'bed':

@@ -19,8 +19,6 @@ const MAX = { rain: 3000, snow: 2500, splash: 400, leaves: 180 };
  * well off-screen, wrap around to the other side.
  */
 const HALF = 18;
-/** "Reduce weather effects" keeps this share of the particles. */
-const REDUCED = 0.35;
 
 export interface PrecipParams {
   rain: number;
@@ -187,7 +185,6 @@ export class Precipitation {
   private readonly snowMat: THREE.MeshBasicMaterial;
   private readonly splashMat: THREE.MeshBasicMaterial;
   private readonly leafMat: THREE.MeshBasicMaterial;
-  reduced = false;
 
   constructor(private readonly terrain: Terrain) {
     const size = terrain.cfg.size;
@@ -283,11 +280,10 @@ export class Precipitation {
     U.uWind.value.set(0.55 * p.wind, 0.35 * p.wind);
     U.uLeafFall.value = p.leafFall;
     U.uWindLeaves.value = p.windLeaves;
-    const share = this.reduced ? REDUCED : 1;
-    this.rain.count = Math.round(MAX.rain * p.rain * share);
-    this.snow.count = Math.round(MAX.snow * p.snow * share);
-    this.splash.count = Math.round(MAX.splash * Math.min(1, p.rain * 1.2) * share);
-    this.leaves.count = p.leafFall > 0.01 || p.windLeaves > 0.01 ? Math.round(MAX.leaves * share) : 0;
+    this.rain.count = Math.round(MAX.rain * p.rain);
+    this.snow.count = Math.round(MAX.snow * p.snow);
+    this.splash.count = Math.round(MAX.splash * Math.min(1, p.rain * 1.2));
+    this.leaves.count = p.leafFall > 0.01 || p.windLeaves > 0.01 ? MAX.leaves : 0;
     const light = 0.35 + 0.65 * p.light;
     this.rainMat.color.setHex(0xb9c9d8).multiplyScalar(light);
     this.snowMat.color.setHex(0xf4f6fa).multiplyScalar(0.45 + 0.55 * p.light);

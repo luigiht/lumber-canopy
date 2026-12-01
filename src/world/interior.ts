@@ -27,6 +27,7 @@ import {
   wardrobe,
   lowBookshelf,
   recordPlayer,
+  curioCabinet,
   GLASS_COLORS,
 } from '@/voxel/models/interior';
 import { toonMaterial } from '@/engine/toon';
@@ -45,6 +46,8 @@ const C_RUG = { main: 0x3a5029, border: 0xc49a3a };
 
 /** Marker heights above each inside station's floor. */
 const MARKER_LIFT = 1.0;
+/** Where the curio cabinet stands along the loft's right-hand wall (between the wardrobe and the stairs). */
+const KEEPSAKE_Z = -2.3;
 
 interface Wall {
   mesh: THREE.Object3D;
@@ -72,6 +75,7 @@ export class Interior {
   private readonly slotSaucers = new Map<number, THREE.Mesh>();
   private readonly geoCache = new Map<string, THREE.BufferGeometry>();
   private decorKey = '';
+  private readonly keepsake: THREE.Object3D;
 
   constructor(private readonly material: THREE.Material) {
     this.group.name = 'interior';
@@ -179,6 +183,9 @@ export class Interior {
     const shelfX = minX + 7 / 32;
     this.add(lowBookshelf(32), shelfX, l, -2.95, Math.PI / 2);
     this.add(recordPlayer(), shelfX, l + 18 / 16, -2.95, Math.PI / 2);
+    // The naturalist's curio cabinet, under the right-hand window: hidden until the journal is complete.
+    this.keepsake = this.add(curioCabinet(), maxX - 7 / 32, l, KEEPSAKE_Z, -Math.PI / 2);
+    this.keepsake.visible = false;
 
     // Plant spots: a saucer while empty, the plant once placed.
     DECOR_SLOTS.forEach((slot, i) => {
@@ -250,6 +257,13 @@ export class Interior {
     const cz = Math.cos(yaw);
     for (const w of this.walls) w.mesh.visible = w.nx * cx + w.nz * cz < 0.2;
     for (const l of this.lamps) l.light.intensity = l.base * (l === this.fire ? 1 + cozy * 0.8 : 1) + l.night * nightFactor;
+  }
+
+  /** Shows the curio cabinet (once the naturalist's journal is complete); it's solid from then on. */
+  setKeepsake(on: boolean) {
+    if (!on || this.keepsake.visible) return;
+    this.keepsake.visible = true;
+    this.navs[1].blockRect({ minX: maxX - 0.6, maxX, minZ: KEEPSAKE_Z - 0.75, maxZ: KEEPSAKE_Z + 0.75 });
   }
 
   /** Plants placed in the cabin; empty spots show a saucer. */

@@ -447,3 +447,57 @@ export function saucer(): VoxelModel {
 
 /** Shades for any extra trim. */
 export const woodShades = shades([C.plank, C.plankLight, C.plankDark]);
+
+/**
+ * The naturalist's curio cabinet (the reward for a complete journal): a low glass-fronted case with
+ * pressed leaves, an autumn leaf, a feather, river stones, a pine cone and a jar of seeds on its
+ * shelves. Back on -z, like the bookshelves.
+ */
+export function curioCabinet(): VoxelModel {
+  const W = 20;
+  const m = new VoxelModel(W, 17, 7);
+  m.box(0, 0, 0, W - 1, 16, 6, C.plankDark); // carcass
+  m.box(0, 16, 0, W - 1, 16, 6, C.trim); // honey top board
+  m.box(0, 0, 0, W - 1, 0, 6, C.plankSeam); // plinth
+  // Two open bays with a dark back, then the treasures on their shelves.
+  for (const [y0, y1] of [
+    [2, 7],
+    [9, 14],
+  ]) {
+    for (let x = 1; x <= W - 2; x++)
+      for (let y = y0; y <= y1; y++) {
+        for (let z = 2; z <= 6; z++) m.grid.clear(x, y, z);
+        m.set(x, y, 1, C.plankSeam);
+      }
+  }
+  // Lower shelf: river stones, a pine cone, a jar of seeds.
+  m.box(2, 2, 3, 4, 3, 5, C.tileDark);
+  m.box(5, 2, 3, 6, 2, 4, C.tile);
+  m.box(8, 2, 3, 9, 5, 4, C.logDark);
+  m.box(8, 3, 3, 9, 4, 4, C.log);
+  m.box(12, 2, 3, 15, 6, 5, C.glass);
+  m.box(13, 2, 4, 14, 4, 4, C.gold);
+  m.box(12, 7, 3, 15, 7, 5, C.rust); // jar lid
+  m.box(16, 2, 3, 17, 3, 4, C.tileDark);
+  // Upper shelf: pressed leaves on little stands, an autumn leaf, a feather.
+  for (const [x, col] of [
+    [2, C.moss],
+    [5, C.mossLight],
+  ] as const) {
+    m.box(x, 9, 2, x + 2, 13, 2, col);
+    m.set(x + 1, 9, 3, C.plankLight);
+  }
+  m.box(9, 9, 2, 11, 12, 2, C.rustLight);
+  m.set(10, 13, 2, C.rust);
+  m.box(14, 9, 3, 14, 14, 3, C.white); // feather quill and vane
+  m.box(15, 11, 3, 15, 14, 3, C.cream);
+  m.set(15, 14, 3, C.rust);
+  // Glass doors: a frame with mullions; the panes left clear so the treasures show.
+  m.box(0, 1, 6, W - 1, 1, 6, C.trim);
+  m.box(0, 8, 6, W - 1, 8, 6, C.trim);
+  m.box(0, 15, 6, W - 1, 15, 6, C.trim);
+  for (const x of [0, Math.floor(W / 2), W - 1]) m.box(x, 1, 6, x, 15, 6, C.trim);
+  m.set(Math.floor(W / 2) - 1, 5, 6, C.gold);
+  m.set(Math.floor(W / 2) + 1, 12, 6, C.gold);
+  return m;
+}

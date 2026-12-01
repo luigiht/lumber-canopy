@@ -69,6 +69,8 @@ export function ResourceBar() {
 export function ToolBar() {
   const selected = useGame((s) => s.selectedTool);
   const tools = useGame((s) => s.tools);
+  // New journal pages not opened yet: a dot on the journal button.
+  const fresh = useGame((s) => s.journal.unseen.length > 0);
   return (
     <div className={`${hud.panel} ${ui.toolbar}`} role="toolbar" aria-label={t('Tools')}>
       {TOOL_IDS.map((id) => {
@@ -102,6 +104,19 @@ export function ToolBar() {
         <span className={ui.icon} aria-hidden="true">
           <ItemIcon icon="backpack" />
         </span>
+      </button>
+      <button
+        aria-label={fresh ? t('Naturalist’s journal (J): new pages') : t('Naturalist’s journal (J)')}
+        title={t('Naturalist’s journal (J)')}
+        onClick={() => openPanel('journal')}
+      >
+        <span className={ui.toolKey} aria-hidden="true">
+          J
+        </span>
+        <span className={ui.icon} aria-hidden="true">
+          <ItemIcon icon="book" />
+        </span>
+        {fresh && <span className={ui.newDot} aria-hidden="true" />}
       </button>
       <button aria-label={t('Plants (P)')} title={t('Plants (P)')} onClick={() => openPanel('plants')}>
         <span className={ui.toolKey} aria-hidden="true">

@@ -35,7 +35,8 @@ export function OtterNamePanel() {
     if (!asking) input.current?.select();
   }, [asking]);
 
-  const close = () => useGame.setState({ panel: offer ? null : 'otter', renameOffer: false });
+  const back = useGame((s) => s.nameReturn);
+  const close = () => useGame.setState({ panel: offer ? null : back, renameOffer: false });
   const later = () => useGame.setState({ panel: null, renameOffer: false });
 
   if (asking)

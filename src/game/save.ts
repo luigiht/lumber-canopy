@@ -5,6 +5,7 @@ import type { ToolId } from './tools';
 import { MAX_COMPOST_LEVEL, compostStats } from '@/config/compost';
 import type { WeatherSave } from '@/engine/Weather';
 import { OTTER_DEFAULT_NAME, validOtterName, type OtterSave } from './otter';
+import { newJournal, normalizeJournal, type JournalSave } from './journal';
 
 /** Rock piles and the compost heap: how much is left and when (elapsed in-game hours) it refills. */
 export interface NodeState {
@@ -93,6 +94,8 @@ export interface SaveState {
   /** The river otter: seeds fed (friendship comes from this), its name, and whether the best-friend celebration has played (see game/otter.ts). */
   otter: OtterSave;
   bird: BirdSave;
+  /** The naturalist's journal: what's been discovered and when (see game/journal.ts). */
+  journal: JournalSave;
   savedAt: string;
   /** Real time spent playing, in seconds (counted while the game is open and visible). */
   playSeconds?: number;
@@ -126,6 +129,7 @@ export function newGameState(): SaveState {
     stats: { fished: 0, gathered: 0, planted: 0, propagated: 0, sold: 0, harvested: 0 },
     otter: { feeds: 0, name: OTTER_DEFAULT_NAME, celebrated: false },
     bird: { nextAt: FIRST_BIRD_HOURS, leaveAt: 0 },
+    journal: newJournal(),
     savedAt: new Date().toISOString(),
   };
 }
@@ -156,7 +160,7 @@ export function normalizeSave(raw: unknown): SaveState | null {
   const base = newGameState();
   const s = migrateGardenSpots(raw as Partial<SaveState>);
   const fit = <T,>(arr: T[] | undefined, fallback: T[]) => fallback.map((f, i) => arr?.[i] ?? f);
-  return {
+  const out: SaveState = {
     ...base,
     ...s,
     version: 1,
@@ -192,6 +196,16 @@ export function normalizeSave(raw: unknown): SaveState | null {
     },
     playSeconds: Math.max(0, Number(s.playSeconds) || 0),
   };
+  // Older saves have no journal: start one, filled in with what the save already shows.
+  out.journal = normalizeJournal(s.journal, {
+    decor: out.decor,
+    inventory: out.inventory,
+    pots: out.pots,
+    beds: out.field.beds,
+    growth: out.growth,
+    otterFeeds: out.otter.feeds,
+  });
+  return out;
 }
 
 /**

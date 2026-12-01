@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { SPEEDS, useGame } from '@/game/store';
 import { checkEmailConfirmed, deleteAccount, errorText, resendConfirmation, signOut } from '@/game/session';
 import { timeAgo } from './GameHud';
@@ -12,7 +12,6 @@ import { useTouchLayout } from './useTouchLayout';
 import { LanguageSelect } from './ScreenFooter';
 import { t } from '@/i18n';
 import { CONTROLS, TOUCH_CONTROLS } from '@/config/controls';
-import { setPrefs } from '@/game/prefs';
 import { SEASON_IDS, WEATHER, WEATHER_KINDS, seasonOf, type Season, type WeatherKind } from '@/config/seasons';
 
 interface Section {
@@ -62,6 +61,8 @@ function TimeSettings() {
       <SettingRow label={t('Time of day · {time}', { time: formatHour(hour) })}>
         <input
           className={styles.slider}
+          // Fills the groove up to the current hour.
+          style={{ '--fill': `${(hour / 24) * 100}%` } as CSSProperties}
           type="range"
           min={0}
           max={24}
@@ -315,42 +316,6 @@ function ControlsHelp() {
   );
 }
 
-/** Weather effects and sound. Kept in this browser, like the language. */
-function WeatherSettings() {
-  const prefs = useGame((s) => s.prefs);
-  return (
-    <>
-      <SettingRow label="Reduce weather effects">
-        <div className={styles.segmented} role="group" aria-label={t('Reduce weather effects')}>
-          {[false, true].map((on) => (
-            <button
-              key={String(on)}
-              className={prefs.reducedWeather === on ? styles.active : undefined}
-              aria-pressed={prefs.reducedWeather === on}
-              onClick={() => setPrefs({ reducedWeather: on })}
-            >
-              {on ? t('On') : t('Off')}
-            </button>
-          ))}
-        </div>
-      </SettingRow>
-      <p className={ui.note}>{t('Fewer raindrops and snowflakes, and no lightning flashes.')}</p>
-      <SettingRow label={t('Sound · {n}%', { n: Math.round(prefs.volume * 100) })}>
-        <input
-          className={styles.slider}
-          type="range"
-          min={0}
-          max={1}
-          step={0.05}
-          value={prefs.volume}
-          aria-label={t('Sound volume')}
-          onChange={(e) => setPrefs({ volume: Number(e.target.value) })}
-        />
-      </SettingRow>
-    </>
-  );
-}
-
 /** Development builds only: jump to any season and force any weather, for testing. */
 function DebugSettings() {
   const engine = useGame((s) => s.engine);
@@ -388,7 +353,6 @@ function DebugSettings() {
 /** Settings sections, in display order. Add new groups of options here. */
 const SECTIONS: Section[] = [
   { id: 'time', title: 'Time', content: <TimeSettings /> },
-  { id: 'weather', title: 'Weather and sound', content: <WeatherSettings /> },
   ...(process.env.NODE_ENV === 'development' ? [{ id: 'debug', title: 'Debug', content: <DebugSettings /> }] : []),
   { id: 'controls', title: 'Controls', content: <ControlsHelp /> },
   {

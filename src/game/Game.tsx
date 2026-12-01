@@ -5,10 +5,9 @@ import { useEffect, useRef } from 'react';
 import { Engine } from '@/engine/Engine';
 import { Hud } from '@/ui/Hud';
 import { SPEEDS, useGame } from './store';
-import { interact, onBuild, payStage, stopFishing, tickWorld, toast, tutorialEvent } from './actions';
+import { interact, journalWeather, onBuild, payStage, stopFishing, tickWorld, toast, tutorialEvent } from './actions';
 import { initSession, onArrivalDone } from './session';
 import { loadDisplay } from './display';
-import { loadPrefs } from './prefs';
 import { growthRate } from '@/config/seasons';
 import { ROCK_MAX } from './save';
 import { potStage } from './plants';
@@ -58,7 +57,6 @@ export default function Game() {
     engine.setIntroMode(useGame.getState().screen !== 'playing');
     useGame.setState({ engine, ready: true });
     loadDisplay();
-    loadPrefs();
     // Handy for debugging from the console.
     (window as unknown as { __engine?: Engine }).__engine = engine;
 
@@ -69,6 +67,8 @@ export default function Game() {
       engine.stations.setCompostLevel(s.compostLevel);
       engine.stations.setDecor(s.decor, s.build.phase === 'done');
       engine.interior.setDecor(s.decor);
+      // The curio cabinet appears once the naturalist's journal is complete.
+      engine.interior.setKeepsake(s.journal.rewards.includes('all'));
       engine.stations.setTablePots(s.pots.map((p) => ({ id: p.id, species: p.species, stage: potStage(p, s.growth.pots) })));
       engine.stations.setField(
         fieldBeds(s.field.level),
@@ -78,7 +78,9 @@ export default function Game() {
     syncWorld();
     const unsubscribe = useGame.subscribe((s, prev) => {
       if (s.screen !== prev.screen) engine.setIntroMode(s.screen !== 'playing');
-      if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.compostLevel !== prev.compostLevel || s.growth !== prev.growth || s.build.phase !== prev.build.phase)
+      // Weather seen in play goes in the journal (including what's falling when a game starts).
+      if (s.screen === 'playing' && (s.weather !== prev.weather || prev.screen !== 'playing')) journalWeather(s.weather);
+      if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.compostLevel !== prev.compostLevel || s.growth !== prev.growth || s.journal.rewards !== prev.journal.rewards || s.build.phase !== prev.build.phase)
         syncWorld();
     });
 

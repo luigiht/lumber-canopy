@@ -6,6 +6,7 @@ import type { ToolId } from './tools';
 import { newGameState, type BirdSave, type FieldSave, type GrowthClocks, type NodeState, type Stats, type SaveState } from './save';
 import type { WeatherKind } from '@/config/seasons';
 import type { OtterSave } from './otter';
+import type { JournalSave } from './journal';
 
 export interface BuildState {
   phase: 'plot' | 'building' | 'done';
@@ -44,6 +45,7 @@ export type Panel =
   | 'place'
   | 'otter'
   | 'otterName'
+  | 'journal'
   | 'bird'
   | 'bed'
   | 'field'
@@ -85,14 +87,7 @@ export interface Progress {
   stats: Stats;
   otter: OtterSave;
   bird: BirdSave;
-}
-
-/** Player preferences kept in this browser (see game/prefs.ts). */
-export interface Prefs {
-  /** Fewer weather particles and no lightning flashes. */
-  reducedWeather: boolean;
-  /** Sound volume, 0..1. */
-  volume: number;
+  journal: JournalSave;
 }
 
 export interface Display {
@@ -140,6 +135,8 @@ interface GameState extends Progress {
   otterCheer: number;
   /** The name panel opened from the best-friend celebration (asks first, then shows the form). */
   renameOffer: boolean;
+  /** Where the name panel goes back to when it closes (the otter's panel or the journal). */
+  nameReturn: Panel;
   /** A bird is perched near the cabin. */
   birdHere: boolean;
   /** The bird has been fed and is off fetching a gift. */
@@ -149,7 +146,6 @@ interface GameState extends Progress {
   toasts: Toast[];
   fishing: FishingState | null;
   display: Display;
-  prefs: Prefs;
   /** The weather right now (mirrors the engine, for the HUD). */
   weather: WeatherKind;
 }
@@ -162,9 +158,9 @@ export const SPEEDS = [
 ] as const;
 
 export function progressOf(save: SaveState): Progress {
-  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, arrived, tutorial, stats, otter, bird } =
+  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, arrived, tutorial, stats, otter, bird, journal } =
     save;
-  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, arrived, tutorial, stats, otter, bird };
+  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, arrived, tutorial, stats, otter, bird, journal };
 }
 
 export const useGame = create<GameState>(() => ({
@@ -204,12 +200,12 @@ export const useGame = create<GameState>(() => ({
   otterBusy: false,
   otterCheer: 0,
   renameOffer: false,
+  nameReturn: 'otter',
   birdHere: false,
   birdBusy: false,
   sleep: null,
   toasts: [],
   fishing: null,
   display: { brightness: 1, textScale: 1 },
-  prefs: { reducedWeather: false, volume: 0.7 },
   weather: 'clear',
 }));

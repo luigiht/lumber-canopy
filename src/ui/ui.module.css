@@ -808,3 +808,22 @@
     }
   }
 }
+
+/* ---- Naturalist's journal (toolbar button) ---- */
+
+/* New pages waiting: a small amber dot on the journal button. */
+.newDot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  background: var(--amber);
+  border: 2px solid var(--wood-darker);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.toolbar button {
+  position: relative;
+}

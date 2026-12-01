@@ -16,17 +16,23 @@ export const CloseIcon = () => (
   </svg>
 );
 
-/** Centred wood panel over a dimmed scene. Esc or a click outside closes it. */
+/**
+ * Centred wood panel over a dimmed scene. Esc or a click outside closes it. With `frame`, the panel
+ * and its header are left out: the children draw their own frame (with that class) and close button,
+ * like the naturalist's journal, which is a book.
+ */
 export function Dialog({
   title,
   onClose,
   children,
   wide,
+  frame,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  frame?: string;
 }) {
   const engine = useGame((s) => s.engine);
   const panel = useRef<HTMLDivElement>(null);
@@ -57,20 +63,23 @@ export function Dialog({
     <div className={hud.backdrop} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={panel}
-        className={`${hud.panel} ${hud.settings} ${wide ? ui.wide : ''}`}
+        className={frame ?? `${hud.panel} ${hud.settings} ${wide ? ui.wide : ''}`}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={id}
+        aria-labelledby={frame ? undefined : id}
+        aria-label={frame ? t(title) : undefined}
         tabIndex={-1}
       >
-        <div className={hud.settingsHeader}>
-          <h2 id={id} className={hud.settingsTitle}>
-            {t(title)}
-          </h2>
-          <button className={hud.iconButton} onClick={onClose} aria-label={t('Close {name}', { name: t(title).toLowerCase() })}>
-            <CloseIcon />
-          </button>
-        </div>
+        {!frame && (
+          <div className={hud.settingsHeader}>
+            <h2 id={id} className={hud.settingsTitle}>
+              {t(title)}
+            </h2>
+            <button className={hud.iconButton} onClick={onClose} aria-label={t('Close {name}', { name: t(title).toLowerCase() })}>
+              <CloseIcon />
+            </button>
+          </div>
+        )}
         {children}
       </div>
     </div>

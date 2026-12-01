@@ -1,0 +1,667 @@
+/*
+ * The naturalist's journal as an open book: a green leather cover with gold tooling and stitching,
+ * coloured index tabs, two parchment pages either side of the spine (the chapter's entries on the
+ * left, the open entry on the right), page numbers, and a red ribbon bookmark. On phones it shows one
+ * page at a time.
+ */
+
+.book {
+  --ink: #3a2414;
+  --inkSoft: #7a5a3a;
+  --gold: #e8c66a;
+  --leather: #2f4a2a;
+  --leatherDark: #1c2e19;
+  --tab: #5f8a3f;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(940px, 100%);
+  min-width: 0;
+  max-height: calc(100vh - 48px);
+  padding: 14px 16px 18px;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.06), transparent 60%),
+    repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 5px),
+    linear-gradient(180deg, var(--leather), #243a20);
+  border-radius: 6px 10px 10px 6px;
+  box-shadow:
+    inset 0 0 0 3px var(--leatherDark),
+    inset 0 0 0 5px rgba(232, 198, 106, 0.55),
+    inset 0 0 0 6px var(--leatherDark),
+    0 8px 0 #142212,
+    0 22px 44px rgba(0, 0, 0, 0.55);
+  animation: bookOpen 180ms ease-out;
+}
+
+.book:focus {
+  outline: none;
+}
+
+/* Stitching around the cover. */
+.book::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: 2px dashed rgba(240, 220, 170, 0.28);
+  border-radius: 5px;
+  pointer-events: none;
+}
+
+@keyframes bookOpen {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book {
+    animation: none;
+  }
+}
+
+/* ---- Cover: tooled title, progress and the brass clasp that closes it ---- */
+
+.cover {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 2px 8px 12px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-weight: normal;
+  font-size: calc(24px * var(--text-scale, 1));
+  color: var(--gold);
+  text-shadow:
+    0 2px 0 #142212,
+    0 -1px 0 rgba(255, 240, 200, 0.25);
+  white-space: nowrap;
+}
+
+.progressWrap {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 120px;
+  color: rgba(246, 231, 200, 0.85);
+  font-size: calc(13px * var(--text-scale, 1));
+}
+
+.goldStamp {
+  padding: 1px 8px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  color: var(--gold);
+  border: 2px solid var(--gold);
+  border-radius: 3px;
+  transform: rotate(-4deg);
+  white-space: nowrap;
+}
+
+.clasp {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: #3a2414;
+  background: linear-gradient(180deg, #f2d98a, #c9a24a 60%, #a8822f);
+  border: 2px solid #3a2a10;
+  border-radius: 4px;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 248, 220, 0.6),
+    inset -2px -2px 0 rgba(90, 60, 10, 0.5),
+    0 2px 0 #142212;
+  cursor: pointer;
+}
+
+.clasp:hover {
+  filter: brightness(1.08);
+}
+
+.clasp:active {
+  transform: translateY(1px);
+}
+
+.clasp:focus-visible,
+.tab:focus-visible,
+.entry:focus-visible,
+.inkButton:focus-visible,
+.turn:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* ---- Index tabs, standing on the top edge of the pages (fully above them, never tucked under) ---- */
+
+.tabs {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 18px 0;
+  margin-bottom: 2px;
+  /* Tabs that don't fit scroll sideways (on phones) rather than widening the book. */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 5px 12px 6px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: calc(15px * var(--text-scale, 1));
+  color: #fff3d6;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tab) 82%, white), var(--tab));
+  border: 2px solid rgba(0, 0, 0, 0.45);
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25);
+  opacity: 0.88;
+  transition:
+    padding 120ms ease-out,
+    opacity 120ms ease-out;
+  cursor: pointer;
+}
+
+/* Hovered and open tabs grow taller; their bottoms stay on the page edge. */
+.tab:hover {
+  padding-top: 7px;
+  opacity: 1;
+}
+
+.tab[aria-selected='true'] {
+  padding: 8px 14px 8px;
+  opacity: 1;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    0 -2px 0 rgba(255, 240, 200, 0.25);
+}
+
+.tabCount {
+  font-family: var(--font-body);
+  font-size: calc(11px * var(--text-scale, 1));
+  opacity: 0.85;
+}
+
+.tabDot {
+  width: 8px;
+  height: 8px;
+  background: var(--amber);
+  border: 2px solid #3a2414;
+  border-radius: 50%;
+}
+
+/* ---- The open spread: two parchment pages and the spine ---- */
+
+.spread {
+  /*
+   * Ink on paper: the game's dark text shadow (globals.css) reads as a smudge on parchment, so the
+   * pages use a much lighter one, for text and pixel icons alike.
+   */
+  --shadow-y: 1px;
+  --shadow-color: rgba(120, 90, 50, 0.16);
+  text-shadow: var(--shadow-x) var(--shadow-y) 0 var(--shadow-color);
+  position: relative;
+  /* Above the ribbon, which is tucked in between the pages. */
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+  min-height: min(460px, calc(100vh - 200px));
+  overflow: hidden;
+  background: #f1e3c2;
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 2px #b89c6a,
+    0 3px 0 #ead9b2,
+    0 4px 0 #c9b086,
+    0 6px 0 #e6d3a9,
+    0 7px 0 #bfa476;
+}
+
+/* The fold: shadow deepening into the spine. */
+.spread::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 48px;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(90, 60, 25, 0.18) 38%,
+    rgba(50, 30, 12, 0.42) 50%,
+    rgba(90, 60, 25, 0.18) 62%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+.page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 20px 30px 44px;
+  overflow-y: auto;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 27px, rgba(120, 90, 50, 0.07) 27px 28px),
+    linear-gradient(90deg, #e7d4ab, #f6e9cc 18%, #f6e9cc 82%, #ecdcb6);
+}
+
+.left {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 27px, rgba(120, 90, 50, 0.07) 27px 28px),
+    linear-gradient(90deg, #e2cd9f, #f4e6c6 14%, #f6e9cc 80%, #e9d8b0);
+}
+
+.right {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 27px, rgba(120, 90, 50, 0.07) 27px 28px),
+    linear-gradient(90deg, #e9d8b0, #f6e9cc 20%, #f4e6c6 86%, #e2cd9f);
+}
+
+.pageNumber {
+  position: absolute;
+  bottom: 12px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: calc(15px * var(--text-scale, 1));
+  color: #9a7a50;
+}
+
+.left .pageNumber {
+  left: 30px;
+}
+
+.right .pageNumber {
+  right: 30px;
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-weight: normal;
+  font-size: calc(21px * var(--text-scale, 1));
+  color: var(--ink);
+}
+
+.headRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ink {
+  margin: 0;
+  font-size: calc(14px * var(--text-scale, 1));
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.inkSoft {
+  margin: 0;
+  font-size: calc(13px * var(--text-scale, 1));
+  line-height: 1.4;
+  color: var(--inkSoft);
+}
+
+.rule {
+  height: 0;
+  margin: 2px 0;
+  border: none;
+  border-top: 2px dashed rgba(120, 90, 50, 0.35);
+}
+
+/* A red rubber stamp for a finished chapter. */
+.stamp {
+  flex: none;
+  padding: 1px 8px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  color: #b23a2a;
+  border: 2px solid #b23a2a;
+  border-radius: 3px;
+  opacity: 0.85;
+  transform: rotate(-6deg);
+}
+
+/* ---- Entries on the left page: little specimen labels ---- */
+
+.entries {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(84px, 100%), 1fr));
+  gap: 8px;
+}
+
+.entry {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 8px 4px 6px;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: calc(12px * var(--text-scale, 1));
+  line-height: 1.15;
+  text-align: center;
+  color: var(--ink);
+  background: rgba(255, 251, 238, 0.45);
+  border: 2px dashed rgba(120, 90, 50, 0.4);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.entry:hover {
+  background: rgba(255, 251, 238, 0.85);
+}
+
+.found {
+  background: rgba(255, 251, 238, 0.8);
+  border-style: solid;
+  border-color: rgba(110, 75, 40, 0.5);
+  box-shadow: 1px 2px 0 rgba(90, 60, 30, 0.22);
+}
+
+.selected {
+  outline: 3px solid var(--tab);
+  outline-offset: 1px;
+}
+
+.entryIcon {
+  font-size: calc(24px * var(--text-scale, 1));
+  line-height: 1;
+}
+
+.question {
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: calc(24px * var(--text-scale, 1));
+  line-height: 1;
+  color: rgba(110, 75, 40, 0.4);
+}
+
+.locked {
+  color: rgba(90, 60, 30, 0.55);
+}
+
+.newMark {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  padding: 0 4px;
+  font-size: calc(10px * var(--text-scale, 1));
+  font-weight: 700;
+  color: #fff6e0;
+  background: #b23a2a;
+  border-radius: 2px;
+  transform: rotate(6deg);
+}
+
+/* ---- The open entry on the right page ---- */
+
+.specimen {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* The drawing, taped in at a slight angle. */
+.plate {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 84px;
+  height: 84px;
+  font-size: calc(48px * var(--text-scale, 1));
+  background: #fffaf0;
+  border: 2px solid rgba(110, 75, 40, 0.45);
+  box-shadow: 2px 3px 0 rgba(90, 60, 30, 0.25);
+  transform: rotate(-3deg);
+}
+
+.plate::before,
+.plate::after {
+  content: '';
+  position: absolute;
+  width: 26px;
+  height: 10px;
+  background: rgba(235, 220, 170, 0.75);
+  box-shadow: 0 1px 0 rgba(90, 60, 30, 0.15);
+}
+
+.plate::before {
+  top: -6px;
+  left: -8px;
+  transform: rotate(-30deg);
+}
+
+.plate::after {
+  right: -8px;
+  bottom: -5px;
+  transform: rotate(-30deg);
+}
+
+.plateLocked {
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  color: rgba(110, 75, 40, 0.4);
+  background: rgba(255, 250, 240, 0.4);
+  border-style: dashed;
+}
+
+.entryTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.date {
+  font-size: calc(12px * var(--text-scale, 1));
+  font-style: italic;
+  color: var(--inkSoft);
+}
+
+.hearts {
+  display: flex;
+  gap: 4px;
+  font-size: calc(20px * var(--text-scale, 1));
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: calc(14px * var(--text-scale, 1));
+  border-bottom: 1px dashed rgba(120, 90, 50, 0.35);
+}
+
+.timeline li.pending {
+  color: rgba(90, 60, 30, 0.5);
+}
+
+/* Small buttons written on the page. */
+.inkButton {
+  align-self: flex-start;
+  padding: 4px 12px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: calc(15px * var(--text-scale, 1));
+  color: var(--ink);
+  background: #ead9b0;
+  border: 2px solid #8a6a40;
+  border-radius: 3px;
+  box-shadow: 0 2px 0 rgba(90, 60, 30, 0.35);
+  cursor: pointer;
+}
+
+.inkButton:hover {
+  background: #f2e3bd;
+}
+
+.inkButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Turning the page: arrows in the bottom corners of the right page. */
+.turns {
+  position: absolute;
+  right: 22px;
+  bottom: 8px;
+  left: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.turn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: calc(26px * var(--text-scale, 1));
+  line-height: 1;
+  color: var(--ink);
+  background: #ead9b0;
+  border: 2px solid #8a6a40;
+  border-radius: 3px;
+  box-shadow: 0 2px 0 rgba(90, 60, 30, 0.35);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.turn:hover {
+  background: #f2e3bd;
+}
+
+.turn:active {
+  transform: translateY(1px);
+}
+
+.right .turns .pageNumber {
+  position: static;
+}
+
+/* ---- Ribbon bookmark: tucked between the pages, coming out from under them and hanging past the cover ---- */
+
+.ribbon {
+  position: absolute;
+  right: 22%;
+  bottom: -30px;
+  /* Behind the pages (z-index 1), so only the part below them shows. */
+  z-index: 0;
+  width: 16px;
+  height: 80px;
+  background:
+    linear-gradient(180deg, rgba(40, 10, 6, 0.45), transparent 45%),
+    linear-gradient(90deg, #9c3b2e, #c2553f 45%, #9c3b2e);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 85%, 0 100%);
+  pointer-events: none;
+}
+
+/* ---- Phones: one page at a time ---- */
+
+.backLink {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .book {
+    padding: 10px 10px 14px;
+  }
+
+  .cover {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+  }
+
+  .title {
+    font-size: calc(20px * var(--text-scale, 1));
+  }
+
+  .progressWrap {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .clasp {
+    margin-left: auto;
+  }
+
+  .tabs {
+    padding: 0 6px;
+  }
+
+  .spread {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .spread::after {
+    display: none;
+  }
+
+  .spread[data-view='entry'] .left,
+  .spread[data-view='index'] .right {
+    display: none;
+  }
+
+  .page {
+    padding: 16px 16px 52px;
+  }
+
+  .backLink {
+    display: inline-block;
+  }
+}

@@ -885,6 +885,28 @@ export const PIXEL_ICONS = {
       '................',
     ],
   },
+  // The naturalist's journal (toolbar).
+  book: {
+    palette: { O: '#2a1a10', C: '#4f7a3a', c: '#365a28', L: '#6a9a4a', P: '#f2e6c8', p: '#d8c69c', G: '#e8b84a', R: '#c2553f', S: '#8a5a31' },
+    rows: [
+      '................',
+      '..OOOOOOOOOOOO..',
+      '.OLCCCCCCCCCCcO.',
+      '.OLCCCCGGCCCCcO.',
+      '.OLCCCGLLGCCCcO.',
+      '.OLCCGLCCLGCCcO.',
+      '.OLCCCGLLGCCCcO.',
+      '.OLCCCCGGCCCCcO.',
+      '.OLCCCCCCCCCCcO.',
+      '.OLCCCCCCCCCCcO.',
+      '.OLCCCCCCCCCCcOR',
+      '.OccccccccccccOR',
+      '.OPPPPPPPPPPPPOR',
+      '.OpppppppppppSO.',
+      '..OOOOOOOOOOOO..',
+      '................',
+    ],
+  },
   heart: {
     palette: { O: '#3a0d0d', R: '#d94a4a', D: '#a83232', H: '#ffb3a8' },
     rows: [

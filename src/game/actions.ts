@@ -13,6 +13,20 @@ import { daylight, growthRate } from '@/config/seasons';
 import { MAX_TOOL_LEVEL, TOOLS, TOOL_STATS, levelIndex, type ToolId } from './tools';
 import { requestSave } from './session';
 import { MAX_COMPOST_LEVEL, compostStats, COMPOST_LEVELS } from '@/config/compost';
+import {
+  CHAPTER_IDS,
+  CHAPTER_NAMES,
+  CHAPTER_REWARDS,
+  chapterComplete,
+  findPageFor,
+  journalComplete,
+  pageId,
+  pageName,
+  rewardText,
+  type Chapter,
+  type JournalSave,
+} from './journal';
+import type { WeatherKind } from '@/config/seasons';
 
 /* Game rules: everything the player does goes through here, and changes the store. */
 
@@ -298,6 +312,7 @@ export function tickWorld(elapsed: number) {
   if (due(s.compost)) set({ compost: { left: compostStats(s.compostLevel).max, refillAt: 0 } });
   tickBird(elapsed);
   maybeCelebrateOtter();
+  journalGrown();
 }
 
 // ---- Birds ------------------------------------------------------------------------------------
@@ -352,6 +367,7 @@ let birdBoost = 0;
 function onBirdGift() {
   const c = rollBirdGift(birdBoost);
   give({ [c.item]: c.amount });
+  journalDiscover('gifts', c.item);
   const name = itemDef(c.item).name;
   toast(
     c.rarity === 'rare' ? t('The bird brought you something special: {name}!', { name }) : t('The bird brought you {n} × {name}.', { n: c.amount, name }),
@@ -481,6 +497,9 @@ export function feedOtter(seedId: ItemId) {
   const before = s.otter.feeds;
   const feeds = before + 1;
   set({ otter: { ...s.otter, feeds } });
+  if (before === 0) journalOtter({ met: s.day });
+  const reached = otterLevel(feeds) > otterLevel(before) ? otterLevel(feeds) : 0;
+  if (reached) journalOtter({ [(['friend', 'goodFriend', 'bestFriend'] as const)[reached - 1]]: s.day });
   if (!isFriend(feeds)) {
     const left = FRIEND_FEEDS - feeds;
     toast(t('{name} munches the seed happily. {n} more and they’ll trust you.', { name, n: left }), 'good');
@@ -504,6 +523,9 @@ function onOtterFind() {
   const c = rollOtterFind(level);
   give({ [c.item]: c.amount });
   set({ otterBusy: false });
+  const page = findPageFor(c.item);
+  journalOtter({ finds: get().journal.otter.finds + 1 });
+  journalDiscover('finds', page.key, page.species);
   const name = itemDef(c.item).name;
   const otter = s.otter.name;
   toast(
@@ -538,9 +560,9 @@ function maybeCelebrateOtter() {
 }
 
 /** Opens the name panel (from the otter's panel). Renaming unlocks at best friend, and stays open any time after. */
-export function openOtterName() {
+export function openOtterName(from: Panel = 'otter') {
   if (!isBestFriend(get().otter.feeds)) return;
-  set({ panel: 'otterName', renameOffer: false });
+  set({ panel: 'otterName', renameOffer: false, nameReturn: from });
 }
 
 /** Gives the otter a new name; returns false if it isn't valid. */
@@ -549,8 +571,9 @@ export function renameOtter(raw: string) {
   const { name, problem } = checkOtterName(raw);
   if (problem || !isBestFriend(s.otter.feeds)) return false;
   const changed = name !== s.otter.name;
-  set({ otter: { ...s.otter, name }, panel: 'otter', renameOffer: false, otterCheer: changed ? performance.now() : s.otterCheer });
+  set({ otter: { ...s.otter, name }, panel: s.renameOffer ? null : s.nameReturn, renameOffer: false, otterCheer: changed ? performance.now() : s.otterCheer });
   if (changed) {
+    journalOtter({ names: [...s.journal.otter.names, { name, day: s.day }] });
     s.engine?.otterCelebrate();
     toast(t('Say hello to {name}!', { name }), 'good');
   }
@@ -561,6 +584,74 @@ export function renameOtter(raw: string) {
 /** Back to the otter's first name. */
 export function resetOtterName() {
   return renameOtter(OTTER_DEFAULT_NAME);
+}
+
+// ---- Naturalist's journal ---------------------------------------------------------------------
+
+/** Updates the otter's friendship page. */
+function journalOtter(change: Partial<JournalSave['otter']>) {
+  set((s) => ({ journal: { ...s.journal, otter: { ...s.journal.otter, ...change } } }));
+}
+
+/**
+ * Records a discovery: the first time unlocks its page (dated today), marks it new, and says so; the
+ * otter's seeds and cuttings pages also note each new species. Then any chapter just completed gives
+ * its reward.
+ */
+function journalDiscover(chapter: Chapter, key: string, species?: SpeciesId) {
+  const s = get();
+  if (s.screen !== 'playing') return;
+  let j = s.journal;
+  const first = !(key in j[chapter]);
+  if (first) j = { ...j, [chapter]: { ...j[chapter], [key]: s.day }, unseen: [...j.unseen, pageId(chapter, key)] };
+  if (species && (key === 'seeds' || key === 'cuttings') && !j.findSpecies[key].includes(species))
+    j = { ...j, findSpecies: { ...j.findSpecies, [key]: [...j.findSpecies[key], species] } };
+  if (j === s.journal) return;
+  set({ journal: j });
+  if (!first) return;
+  toast(t('New journal page: {name}', { name: pageName(chapter, key) }));
+  journalRewards();
+}
+
+/** Gives each completed chapter's reward once, and the keepsake when the whole journal is done. */
+function journalRewards() {
+  for (const c of CHAPTER_IDS) {
+    const j = get().journal;
+    if (j.rewards.includes(c) || !chapterComplete(j, c)) continue;
+    const { coins, ...items } = CHAPTER_REWARDS[c];
+    set((s) => ({ coins: s.coins + (coins ?? 0), journal: { ...s.journal, rewards: [...s.journal.rewards, c] } }));
+    give(items);
+    toast(t('Journal chapter complete: {chapter}! You receive {reward}.', { chapter: t(CHAPTER_NAMES[c]), reward: rewardText(c) }), 'rare');
+    get().engine?.otterCelebrate();
+  }
+  const j = get().journal;
+  if (journalComplete(j) && !j.rewards.includes('all')) {
+    set((s) => ({ journal: { ...s.journal, rewards: [...s.journal.rewards, 'all'] }, otterCheer: performance.now() }));
+    get().engine?.otterCelebrate();
+    toast(t('Your journal is complete: you’re a true naturalist! A curio cabinet now stands in the bedroom loft.'), 'rare');
+  }
+  requestSave();
+}
+
+/** Plants whose pot or bed has just reached full size get their page. Checked as the clock moves. */
+function journalGrown() {
+  const s = get();
+  if (s.screen !== 'playing') return;
+  for (const pot of s.pots) if (!(pot.species in s.journal.plants) && potStage(pot, s.growth.pots) === 3) journalDiscover('plants', pot.species);
+  for (const bed of s.field.beds)
+    if (bed && !(bed.species in get().journal.plants) && potStage(bed, s.growth.beds) === 3) journalDiscover('plants', bed.species);
+}
+
+/** Weather seen while playing gets its page. */
+export function journalWeather(kind: WeatherKind) {
+  if (!(kind in get().journal.weather)) journalDiscover('weather', kind);
+}
+
+/** Opening a page takes it off the "new" list. */
+export function markJournalSeen(chapter: Chapter, key: string) {
+  const id = pageId(chapter, key);
+  const j = get().journal;
+  if (j.unseen.includes(id)) set({ journal: { ...j, unseen: j.unseen.filter((u) => u !== id) } });
 }
 
 // ---- Plants -----------------------------------------------------------------------------------

@@ -35,7 +35,6 @@ import type { ToolId } from '@/game/tools';
 import { WORLD, roadCenterX, roadSlope } from '@/config/world';
 import { SEASONS, daylight, firstDayOf, seasonMoment, type Season, type WeatherKind } from '@/config/seasons';
 import { Weather, type WeatherSave } from './Weather';
-import { Ambience } from './Ambience';
 import { canopyDepthMaterial, lookColor, lookValue, updateSeasonLook } from './seasonLook';
 import { Precipitation } from '@/world/precipitation';
 import { mistDensity } from '@/world/mist';
@@ -139,12 +138,9 @@ export class Engine {
   private readonly tmp = new THREE.Vector3();
   readonly weather = new Weather();
   private readonly precip: Precipitation;
-  private readonly ambience: Ambience;
-  private reducedWeather = false;
   /** Lightning: seconds to the next strike, and how far into the current flash. */
   private nextStrike = 4;
   private strikeT = -1;
-  private readonly thunders: number[] = [];
   private roofed = false;
   private readonly waterTint = new THREE.Color();
   private readonly waterRef = new THREE.Color(SEASONS.Summer.look.water.tint);
@@ -248,7 +244,6 @@ export class Engine {
     // Leaves fall from the broadleaf trees nearest the clearing.
     this.precip.setTrees([...this.props.canopies].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)));
     this.outside.add(this.precip.group);
-    this.ambience = new Ambience();
     this.weather.onChange = (kind) => this.events.onWeather?.(kind);
 
     // Illustrated look: render into a multisampled target with depth, ink the outlines, let lamps
@@ -358,7 +353,7 @@ export class Engine {
     dn.sunStrength = lookValue(moment, (l) => l.sunIntensity);
     dn.cloud = w.cloud;
     dn.fogAmount = w.fog;
-    // Thunder is heard inside too; the flash only lights up the valley.
+    // The flash only lights up the valley, not the cabin interior.
     const flash = this.updateLightning(dt, w.storm);
     dn.flash = this.inside ? 0 : flash;
 
@@ -377,7 +372,6 @@ export class Engine {
     const leafFall = lookValue(moment, (l) => l.leafFall);
     const petals = lookValue(moment, (l) => l.petals);
     this.precip.setLeafColors(petals > leafFall ? [0xf0c4cf, 0xf6e9ec, 0xe8a8b8] : SEASONS.Autumn.look.leaves);
-    this.precip.reduced = this.reducedWeather;
     this.precip.update(this.time, this.iso.target, {
       rain: w.rain,
       snow: w.snow,
@@ -386,18 +380,10 @@ export class Engine {
       windLeaves: leafFall * Math.max(0, w.wind - 0.4) * 1.6,
       light: Math.max(0.15, 1 - dn.nightFactor) * (1 - w.cloud * 0.25),
     });
-    this.ambience.update({ rain: w.rain, wind: w.wind, snow: w.snow, inside: this.inside });
   }
 
-  /** Lightning flashes during storms (none with reduced effects), each followed by thunder. Returns the flash. */
+  /** Lightning flashes during storms. Returns the flash. */
   private updateLightning(dt: number, storm: number) {
-    for (let i = this.thunders.length - 1; i >= 0; i--) {
-      this.thunders[i] -= dt;
-      if (this.thunders[i] <= 0) {
-        this.thunders.splice(i, 1);
-        this.ambience.thunder(this.inside);
-      }
-    }
     if (storm < 0.5) {
       this.strikeT = -1;
       return 0;
@@ -406,26 +392,13 @@ export class Engine {
     if (this.nextStrike <= 0) {
       this.nextStrike = 7 + Math.random() * 14;
       this.strikeT = 0;
-      // Distant: the thunder comes a few seconds after the flash.
-      this.thunders.push(1 + Math.random() * 3);
     }
     if (this.strikeT < 0) return 0;
     this.strikeT += dt;
     const t = this.strikeT;
     if (t > 0.5) this.strikeT = -1;
-    if (this.reducedWeather) return 0;
     // A bright flicker, a pause, then a fading second flash.
     return t < 0.07 ? 1 : t < 0.16 ? 0.15 : t < 0.22 ? 0.75 : Math.max(0, 0.75 - (t - 0.22) * 3);
-  }
-
-  /** Fewer weather particles and no lightning flashes (accessibility and performance). */
-  setReducedWeather(on: boolean) {
-    this.reducedWeather = on;
-  }
-
-  /** Sound volume, 0..1 (0 mutes). */
-  setVolume(v: number) {
-    this.ambience.setVolume(v);
   }
 
   /** Debug: jump ahead to the second day of `season` (so its colours have fully blended in). */
@@ -1048,6 +1021,5 @@ export class Engine {
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.debug.dispose();
-    this.ambience.dispose();
   }
 }

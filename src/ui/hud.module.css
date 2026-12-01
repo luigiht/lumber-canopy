@@ -325,9 +325,89 @@
     0 2px 0 var(--wood-darker);
 }
 
+/*
+ * Sliders (time of day): the progress bar's carved groove, filled in honey-amber up to the value
+ * (`--fill`, set inline), with a notch every quarter and a square wooden knob that drags along it.
+ */
 .slider {
+  --fill: 50%;
+  --groove:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.32) 0 2px, transparent 2px 25%),
+    linear-gradient(180deg, #24160c, var(--wood-darker) 40%, #2e1c10);
+  --amberFill:
+    repeating-linear-gradient(90deg, transparent 0 6px, rgba(120, 66, 10, 0.32) 6px 8px) 0 0 / var(--fill) 100% no-repeat,
+    linear-gradient(180deg, #ffe09a 0 2px, #ffc768 2px, #f0a73c 55%, #d98c26) 0 0 / var(--fill) 100% no-repeat;
   width: 100%;
-  accent-color: var(--amber);
+  height: 26px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.slider::-webkit-slider-runnable-track {
+  box-sizing: border-box;
+  height: 16px;
+  background: var(--amberFill), var(--groove);
+  border: 2px solid var(--wood-darker);
+  border-radius: 2px;
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.45),
+    inset -2px -2px 0 rgba(255, 214, 150, 0.12),
+    0 1px 0 rgba(255, 214, 150, 0.22);
+}
+
+.slider::-moz-range-track {
+  box-sizing: border-box;
+  height: 16px;
+  background: var(--amberFill), var(--groove);
+  border: 2px solid var(--wood-darker);
+  border-radius: 2px;
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.45),
+    inset -2px -2px 0 rgba(255, 214, 150, 0.12),
+    0 1px 0 rgba(255, 214, 150, 0.22);
+}
+
+.slider::-webkit-slider-thumb {
+  box-sizing: border-box;
+  width: 16px;
+  height: 26px;
+  margin-top: -7px;
+  background: linear-gradient(180deg, var(--wood-edge), var(--wood-light) 45%, var(--wood));
+  border: 2px solid var(--wood-darker);
+  border-radius: 2px;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 226, 170, 0.45),
+    inset -2px -2px 0 rgba(20, 10, 4, 0.45),
+    0 2px 0 var(--wood-darker);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 16px;
+  height: 26px;
+  background: linear-gradient(180deg, var(--wood-edge), var(--wood-light) 45%, var(--wood));
+  border: 2px solid var(--wood-darker);
+  border-radius: 2px;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 226, 170, 0.45),
+    inset -2px -2px 0 rgba(20, 10, 4, 0.45),
+    0 2px 0 var(--wood-darker);
+}
+
+/* The knob lights up honey-amber while it's held or hovered, like a pressed button. */
+.slider:hover::-webkit-slider-thumb,
+.slider:active::-webkit-slider-thumb {
+  background: linear-gradient(180deg, #ffe09a, #ffc768 45%, #d98c26);
+}
+
+.slider:hover::-moz-range-thumb,
+.slider:active::-moz-range-thumb {
+  background: linear-gradient(180deg, #ffe09a, #ffc768 45%, #d98c26);
 }
 
 /* Prompts anchored to a point in the world (positioned from script). */
@@ -424,17 +504,37 @@
   font-size: calc(15px * var(--text-scale, 1));
 }
 
+/*
+ * Progress bars (building, growing pots and beds, tasks, the journal): a groove carved into the wood,
+ * with the same pixel bevel as the panels, and faint notches every tenth. The fill is honey-amber like
+ * a selected button, lit along the top and split into chunky pixel segments.
+ */
 .progress {
-  height: 10px;
-  background: var(--wood-darker);
+  position: relative;
+  height: 16px;
+  padding: 2px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgba(0, 0, 0, 0.3) calc(10% - 2px) 10%),
+    linear-gradient(180deg, #24160c, var(--wood-darker) 40%, #2e1c10);
+  border: 2px solid var(--wood-darker);
   border-radius: 2px;
-  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35);
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.45),
+    inset -2px -2px 0 rgba(255, 214, 150, 0.12),
+    0 1px 0 rgba(255, 214, 150, 0.22);
   overflow: hidden;
 }
 
 .progressFill {
   height: 100%;
-  background: linear-gradient(180deg, #ffd27a, var(--amber) 60%, #d98c26);
+  min-width: 0;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 6px, rgba(120, 66, 10, 0.32) 6px 8px),
+    linear-gradient(180deg, #ffe09a 0 2px, #ffc768 2px, #f0a73c 55%, #d98c26);
+  border-radius: 1px;
+  box-shadow:
+    inset 0 -2px 0 rgba(120, 66, 10, 0.45),
+    1px 0 0 rgba(255, 236, 200, 0.35);
   transition: width 120ms linear;
 }
 

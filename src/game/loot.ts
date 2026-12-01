@@ -109,6 +109,14 @@ const BIRD_RARE: [ItemId, number][] = [
   ['copper', 2],
 ];
 
+/** Every item a bird can bring (one journal page each). */
+export const BIRD_GIFT_ITEMS: ItemId[] = [...new Set([...BIRD_COMMON, ...BIRD_RARE].map(([id]) => id))];
+
+/** Every material the otter can bring; its plant finds are grouped as seeds and cuttings in the journal. */
+export const OTTER_FIND_MATERIALS: ItemId[] = [...new Set([...COMMON, ...UNCOMMON, ...OTTER_RARE].map(([id]) => id))].filter(
+  (id) => !id.includes(':'),
+);
+
 /** A bird's gift. `rareBoost` (0..1) raises the chance of a rare one: birds repay rarer seeds. */
 export function rollBirdGift(rareBoost = 0, rnd: () => number = Math.random): Catch {
   if (rnd() < 0.3 + rareBoost * 0.3) return { item: weighted(BIRD_RARE, rnd()), amount: 1, rarity: 'rare' };

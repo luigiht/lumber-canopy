@@ -69,7 +69,7 @@ export function OtterPanel() {
         <span className={ui.note}>{best ? t('You’re best friends: rename them any time.') : t('Become best friends to rename.')}</span>
         <button
           className={ui.text}
-          onClick={openOtterName}
+          onClick={() => openOtterName('otter')}
           disabled={!best}
           aria-disabled={!best}
           title={best ? undefined : t('Become best friends to rename.')}

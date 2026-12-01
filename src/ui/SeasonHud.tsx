@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { toast } from '@/game/actions';
 import { useGame } from '@/game/store';
-import { WEATHER, dayInSeason, seasonOf, type Season, type WeatherKind } from '@/config/seasons';
+import { WEATHER, seasonOf, type Season, type WeatherKind } from '@/config/seasons';
 import { t } from '@/i18n';
 import { ItemIcon } from './ItemIcon';
 import type { PixelIconName } from './pixelIcons';
@@ -25,7 +25,10 @@ const WEATHER_ICON: Partial<Record<WeatherKind, PixelIconName>> = {
   heavySnow: 'snow',
 };
 
-/** "Autumn · Day 3" with the season's icon, and the weather's icon when it isn't clear. */
+/**
+ * "Autumn · Day 45" with the season's icon, and the weather's icon when it isn't clear. The day is the
+ * total since the game began (it never starts over with a season), like the welcome-back summary.
+ */
 export function SeasonLabel({ day }: { day: number }) {
   const weather = useGame((s) => s.weather);
   const season = seasonOf(day);
@@ -33,7 +36,7 @@ export function SeasonLabel({ day }: { day: number }) {
   const weatherName = t(WEATHER[weather].label);
   return (
     <span className={styles.calendar}>
-      <ItemIcon icon={SEASON_ICON[season]} /> {t('{season} · Day {day}', { season: t(season), day: dayInSeason(day) })}
+      <ItemIcon icon={SEASON_ICON[season]} /> {t('{season} · Day {day}', { season: t(season), day })}
       {icon && (
         <span className={styles.weather} title={weatherName} aria-label={weatherName} role="img">
           <ItemIcon icon={icon} />

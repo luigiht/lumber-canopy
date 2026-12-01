@@ -134,11 +134,13 @@ The character carries a hammer, rod or pickaxe; the original axe was removed.
 
 **Why:** each needs a system of its own first; agreed with the user before building.
 
-### Weather sounds are synthesised
+### Weather has no settings
 
-**Decision:** rain, the roof patter, wind and thunder are made with the Web Audio API from noise (`src/engine/Ambience.ts`). There were no sounds in the game before.
+**Decision:** the brief's "Reduce weather effects" toggle (fewer particles, no lightning flashes) was built, then removed at the user's request: weather always plays the same way, with no setting. Settings has no Weather section, and the choice an older version saved in the browser is cleared on load (`src/game/display.ts`).
 
-**Why:** no sound files to source or license, tiny to ship, and the layers crossfade directly from the weather's values.
+### No sound for now
+
+**Decision:** synthesised weather sounds (rain, wind, thunder) were built with the seasons, then taken out at the user's request; sound will be designed later in more detail. Lightning still flashes, silently.
 
 ## Interface
 

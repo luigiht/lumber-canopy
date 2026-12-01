@@ -16,7 +16,7 @@ app/page.tsx ──► src/game/Game.tsx ──► Engine (three.js)  ◄── 
 | `src/config/` | Data: world layout, road, stations, cabin stages, interior, site text | Plain constants and pure helpers. No three.js, no React. |
 | `src/voxel/` | Voxel grid, greedy mesher, palette, every model | Models are functions returning a `VoxelModel` (1 voxel = 1/16 tile). |
 | `src/world/` | Scene pieces: terrain, far terrain, water, props, mist, nav grid, character, otter, cabin, interior, stations | Each is a class with a `group` to add to the scene and an `update()`. |
-| `src/engine/` | `Engine`, isometric camera, day/night, seasons look and weather, weather sounds, post-processing (outlines, bloom, grade), toon material | `Engine` builds the scene and runs the frame loop. |
+| `src/engine/` | `Engine`, isometric camera, day/night, seasons look and weather, post-processing (outlines, bloom, grade), toon material | `Engine` builds the scene and runs the frame loop. |
 | `src/game/` | State (`store.ts`), rules (`actions.ts`), saving/accounts (`session.ts`), data tables (items, plants, tools, loot, otter) | Rules are plain functions over the store. |
 | `src/services/` | `AccountService`: Supabase or browser-only | The game never calls Supabase directly. |
 | `src/ui/` | HUD, panels, onboarding, settings, pixel icons | React components reading the store. |
@@ -81,6 +81,8 @@ app/page.tsx ──► src/game/Game.tsx ──► Engine (three.js)  ◄── 
 3. Handle the kind in `interact()` in `src/game/actions.ts`, and set its marker icon in `GameHud.tsx`.
 
 **Tune seasons or weather:** everything is data in `src/config/seasons.ts`: season length, day lengths, colours, growth rates, and the weighted weather table per season. A new kind of weather needs an entry in `WEATHER` (its rain, snow, cloud, fog, wind and storm values), a label translation and, if it should show in the HUD, an icon in `WEATHER_ICON` (`src/ui/SeasonHud.tsx`).
+
+**Add a journal page or chapter:** pages come from existing tables (`PAGES` in `src/game/journal.ts`): a new species, bird gift, otter find material or weather kind gets its page automatically. A new chapter needs an entry in `PAGES`, `CHAPTER_NAMES`, `CHAPTER_HINTS` and `CHAPTER_REWARDS`, a field in `JournalSave`, a `journalDiscover(...)` call where it's found (`src/game/actions.ts`), and a `PageBody` case in `src/ui/panels/JournalPanel.tsx`.
 
 **Add a plant species:** add it to `SPECIES` in `src/game/plants.ts` and give it a shape in `pottedPlant()` in `src/voxel/models/stations.ts`. Seeds and cuttings for it then exist automatically.
 

@@ -59,20 +59,21 @@ export interface WeatherParams {
   storm: number;
 }
 
-export const WEATHER: Record<WeatherKind, WeatherParams & { label: string }> = {
-  clear: { label: 'Clear', rain: 0, snow: 0, cloud: 0, fog: 0, wind: 0.1, storm: 0 },
-  overcast: { label: 'Overcast', rain: 0, snow: 0, cloud: 0.7, fog: 0.15, wind: 0.2, storm: 0 },
+/** Each kind of weather: its name, a line for the journal, and its effects. */
+export const WEATHER: Record<WeatherKind, WeatherParams & { label: string; note: string }> = {
+  clear: { label: 'Clear', note: 'Open skies over the valley; the mist thins to a light haze.', rain: 0, snow: 0, cloud: 0, fog: 0, wind: 0.1, storm: 0 },
+  overcast: { label: 'Overcast', note: 'A grey lid of cloud. Flat, soft light and no shadows to speak of.', rain: 0, snow: 0, cloud: 0.7, fog: 0.15, wind: 0.2, storm: 0 },
   // Morning mist: thick fog early on that burns off by late morning (see weatherNow).
-  mist: { label: 'Morning mist', rain: 0, snow: 0, cloud: 0.25, fog: 0.85, wind: 0.05, storm: 0 },
-  lightRain: { label: 'Light rain', rain: 0.35, snow: 0, cloud: 0.6, fog: 0.15, wind: 0.15, storm: 0 },
+  mist: { label: 'Morning mist', note: 'Fog pooled in the valley at dawn, burning off by late morning.', rain: 0, snow: 0, cloud: 0.25, fog: 0.85, wind: 0.05, storm: 0 },
+  lightRain: { label: 'Light rain', note: 'A fine drizzle that beads on leaves and darkens the paths.', rain: 0.35, snow: 0, cloud: 0.6, fog: 0.15, wind: 0.15, storm: 0 },
   // Showers come and go every hour or so (see weatherNow).
-  showers: { label: 'Rain showers', rain: 0.75, snow: 0, cloud: 0.55, fog: 0.1, wind: 0.3, storm: 0 },
-  rain: { label: 'Rain', rain: 0.8, snow: 0, cloud: 0.85, fog: 0.3, wind: 0.35, storm: 0 },
-  storm: { label: 'Thunderstorm', rain: 1, snow: 0, cloud: 1, fog: 0.2, wind: 0.7, storm: 1 },
-  fog: { label: 'Fog', rain: 0, snow: 0, cloud: 0.6, fog: 1, wind: 0.05, storm: 0 },
-  windy: { label: 'Windy', rain: 0, snow: 0, cloud: 0.35, fog: 0, wind: 1, storm: 0 },
-  lightSnow: { label: 'Light snow', rain: 0, snow: 0.4, cloud: 0.6, fog: 0.2, wind: 0.15, storm: 0 },
-  heavySnow: { label: 'Heavy snow', rain: 0, snow: 1, cloud: 0.9, fog: 0.45, wind: 0.45, storm: 0 },
+  showers: { label: 'Rain showers', note: 'Bursts of rain that come and go, with bright spells in between.', rain: 0.75, snow: 0, cloud: 0.55, fog: 0.1, wind: 0.3, storm: 0 },
+  rain: { label: 'Rain', note: 'Steady rain drumming on the roof. The garden beds drink it up.', rain: 0.8, snow: 0, cloud: 0.85, fog: 0.3, wind: 0.35, storm: 0 },
+  storm: { label: 'Thunderstorm', note: 'Heavy rain, wind in the pines and thunder rolling down the valley.', rain: 1, snow: 0, cloud: 1, fog: 0.2, wind: 0.7, storm: 1 },
+  fog: { label: 'Fog', note: 'Thick fog rolling through the trees; the far bank disappears.', rain: 0, snow: 0, cloud: 0.6, fog: 1, wind: 0.05, storm: 0 },
+  windy: { label: 'Windy', note: 'Gusts down the valley, sending leaves tumbling across the grass.', rain: 0, snow: 0, cloud: 0.35, fog: 0, wind: 1, storm: 0 },
+  lightSnow: { label: 'Light snow', note: 'Slow flakes drifting down and settling on the boughs.', rain: 0, snow: 0.4, cloud: 0.6, fog: 0.2, wind: 0.15, storm: 0 },
+  heavySnow: { label: 'Heavy snow', note: 'Snow falling thick and fast, hushing the whole valley.', rain: 0, snow: 1, cloud: 0.9, fog: 0.45, wind: 0.45, storm: 0 },
 };
 
 export const WEATHER_TIMING = {
