@@ -6,7 +6,7 @@ import { GrowthNote } from './GrowthNote';
 
 import { useGame } from '@/game/store';
 import { DECOR_SLOTS, slotPlace } from '@/config/stations';
-import { itemDef, parsePlantItem, type ItemId } from '@/game/items';
+import { itemDef, parsePlantItem, plantIcon, type ItemId } from '@/game/items';
 import { SPECIES, STAGE_NAMES, potHoursLeft, potProgress, potStage, type SpeciesId } from '@/game/plants';
 import { count, pickUpPlant, plant, potUp, tableCapacity, takeCuttings } from '@/game/actions';
 import { Dialog, Section } from '../Dialog';
@@ -51,7 +51,7 @@ export function PlantsPanel({ atTable }: { atTable: boolean }) {
                   <div className={ui.cardTitle}>
                     <span>
                       <span className={ui.icon}>
-                        <ItemIcon icon={stage === 3 ? 'potted' : 'sprout'} />
+                        <ItemIcon icon={stage === 3 ? plantIcon(pot.species) : 'sprout'} />
                       </span>{' '}
                       {t(sp.name)}
                       <span className={ui.muted}> · {pot.from === 'seed' ? t('from seed') : t('from cutting')}</span>
@@ -128,7 +128,7 @@ export function PlantsPanel({ atTable }: { atTable: boolean }) {
             <ul className={ui.list}>
               {bagPlants.map((id) => (
                 <li key={id}>
-                  <ItemIcon icon="potted" /> {t(SPECIES[parsePlantItem(id)!.species].name)} × {inventory[id]}
+                  <ItemIcon icon={plantIcon(parsePlantItem(id)!.species)} /> {t(SPECIES[parsePlantItem(id)!.species].name)} × {inventory[id]}
                 </li>
               ))}
             </ul>
@@ -146,7 +146,7 @@ export function PlantsPanel({ atTable }: { atTable: boolean }) {
                 sp ? (
                   <li key={i} className={ui.spread}>
                     <span>
-                      <ItemIcon icon="potted" /> {t(SPECIES[sp as SpeciesId].name)}
+                      <ItemIcon icon={plantIcon(sp as SpeciesId)} /> {t(SPECIES[sp as SpeciesId].name)}
                       <span className={ui.muted}> · {t(slotPlace(i))}</span>
                     </span>
                     <button className={ui.text} onClick={() => pickUpPlant(i)}>

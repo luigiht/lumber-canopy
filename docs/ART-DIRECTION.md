@@ -61,6 +61,7 @@ Cosy but moody: a misty, overcast forest valley in chunky voxels with ink outlin
   - 16×16 grid with a one-pixel dark outline in a deep tone of the icon's own colour.
   - Top-left highlight, bottom-right shadow.
   - Simple button glyphs (plus, minus, rotate) are 12×12 in parchment with a dark outline.
+  - **Plant icons:** each species has its own, a simple front view of the plant in a terracotta pot. They're made from the plant's voxel model (the one the game draws) by `scripts/plant-icons`, which renders it, reduces it to 16×16 and up to 13 colours, and adds the outline. They're shown in the menus and the journal wherever one particular plant is (bag, journal, mature pots, placing, selling). Markers in the world, such as a planted display spot, keep the generic potted plant, as do buttons for plants in general.
 - **Scrollbars:** pixel art: a square carved-wood handle with a hard bevel on a dark wood track, no arrows (`app/globals.css`). Firefox only supports scrollbar colours, so there it's a plain wood-coloured scrollbar.
 - **Layout (no overlaps):**
   - **Top left:** calendar, materials and, on phones, messages share one stacked column.

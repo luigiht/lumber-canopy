@@ -156,7 +156,7 @@ const MARKER_ICON: Record<string, string> = {
   fishing: 'rod',
   rocks: 'stone',
   compost: 'soil',
-  potting: 'potted', // a plant in its pot; the garden field keeps the sprout
+  potting: 'pottingTable', // the workbench where seeds and cuttings are potted up
   workbench: 'hammer',
   delivery: 'box',
   tree: 'seed',
@@ -267,6 +267,7 @@ export function WorldMarkers() {
             onClick={() => engine?.goTo(s.id)}
           >
             <span className={ui.icon} aria-hidden="true">
+              {/* Markers in the world keep the generic potted plant; species icons are for the menus and journal. */}
               <ItemIcon icon={planted ? 'potted' : MARKER_ICON[s.kind]} />
             </span>
             <span className={ui.markerName}>{planted ? t(SPECIES[planted].name) : hint}</span>

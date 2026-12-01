@@ -4,7 +4,7 @@ import { t } from '@/i18n';
 
 import { useGame } from '@/game/store';
 import { slotPlace } from '@/config/stations';
-import { parsePlantItem } from '@/game/items';
+import { parsePlantItem, plantIcon } from '@/game/items';
 import { SPECIES } from '@/game/plants';
 import { pickUpPlant, placePlant } from '@/game/actions';
 import { Dialog } from '../Dialog';
@@ -26,7 +26,7 @@ export function PlacePanel() {
       {current ? (
         <div className={ui.spread}>
           <span className={ui.p}>
-            <ItemIcon icon="potted" /> {t('{name} lives here.', { name: t(SPECIES[current].name) })}
+            <ItemIcon icon={plantIcon(current)} /> {t('{name} lives here.', { name: t(SPECIES[current].name) })}
           </span>
           <button className={ui.text} onClick={() => pickUpPlant(slot)}>
             {t('Pick up')}
@@ -45,7 +45,7 @@ export function PlacePanel() {
               return (
                 <li key={id} className={ui.spread}>
                   <span>
-                    <ItemIcon icon="potted" /> {t(SPECIES[species].name)} × {inventory[id]}
+                    <ItemIcon icon={plantIcon(species)} /> {t(SPECIES[species].name)} × {inventory[id]}
                   </span>
                   <button
                     className={`${ui.text} ${ui.primary}`}

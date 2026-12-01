@@ -3,7 +3,7 @@
 import { t } from '@/i18n';
 
 import { useGame } from '@/game/store';
-import { formatCost, parsePlantItem, type Cost } from '@/game/items';
+import { formatCost, parsePlantItem, plantIcon, type Cost } from '@/game/items';
 import { SPECIES } from '@/game/plants';
 import { sellPlant } from '@/game/actions';
 import { ItemIcon } from '../ItemIcon';
@@ -34,7 +34,7 @@ export function DeliveryPanel() {
               <li key={id} className={ui.card}>
                 <div className={ui.cardTitle}>
                   <span>
-                    <ItemIcon icon="potted" /> {t(sp.name)}
+                    <ItemIcon icon={plantIcon(sp.id)} /> {t(sp.name)}
                   </span>
                   <span>× {inventory[id]}</span>
                 </div>

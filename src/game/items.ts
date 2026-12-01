@@ -101,6 +101,9 @@ export function parsePlantItem(id: string): { kind: PlantItemKind; species: Spec
 }
 
 /** An item's name, icon, source and use, in the player's language. */
+/** A species' own pixel icon: its potted plant, drawn from its voxel model (see scripts/plant-icons). */
+export const plantIcon = (species: SpeciesId) => `plant_${species}`;
+
 export function itemDef(id: string): ItemDef {
   const plant = parsePlantItem(id);
   if (!plant) {
@@ -126,7 +129,7 @@ export function itemDef(id: string): ItemDef {
     case 'plant':
       return {
         name: species,
-        icon: 'potted',
+        icon: plantIcon(plant.species),
         source: t('Grown by you at the potting table.'),
         use: t('Place it around your cabin, or sell it at the delivery box.'),
       };

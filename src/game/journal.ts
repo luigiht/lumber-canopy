@@ -2,7 +2,7 @@ import { t } from '@/i18n';
 import { WEATHER, WEATHER_KINDS, seasonOf, type WeatherKind } from '@/config/seasons';
 import { SPECIES, SPECIES_IDS, potStage, type Bed, type Pot, type SpeciesId } from './plants';
 import { BIRD_GIFT_ITEMS, OTTER_FIND_MATERIALS } from './loot';
-import { itemDef, parsePlantItem, type ItemId } from './items';
+import { itemDef, parsePlantItem, plantIcon, type ItemId } from './items';
 import { OTTER_LEVELS, otterLevel } from './otter';
 
 /**
@@ -105,7 +105,7 @@ export function pageName(c: Chapter, key: string) {
 
 /** The pixel icon for a page. */
 export function pageIcon(c: Chapter, key: string): string {
-  if (c === 'plants') return 'potted';
+  if (c === 'plants') return plantIcon(key as SpeciesId);
   if (c === 'weather') return WEATHER_ICON[key as WeatherKind] ?? 'sun';
   if (c === 'finds' && key === 'seeds') return 'seed';
   if (c === 'finds' && key === 'cuttings') return 'sprout';

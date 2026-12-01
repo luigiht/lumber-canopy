@@ -84,7 +84,7 @@ app/page.tsx ──► src/game/Game.tsx ──► Engine (three.js)  ◄── 
 
 **Add a journal page or chapter:** pages come from existing tables (`PAGES` in `src/game/journal.ts`): a new species, bird gift, otter find material or weather kind gets its page automatically. A new chapter needs an entry in `PAGES`, `CHAPTER_NAMES`, `CHAPTER_HINTS` and `CHAPTER_REWARDS`, a field in `JournalSave`, a `journalDiscover(...)` call where it's found (`src/game/actions.ts`), and a `PageBody` case in `src/ui/panels/JournalPanel.tsx`.
 
-**Add a plant species:** add it to `SPECIES` in `src/game/plants.ts` and give it a shape in `pottedPlant()` in `src/voxel/models/stations.ts`. Seeds and cuttings for it then exist automatically.
+**Add a plant species:** add it to `SPECIES` in `src/game/plants.ts` and give it a shape in `pottedPlant()` in `src/voxel/models/stations.ts`. Seeds and cuttings for it then exist automatically. Then generate its icon: with `pnpm dev` running, run `scripts/plant-icons/render.mjs` and then `scripts/plant-icons/pixelize.py` (see the notes at the top of each), which rewrite the plant icons in `src/ui/pixelIcons.ts` from the voxel models.
 
 **Change the game's description:** edit `src/config/site.ts`. Metadata, structured data, the manifest and `llms.txt` all follow.
 

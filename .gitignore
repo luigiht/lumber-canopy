@@ -6,3 +6,6 @@ next-env.d.ts
 .DS_Store
 .env*
 !.env.example
+
+# Plant icon renders (scripts/plant-icons): intermediate files
+scripts/plant-icons/renders/
