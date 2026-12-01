@@ -111,7 +111,7 @@ export function JournalPanel() {
                   </span>
                 </>
               )}
-              {fresh && <span className={book.tabDot} aria-label={t('New')} />}
+              {fresh && <span className={book.tabNew}>{t('New')}</span>}
             </button>
           );
         })}
