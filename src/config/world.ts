@@ -231,8 +231,13 @@ export function roadOffset(x: number, z: number, road: RoadConfig = WORLD.road) 
 
 /** Distance from (x,z) to the nearest dirt path's centre line. */
 export function pathDist(x: number, z: number, road: RoadConfig = WORLD.road) {
+  return polylineDist(x, z, road.paths);
+}
+
+/** Distance from (x,z) to the nearest of some polylines of [x, z] points. */
+export function polylineDist(x: number, z: number, lines: readonly (readonly (readonly [number, number])[])[]) {
   let best = Infinity;
-  for (const line of road.paths)
+  for (const line of lines)
     for (let i = 0; i < line.length - 1; i++) {
       const [ax, az] = line[i];
       const [bx, bz] = line[i + 1];

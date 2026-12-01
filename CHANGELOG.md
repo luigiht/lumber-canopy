@@ -6,6 +6,10 @@ All notable changes to Lumber & Canopy are recorded here. The format follows [Ke
 
 ### Added
 
+- **Sell seeds at the delivery box:** seeds now sell for coins too (not trade), at about an eighth of the grown plant's price, at least 1 coin: one at a time or the whole stack.
+- **A path to the greenhouse:** once the greenhouse is finished, a dirt footpath runs from the cabin clearing to its door, its edges frayed into the grass like the garden field's.
+- **More furniture and plant spots in the cabin (25 spots in all):** a stepped plant stand by the living room's left wall, a low bookcase beside the fireplace with two pots on top, floating shelves on the back and left walls, an open shelving rack in the kitchen, and a mid-century lounge chair and ottoman facing the fire with a small table for a plant beside them. Saved plants stay where they were; the new spots start empty.
+
 - **Greenhouse, a second building project:** once the cabin is finished, the workbench has a Greenhouse section (marked "New" the first time). Starting it makes plot stakes and footing stones; the rest is built at the plot where the log pile sits, beside the garden field, in seven stages like the cabin's, with copper and glass needed from the frame onward. Clearing the log pile puts its logs in the bag. The finished greenhouse holds six pots that grow at the summer pace all year. Its copper frame weathers to green, the glass frosts in winter and runs with rain, snow lies on the roof, and it glows from inside at night. Walk in through the door and the roof and near walls hide.
 - **An icon for every plant species:** a simple front-view pixel icon of each plant in its pot, made from the game's own voxel models, shown in the bag, the journal, the Plants panel, when placing plants and at the delivery box.
 - **Naturalist's journal** (J, or the book button left of Plants): 49 pages to discover, one for every plant species grown, every bird gift, every otter find and every kind of weather, each dated when first found, plus the otter's page with its name and your friendship history. Completing a chapter gives coins and seeds or copper; completing the whole journal adds a curio cabinet to the bedroom loft.
@@ -25,6 +29,9 @@ All notable changes to Lumber & Canopy are recorded here. The format follows [Ke
 - **Email confirmation in Settings:** the Account section marks an unconfirmed email with "(Not confirmed)" next to the address (nothing is shown once it is confirmed), checks again with the server when Settings opens, and lets you resend the confirmation link (with a 60-second cooldown) or check again. Players still waiting to confirm can enter their password to check after confirming on another device; their game then moves to the account without leaving play.
 
 ### Changed
+
+- The living room is rearranged around the new furniture: the green armchair sits at the coffee table's corner, the lamp table moves toward the front corner, and the floor lamp is gone.
+- Inside the cabin, you arrive just inside the front door, and the "Go outside" marker sits above it.
 
 - The Plants panel (P) no longer has the "On the potting table" and "Plant something" sections; they're at the potting table itself.
 - The workbench, potting table and garden field markers show just their names (the field's still says "Seeds ready!" when they are).
@@ -111,6 +118,7 @@ The first playable version: an eco-friendly cabin and garden game built on the m
 
 ### Fixed
 
+- The cabin's left-wall windows were mirrored: the downstairs one now sits above the bookcase by the fireplace and the loft one above the bedroom's low bookshelf.
 - Shadow acne (small triangles) on block faces turned away from the sun.
 - A gap between the top of the stairs and the bedroom loft.
 - Players walking through the potting table, workbench, compost heap and delivery box.

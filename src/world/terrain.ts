@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { WORLD, pathDist, roadOffset, type WorldConfig } from '@/config/world';
+import { WORLD, pathDist, polylineDist, roadOffset, type WorldConfig } from '@/config/world';
 import { FIELD } from '@/config/field';
+import { GREENHOUSE } from '@/config/greenhouse';
 import { PALETTE as P } from '@/voxel/palette';
 import { VoxelGrid } from '@/voxel/VoxelModel';
 import { greedyMesh } from '@/voxel/greedyMesh';
@@ -92,6 +93,11 @@ export class Terrain {
   readonly water: VoxelGrid;
   /** Smoothed stream centreline. */
   readonly path: [number, number][];
+  /** Grass columns that turn to dirt when the greenhouse path appears (see setGreenhousePath). */
+  private readonly ghPathCols: number[] = [];
+  private ghPathOn = false;
+  /** Terrain meshes by chunk, so a few can be rebuilt when the ground changes. */
+  private readonly chunks = new Map<string, THREE.Mesh>();
 
   constructor(cfg: WorldConfig = WORLD) {
     this.cfg = cfg;
@@ -263,9 +269,64 @@ export class Terrain {
           // The garden field's patch is bare ground, like around the cabin.
           else if (this.isFieldDirt(i, k)) this.mat[c] = Mat.Dirt;
           else if (this.isDirt(i, k, e)) this.mat[c] = Mat.Dirt;
-          else this.mat[c] = Mat.Grass;
+          else {
+            this.mat[c] = Mat.Grass;
+            // Grass that the greenhouse path will cover once the greenhouse is finished.
+            if (this.isGreenhousePathDirt(i, k)) this.ghPathCols.push(c);
+          }
         }
       }
+    }
+  }
+
+  /**
+   * Whether (x,z) is within `margin` of the footpath to the greenhouse door (built or not), for
+   * keeping scattered plants off it.
+   */
+  onGreenhousePath(x: number, z: number, margin = 0) {
+    return polylineDist(x, z, [GREENHOUSE.path]) - GREENHOUSE.pathHalfWidth < margin;
+  }
+
+  /**
+   * The greenhouse path's bare ground, frayed like the garden field's: the path with a ragged edge,
+   * then loose pixels of soil scattered past it that thin out over half a tile or so.
+   */
+  private isGreenhousePathDirt(i: number, k: number) {
+    const x = this.colToWorld(i);
+    const z = this.colToWorld(k);
+    const out = polylineDist(x, z, [GREENHOUSE.path]) - GREENHOUSE.pathHalfWidth;
+    const reach = 0.7;
+    if (out > reach + 0.25) return false;
+    // A wobbly band of bare ground first, then single pixels that get rarer with distance.
+    const edge = out + (valueNoise2(x * 2.1, z * 2.1, this.cfg.seed + 9) - 0.5) * 0.3;
+    if (edge < 0.08) return true;
+    return edge < reach && hash3(i, 29, k) < 0.85 * (1 - edge / reach) ** 1.3;
+  }
+
+  /**
+   * Shows or hides the dirt footpath from the clearing to the greenhouse door: recolours its columns
+   * and rebuilds only the terrain chunks they're in.
+   */
+  setGreenhousePath(on: boolean) {
+    if (on === this.ghPathOn) return;
+    this.ghPathOn = on;
+    const dirty = new Set<string>();
+    for (const c of this.ghPathCols) {
+      const i = c % this.cols;
+      const k = (c - i) / this.cols;
+      const mat = on ? Mat.Dirt : Mat.Grass;
+      this.mat[c] = mat;
+      const top = this.height[c];
+      for (let y = Math.max(0, top - 2); y < top; y++) this.grid.set(i, y, k, this.columnColor(i, y, k, top, mat));
+      dirty.add(`${i - (i % CHUNK)},${k - (k % CHUNK)}`);
+    }
+    for (const key of dirty) {
+      const mesh = this.chunks.get(key);
+      if (!mesh) continue;
+      const [ci, ck] = key.split(',').map(Number);
+      const old = mesh.geometry;
+      mesh.geometry = this.chunkGeometry(ci, ck);
+      old.dispose();
     }
   }
 
@@ -465,22 +526,26 @@ export class Terrain {
     const meshes: THREE.Mesh[] = [];
     for (let ck = 0; ck < this.cols; ck += CHUNK)
       for (let ci = 0; ci < this.cols; ci += CHUNK) {
-        const geo = greedyMesh(this.grid, {
-          min: [ci, 0, ck],
-          max: [Math.min(ci + CHUNK, this.cols), this.grid.sy, Math.min(ck + CHUNK, this.cols)],
-          voxelSize: this.voxel,
-          offset: this.offset(),
-          occludes: (x, y, z) => this.outsideXZ(x, y, z) || this.grid.get(x, y, z) !== 0,
-          skipFaces: { ny: true },
-          classify: surfaceClass,
-        });
-        const mesh = new THREE.Mesh(geo, material);
+        const mesh = new THREE.Mesh(this.chunkGeometry(ci, ck), material);
         mesh.receiveShadow = true;
         mesh.castShadow = true;
         mesh.name = `terrain-${ci}-${ck}`;
+        this.chunks.set(`${ci},${ck}`, mesh);
         meshes.push(mesh);
       }
     return meshes;
+  }
+
+  private chunkGeometry(ci: number, ck: number) {
+    return greedyMesh(this.grid, {
+      min: [ci, 0, ck],
+      max: [Math.min(ci + CHUNK, this.cols), this.grid.sy, Math.min(ck + CHUNK, this.cols)],
+      voxelSize: this.voxel,
+      offset: this.offset(),
+      occludes: (x, y, z) => this.outsideXZ(x, y, z) || this.grid.get(x, y, z) !== 0,
+      skipFaces: { ny: true },
+      classify: surfaceClass,
+    });
   }
 
   buildWaterGeometry(): THREE.BufferGeometry {

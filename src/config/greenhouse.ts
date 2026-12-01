@@ -18,6 +18,18 @@ export const GREENHOUSE = {
   halfZ: 17 / 16,
   /** Where the player stands to build: in front of the doorway, on the garden field's side. */
   workSpot: { x: -1.5, z: 6.625 },
+  /**
+   * Dirt footpath that appears once the greenhouse is finished: from the edge of the cabin clearing,
+   * west of the stump, down to the doorway in the east wall. Points are [x, z].
+   */
+  path: [
+    [-1.75, 4.3],
+    [-1.5, 5.3],
+    [-1.45, 6.0],
+    [-1.75, 6.5],
+    [-2.3, 6.625],
+  ] as [number, number][],
+  pathHalfWidth: 0.4,
   /** Where the player stands to tend the pots once it's built: in the aisle between the benches. */
   aisle: [-3.4, 6.625] as [number, number],
   /** Starting the project at the workbench uses these and makes the starter components. */

@@ -9,7 +9,6 @@ import {
   coffeeTable,
   counter,
   fireplace,
-  floorLamp,
   groundFloor,
   loftFloor,
   nightstand,
@@ -28,12 +27,19 @@ import {
   lowBookshelf,
   recordPlayer,
   curioCabinet,
+  floatingShelf,
+  plantStand,
+  kitchenRack,
+  loungeChair,
+  ottoman,
+  smallTable,
+  FLOATING_SHELF_H,
   GLASS_COLORS,
 } from '@/voxel/models/interior';
 import { toonMaterial } from '@/engine/toon';
 import { Surf } from '@/voxel/surfaces';
 import { plantVariant, pottedPlant, potStyleFor } from '@/voxel/models/stations';
-import { INTERIOR, interiorWalkable, type Floor } from '@/config/interior';
+import { ARMCHAIR, BOOKCASE, INTERIOR, KITCHEN_RACK, LOUNGE, PLANT_STAND, SIDE_TABLE, interiorWalkable, type Floor } from '@/config/interior';
 import { DECOR_SLOTS, STATIONS } from '@/config/stations';
 import type { SpeciesId } from '@/game/plants';
 import { NavGrid } from './nav';
@@ -102,8 +108,10 @@ export class Interior {
     const h = Math.round(wallHeight * T);
     const lenX = Math.round((maxX - minX + 2 * WT) * T);
     const lenZ = Math.round((maxZ - minZ) * T);
-    const win = (centre: number, from: number, bottom: number, width = 18, height = 18) => {
-      const c = Math.round((centre - from) * T);
+    // `centre` is where the opening should land in the room. A wall turned half round (the front) or a
+    // quarter turn to the left wall runs backwards along its axis, so its openings are mirrored first.
+    const win = (centre: number, from: number, bottom: number, width = 18, height = 18, mirrored = false) => {
+      const c = Math.round(((mirrored ? -centre : centre) - from) * T);
       return { from: c - width / 2, to: c + width / 2, bottom: Math.round(bottom * T), top: Math.round(bottom * T) + height };
     };
     const xFrom = minX - WT;
@@ -122,9 +130,9 @@ export class Interior {
     );
     this.addWall(
       wall(lenX, h, [
-        { ...win(door.x0 / 2 + door.x1 / 2, xFrom, floorY[0], Math.round((door.x1 - door.x0) * T), Math.round(door.height * T)), door: true },
-        win(1.8, xFrom, 1.3),
-        win(-3.6, xFrom, 1.3, 14),
+        { ...win(door.x0 / 2 + door.x1 / 2, xFrom, floorY[0], Math.round((door.x1 - door.x0) * T), Math.round(door.height * T), true), door: true },
+        win(-1.8, xFrom, 1.3, 18, 18, true),
+        win(3.6, xFrom, 1.3, 14, 18, true),
       ]),
       0,
       maxZ + WT / 2,
@@ -134,8 +142,8 @@ export class Interior {
     );
     // Side walls run along z; rotate a wall built along x by a quarter turn.
     const zFrom = minZ;
-    // The loft window sits higher here, above the low bookshelf.
-    this.addWall(wall(lenZ, h, [win(3.0, zFrom, 1.3), win(-2.6, zFrom, 4.7, 18, 14)]), minX - WT / 2, 0, Math.PI / 2, -1, 0);
+    // Both windows sit above a low bookshelf: the bookcase by the fireplace downstairs, and the one in the loft.
+    this.addWall(wall(lenZ, h, [win(BOOKCASE.z, zFrom, 1.6, 18, 18, true), win(-2.6, zFrom, 4.7, 18, 14, true)]), minX - WT / 2, 0, Math.PI / 2, -1, 0);
     this.addWall(wall(lenZ, h, [win(-2.2, zFrom, 1.3), win(-2.0, zFrom, 4.3), win(1.6, zFrom, 1.3, 14)]), maxX + WT / 2, 0, -Math.PI / 2, 1, 0);
 
     // Living room: sofa against the back wall, a stone fireplace on the left wall, a reading corner.
@@ -144,13 +152,20 @@ export class Interior {
     this.add(sofa(), -2.5, g, minZ + 15 / 32);
     this.add(coffeeTable(), -2.5, g, -1.47);
     this.add(fireplace(Math.round(wallHeight * T)), minX + 8 / 16, g, 0.7);
-    this.add(armchair(), -0.55, g, 1.35, -Math.PI / 2);
+    this.add(armchair(), ARMCHAIR.x, g, ARMCHAIR.z, ARMCHAIR.facing); // turned to the coffee table's corner
     this.add(bookshelf(), -0.35, g, minZ + 7 / 32);
-    this.add(sideTable(), -4.5, g, 3.15);
-    this.add(floorLamp(), -0.6, g, -2.4);
-    this.lamp(-0.6, g + 1.6, -2.4, 0xffb060, 0.6, 5);
-    this.lamp(-4.5, g + 0.9, 3.15, 0xffb060, 0.3, 2);
+    this.add(sideTable(), SIDE_TABLE.x, g, SIDE_TABLE.z);
+    // A low bookcase between the fireplace and the front corner, two plant spots on top.
+    this.add(lowBookshelf(32), minX + 7 / 32, g, BOOKCASE.z, Math.PI / 2);
+    // A lounge chair and ottoman inside the front door, facing the fire, with a small table on the
+    // chair's right.
+    this.add(loungeChair(), LOUNGE.chair.x, g, LOUNGE.chair.z, LOUNGE.facing);
+    this.add(ottoman(), LOUNGE.ottoman.x, g, LOUNGE.ottoman.z, LOUNGE.facing);
+    this.add(smallTable(Math.round(LOUNGE.table.top * T)), LOUNGE.table.x, g, LOUNGE.table.z);
+    this.lamp(SIDE_TABLE.x, g + 0.9, SIDE_TABLE.z, 0xffb060, 0.3, 2);
     this.lamp(minX + 1.2, g + 0.6, 0.7, 0xff8a3a, 1.4, 5); // the fire's glow
+    // A stepped plant stand on the left wall, the low step toward the front.
+    this.add(plantStand(Math.round(PLANT_STAND.low * T), Math.round(PLANT_STAND.high * T)), minX + 9 / 32, g, PLANT_STAND.z, Math.PI / 2);
     this.fire = this.lamps[this.lamps.length - 1];
 
     // Kitchen.
@@ -160,6 +175,8 @@ export class Interior {
     this.add(table(), 2.3, g, 0.85);
     this.add(chair(), 2.3, g, 0.05);
     this.add(chair(), 2.3, g, 1.65, Math.PI);
+    // An open shelving rack against the right wall, between the counter and the stairs.
+    this.add(kitchenRack(Math.round(KITCHEN_RACK.top * T)), maxX - 8 / 32, g, KITCHEN_RACK.z, -Math.PI / 2);
     this.lamp(2.8, g + 2.4, -1.4, 0xffc47a, 0.5, 4);
 
     // Bedroom loft.
@@ -188,19 +205,34 @@ export class Interior {
     this.keepsake.visible = false;
 
     // Plant spots: a saucer while empty, the plant once placed.
+    // Spots on a wall get a floating shelf under them. Shelves stay in view when their wall is hidden
+    // (cut away for the camera), so the plants on them can always be seen and reached.
     DECOR_SLOTS.forEach((slot, i) => {
       if (!slot.interior) return;
       const s = slot.interior;
+      const parent = this.group;
+      if (s.wall) {
+        const shelf = new THREE.Mesh(this.geo('floatingShelf', () => floatingShelf()), material);
+        const base = s.y - FLOATING_SHELF_H / T;
+        if (s.wall === 'back') shelf.position.set(s.x, base, minZ + 8 / 32);
+        else {
+          shelf.position.set(minX + 8 / 32, base, s.z);
+          shelf.rotation.y = Math.PI / 2;
+        }
+        shelf.castShadow = true;
+        shelf.receiveShadow = true;
+        parent.add(shelf);
+      }
       const dish = new THREE.Mesh(this.geo('saucer', saucer), material);
       dish.position.set(s.x, s.y, s.z);
       dish.receiveShadow = true;
-      this.group.add(dish);
+      parent.add(dish);
       this.slotSaucers.set(i, dish);
       const plant = new THREE.Mesh(undefined, material);
       plant.position.set(s.x, s.y, s.z);
       plant.castShadow = true;
       plant.visible = false;
-      this.group.add(plant);
+      parent.add(plant);
       this.slotPlants.set(i, plant);
     });
 
@@ -289,6 +321,8 @@ export class Interior {
     const def = STATIONS.find((s) => s.id === id);
     if (!def || def.area !== 'inside') return null;
     const slot = def.slot !== undefined ? DECOR_SLOTS[def.slot]?.interior : undefined;
+    // The way out floats just above the front door's frame.
+    if (def.kind === 'exit') return out.set(def.x, floorY[0] + door.height + 0.45, def.z);
     const y = slot ? slot.y : floorY[def.floor ?? 0];
     return out.set(def.x, y + (slot ? 0.9 : MARKER_LIFT + 0.6), def.z);
   }

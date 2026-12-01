@@ -216,6 +216,9 @@ export const SPECIES_IDS = Object.keys(SPECIES) as SpeciesId[];
 /** Seeds take this much longer than cuttings to reach maturity. */
 export const SEED_FACTOR = 1.5;
 
+/** Coins for one seed at the delivery box: about an eighth of the grown plant, at least 1. */
+export const seedPrice = (species: SpeciesId) => Math.max(1, Math.round(SPECIES[species].price / 8));
+
 export type GrowthStage = 1 | 2 | 3;
 
 export const STAGE_NAMES: Record<GrowthStage, string> = { 1: 'Newly planted', 2: 'Growing', 3: 'Mature' };

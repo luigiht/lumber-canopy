@@ -778,6 +778,8 @@ export class Engine {
     }
     const state = gh.phase === 'done' ? 'built' : cleared ? 'site' : 'pile';
     if (state === this.plotNav) return;
+    // A footpath from the clearing to the door appears once the greenhouse is finished.
+    this.terrain.setGreenhousePath(state === 'built');
     const nav = this.navOutside;
     if (this.plotNav === 'pile' && this.logPile) nav.removeProp(this.logPile);
     if (this.plotNav === 'site') nav.unblockRect(GREENHOUSE_RECT);

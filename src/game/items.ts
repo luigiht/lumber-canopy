@@ -135,7 +135,7 @@ export function itemDef(id: string): ItemDef {
         name: t('{species} seeds', { species }),
         icon: 'seed',
         source: t('Caught in the branches of the broadleaf trees, or found sealed in bottles drifting down the river.'),
-        use: t('Plant at the potting table (slower than cuttings), or in the garden field to grow more seeds.'),
+        use: t('Plant at the potting table (slower than cuttings), or in the garden field to grow more seeds. The delivery box buys them too.'),
       };
     case 'cutting':
       return {

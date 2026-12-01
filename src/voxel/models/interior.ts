@@ -273,16 +273,6 @@ export function bookshelf(): VoxelModel {
   return m;
 }
 
-/** Floor lamp with a warm shade. */
-export function floorLamp(): VoxelModel {
-  const m = new VoxelModel(6, 30, 6);
-  m.box(1, 0, 1, 4, 0, 4, C.iron);
-  m.box(2, 1, 2, 3, 23, 3, C.iron);
-  m.box(0, 24, 0, 5, 29, 5, C.cream);
-  m.box(1, 23, 1, 4, 23, 4, C.fireHot);
-  return m;
-}
-
 /** Kitchen counter along the back wall: cabinets, a sink and a little iron cooktop. Back on -z. */
 export function counter(width: number): VoxelModel {
   const m = new VoxelModel(width, 15, 10);
@@ -499,5 +489,243 @@ export function curioCabinet(): VoxelModel {
   for (const x of [0, Math.floor(W / 2), W - 1]) m.box(x, 1, 6, x, 15, 6, C.trim);
   m.set(Math.floor(W / 2) - 1, 5, 6, C.gold);
   m.set(Math.floor(W / 2) + 1, 12, 6, C.gold);
+  return m;
+}
+
+// ---- Plant furniture ------------------------------------------------------------------------
+
+/** Height in voxels from the bottom of a floating shelf's brackets to its top board. */
+export const FLOATING_SHELF_H = 5;
+
+/**
+ * A floating wall shelf for one plant: a thick honey-edged board on two dark iron brackets. Back on
+ * -z (against the wall); the pivot is at the brackets' foot, so the board's top is FLOATING_SHELF_H up.
+ */
+export function floatingShelf(width = 16): VoxelModel {
+  const m = new VoxelModel(width, FLOATING_SHELF_H, 8);
+  m.box(0, 3, 0, width - 1, 4, 7, (x, y, z) => (y === 4 ? (x % 7 === 3 ? C.plank : C.plankLight) : z === 7 ? C.trim : C.plankDark));
+  // L-brackets: a strip down the wall and a diagonal brace under the board.
+  for (const x of [2, width - 3]) {
+    m.box(x, 0, 0, x, 2, 0, C.iron);
+    for (let i = 0; i < 3; i++) m.set(x, 2 - i, i + 1, C.ironLight);
+  }
+  return m;
+}
+
+/**
+ * Stepped plant stand: two slatted steps side by side, a low one (`low` voxels) and a high one
+ * (`high`), so the pots stand at different heights without one above the other. Back on -z; the
+ * low step is at the -x end. Each step is 15 voxels wide.
+ */
+export function plantStand(low: number, high: number): VoxelModel {
+  const W = 30;
+  const D = 9;
+  const m = new VoxelModel(W, high, D);
+  for (const [x0, top] of [
+    [0, low],
+    [15, high],
+  ]) {
+    const x1 = x0 + 14;
+    // Slatted top board with a darker lip, on four square legs with a stretcher shelf between.
+    m.box(x0, top - 2, 0, x1, top - 1, D - 1, (x, y, z) => (y === top - 1 ? (z % 3 === 2 ? C.plankSeam : C.plankLight) : C.plankDark));
+    for (const x of [x0, x1 - 1]) for (const z of [0, D - 2]) m.box(x, 0, z, x + 1, top - 3, z + 1, C.plankDark);
+    if (top > 10) m.box(x0 + 1, 3, 1, x1 - 1, 3, D - 2, (x) => (x % 3 === 0 ? C.plankSeam : C.plank));
+  }
+  // A watering can and a stack of terracotta pots on the high step's lower shelf.
+  m.box(18, 4, 2, 21, 6, 5, C.tealDark);
+  m.box(19, 7, 3, 20, 7, 4, C.teal);
+  m.box(22, 6, 3, 23, 6, 3, C.tealDark);
+  m.box(24, 4, 2, 27, 5, 5, P.terracottaDark);
+  m.box(24, 6, 2, 27, 6, 5, P.terracotta);
+  return m;
+}
+
+/**
+ * Open kitchen shelving rack: iron uprights and three plank shelves holding crocks, jars and
+ * cookbooks; the top board is free for a pot. Back on -z, `height` voxels tall.
+ */
+export function kitchenRack(height: number): VoxelModel {
+  const W = 19;
+  const D = 8;
+  const m = new VoxelModel(W, height, D);
+  for (const x of [0, W - 1]) for (const z of [0, D - 1]) m.box(x, 0, z, x, height - 1, z, C.iron);
+  const shelves = [1, Math.round(height * 0.45), height - 1];
+  for (const y of shelves) m.box(0, y, 0, W - 1, y, D - 1, (x) => (x % 6 === 5 ? C.plankDark : C.plankLight));
+  // Bottom shelf: two stoneware crocks and a basket of onions.
+  m.box(2, 2, 2, 5, 5, 5, C.cream);
+  m.box(2, 5, 2, 5, 5, 5, C.creamDark);
+  m.box(7, 2, 2, 9, 4, 5, C.tealDark);
+  m.box(12, 2, 1, 16, 3, 6, C.gold);
+  for (const [x, z] of [[13, 2], [15, 4], [13, 5]]) m.set(x, 4, z, C.rustLight);
+  // Middle shelf: jars of dried beans and a row of cookbooks.
+  const mid = shelves[1] + 1;
+  for (const [x, col] of [[2, C.glass], [5, C.glassLight]] as const) {
+    m.box(x, mid, 2, x + 2, mid + 3, 4, col);
+    m.box(x, mid + 1, 3, x + 2, mid + 2, 3, C.rust);
+    m.box(x, mid + 4, 2, x + 2, mid + 4, 4, C.plankSeam);
+  }
+  for (let x = 10; x <= 16; x++) m.box(x, mid, 2, x, mid + 4 - (x % 2), 6, C.book[x % C.book.length]);
+  return m;
+}
+
+// ---- Lounge corner --------------------------------------------------------------------------
+
+const LEATHER = 0x24201e;
+const LEATHER_LIGHT = 0x3b3532;
+const LEATHER_DEEP = 0x141211;
+/** Rosewood veneer on the moulded shells: a warm red-brown with darker streaks of grain. */
+const ROSE = 0x7a3b22;
+const ROSE_DARK = 0x5a2a17;
+/** The base: black cast aluminium with a polished chrome column and feet. */
+const BASE_BLACK = 0x1d1d20;
+const BASE_EDGE = 0x34343a;
+const CHROME = 0xc8ccd2;
+const CHROME_DARK = 0x8f939a;
+
+/** Rosewood with long dark streaks of grain running along the shell. */
+const rosewood = (x: number, y: number, z: number) => {
+  const g = (y * 5 + z * 2 + Math.floor(x / 3)) % 11;
+  return g === 0 || hash3(x, y, z) < 0.12 ? ROSE_DARK : ROSE;
+};
+
+/**
+ * A black star base: `spokes` flat arms sloping down from the hub to rounded feet, a chrome column
+ * `post` voxels high, and a chrome glide under each foot. Centred on (cx, cz).
+ */
+function starBase(m: VoxelModel, cx: number, cz: number, reach: number, post: number, spokes: number) {
+  for (let k = 0; k < spokes; k++) {
+    const a = (k / spokes) * Math.PI * 2 + Math.PI / 2;
+    for (let t = 1; t <= reach; t += 0.5) {
+      const x = cx + Math.cos(a) * t;
+      const z = cz + Math.sin(a) * t;
+      m.set(x, t < reach * 0.5 ? 2 : 1, z, t > reach - 1 ? BASE_EDGE : BASE_BLACK);
+    }
+    m.set(cx + Math.cos(a) * reach, 0, cz + Math.sin(a) * reach, CHROME_DARK);
+  }
+  m.box(cx - 1, 1, cz - 1, cx, 2, cz, BASE_BLACK); // hub
+  m.box(cx - 1, 3, cz - 1, cx, post, cz, (_x, y) => (y === post ? CHROME_DARK : CHROME)); // column
+}
+
+/**
+ * A plump leather cushion filling the box: its top edges rounded off and catching the light, and
+ * `buttons` pulling the top surface in, each with a soft dimple of creases around it.
+ */
+function leatherPad(m: VoxelModel, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, buttons: [number, number][] = []) {
+  m.box(x0, y0, z0, x1, y1, z1, (x, y, z) => (y === y1 && (x === x0 || x === x1 || z === z0 || z === z1) ? LEATHER_LIGHT : LEATHER));
+  for (const x of [x0, x1]) for (const z of [z0, z1]) m.grid.clear(x, y1, z);
+  for (const [bx, bz] of buttons) {
+    m.set(bx, y1, bz, LEATHER_DEEP);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) m.set(bx + dx, y1, bz + dz, LEATHER);
+  }
+}
+
+/**
+ * The lounge chair, after the mid-century classic: two moulded rosewood shells — a deep seat bucket
+ * and a reclined back — each holding a thick buttoned black leather cushion; padded black leather
+ * arms reaching forward from the back; and a black five-star swivel base with a chrome column. Its
+ * seat faces +z (back on -z).
+ */
+export function loungeChair(): VoxelModel {
+  const W = 18;
+  const D = 18;
+  const m = new VoxelModel(W, 20, D);
+  const s0 = 2; // shell sides
+  const s1 = W - 3;
+  starBase(m, W / 2, 9, 7.5, 5, 5);
+
+  // Seat bucket: a curved bottom (a voxel higher at the front, so the seat tips back), sides that
+  // sweep down from the back to the front, and a raised back wall.
+  const seatTop = (z: number) => 11 - Math.round(((z - 5) / 11) * 3); // the sides' rim, 11 at the back to 8 at the front
+  for (let z = 5; z <= D - 2; z++) {
+    const bottom = z > 11 ? 7 : 6;
+    m.box(s0 + 1, bottom, z, s1 - 1, bottom, z, rosewood);
+    if (z === D - 2) m.box(s0 + 1, bottom, z, s1 - 1, bottom + 1, z, rosewood); // the front lip
+    for (const x of [s0, s1]) m.box(x, bottom, z, x, seatTop(z), z, rosewood);
+  }
+  m.box(s0, 6, 4, s1, 12, 4, rosewood); // the bucket's back wall
+  // The seat cushion: thick, sitting down inside the bucket, rolling over the front edge.
+  leatherPad(m, s0 + 1, 8, 5, s1 - 1, 10, D - 2, [[W / 2 - 1, 10]]);
+  m.box(s0 + 2, 8, D - 1, s1 - 2, 9, D - 1, LEATHER);
+
+  // Back: a reclined shell from just behind the seat, with its cushion; sides wrap forward a voxel.
+  // `backZ` is the cushion's back face; the shell is a voxel behind it.
+  const backZ = (y: number) => Math.max(2, 6 - Math.floor((y - 10) / 3));
+  const shell = (y0: number, y1: number, buttons: number[]) => {
+    for (let y = y0; y <= y1; y++) {
+      const z = backZ(y) - 1;
+      const top = y === y1;
+      // The shell, its sides curling forward round the cushion.
+      m.box(s0, y, z, s1, y, z, rosewood);
+      for (const x of [s0, s1]) m.box(x, y, z + 1, x, y, z + 2, rosewood);
+      // The cushion: three voxels deep, puffed at the middle, rounded where it meets the rim.
+      const front = z + 3;
+      m.box(s0 + 1, y, z + 1, s1 - 1, y, front, (x, _yy, zz) => {
+        if (zz === front && (x === s0 + 1 || x === s1 - 1)) return LEATHER_DEEP;
+        if (zz === front && (top || y === y0)) return LEATHER_LIGHT;
+        return LEATHER;
+      });
+      if (y === y0 || top) for (const x of [s0 + 1, s1 - 1]) m.grid.clear(x, y, front);
+    }
+    for (const by of buttons) for (const bx of [W / 2 - 3, W / 2 + 2]) m.set(bx, by, backZ(by) + 2, LEATHER_DEEP);
+  };
+  shell(11, 19, [15]);
+  // Round off the back's top corners.
+  for (const x of [s0, s1]) for (let z = 0; z < 6; z++) m.grid.clear(x, 19, z);
+
+  // Arms: thick black leather rests reaching forward from the back shell, rounded at the front, on
+  // a leather-wrapped support that curves down into the seat bucket's side.
+  for (const [x0, x1] of [
+    [0, 1],
+    [W - 2, W - 1],
+  ]) {
+    leatherPad(m, x0, 13, 5, x1, 14, D - 4);
+    m.box(x0, 12, 6, x1, 12, D - 5, LEATHER_DEEP); // its shadowed underside
+    const inner = x0 === 0 ? s0 - 1 : s1 + 1;
+    m.box(inner, 9, D - 7, inner, 11, D - 6, LEATHER); // support down to the seat
+  }
+  return m;
+}
+
+/**
+ * The matching ottoman: a deep rosewood shell, a thick domed leather cushion tufted
+ * with buttons, raised on a black four-star base with a chrome column.
+ */
+export function ottoman(): VoxelModel {
+  const W = 18;
+  const D = 14;
+  const m = new VoxelModel(W, 13, D);
+  starBase(m, W / 2, D / 2, 7, 6, 4);
+  // Shell: a shallow tray whose sides curve up round the cushion, higher at the sides than the ends.
+  m.box(2, 7, 2, W - 3, 7, D - 3, rosewood);
+  for (let x = 1; x <= W - 2; x++)
+    for (let z = 1; z <= D - 2; z++) {
+      const edge = x === 1 || x === W - 2 || z === 1 || z === D - 2;
+      if (!edge) continue;
+      const top = x === 1 || x === W - 2 ? 9 : 8;
+      m.box(x, 7, z, x, top, z, rosewood);
+    }
+  for (const x of [1, W - 2]) for (const z of [1, D - 2]) m.grid.clear(x, 9, z);
+  // Cushion: fills the shell and domes up above it, with four buttons and a centre one.
+  leatherPad(m, 2, 8, 2, W - 3, 11, D - 3);
+  // The dome on top, tufted with four buttons round a centre one.
+  leatherPad(m, 4, 12, 4, W - 5, 12, D - 5, [
+    [6, 5],
+    [W - 7, 5],
+    [6, D - 6],
+    [W - 7, D - 6],
+    [W / 2, D / 2],
+  ]);
+  return m;
+}
+
+/** Small low walnut table, square with tapered legs, its top `top` voxels up and free for a pot. */
+export function smallTable(top: number): VoxelModel {
+  const S = 9;
+  const m = new VoxelModel(S, top, S);
+  m.box(0, top - 1, 0, S - 1, top - 1, S - 1, (x, _y, z) => (x === 0 || z === 0 || x === S - 1 || z === S - 1 ? P.walnutDark : P.walnut));
+  for (const [x, z] of [[1, 1], [S - 2, 1], [1, S - 2], [S - 2, S - 2]]) m.box(x, 0, z, x, top - 2, z, P.walnutDark);
+  // Stretcher frame between the legs.
+  for (const z of [1, S - 2]) m.box(1, 2, z, S - 2, 2, z, P.walnutDark);
+  for (const x of [1, S - 2]) m.box(x, 2, 1, x, 2, S - 2, P.walnutDark);
   return m;
 }

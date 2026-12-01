@@ -8,7 +8,7 @@ import { BIRDS } from '@/config/birds';
 import { FIELD, fieldBeds } from '@/config/field';
 import { GREENHOUSE, GREENHOUSE_CAPACITY } from '@/config/greenhouse';
 import { FRIEND_FEEDS, OTTER_DEFAULT_NAME, OTTER_LEVELS, checkOtterName, isBestFriend, isFriend, otterLevel } from './otter';
-import { SEED_FACTOR, SPECIES, potStage, type Bed, type Pot, type SpeciesId } from './plants';
+import { SEED_FACTOR, SPECIES, potStage, seedPrice, type Bed, type Pot, type SpeciesId } from './plants';
 import { ROCK_MAX, ROCK_REFILL_HOURS, TREE_REGROW_HOURS, type NodeState } from './save';
 import { daylight, growthRate } from '@/config/seasons';
 import { MAX_TOOL_LEVEL, TOOLS, TOOL_STATS, levelIndex, type ToolId } from './tools';
@@ -798,6 +798,17 @@ export function sellPlant(species: SpeciesId, mode: 'coins' | 'trade') {
       : t('Traded a {name} for {cost}.', { name: t(sp.name), cost: formatCost(sp.trade as Cost) }),
     'good',
   );
+  requestSave();
+}
+
+/** Sells seeds of one species at the delivery box for coins (seeds can't be traded). */
+export function sellSeeds(species: SpeciesId, count: number) {
+  const id = `seed:${species}`;
+  const n = Math.min(count, get().inventory[id] ?? 0);
+  if (n <= 0 || !spend({ [id]: n })) return;
+  const coins = n * seedPrice(species);
+  set((s) => ({ coins: s.coins + coins }));
+  toast(t('Sold {n} {name} seeds for {coins} coins.', { n, name: t(SPECIES[species].name), coins }), 'good');
   requestSave();
 }
 

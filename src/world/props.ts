@@ -293,6 +293,8 @@ function inZone(rule: ScatterRule, g: Ground, x: number, z: number): boolean {
     );
   }
 
+  // Nothing grows where the greenhouse path will run, so it appears clear when the greenhouse is done.
+  if (t.onGreenhousePath(x, z, 0.35)) return false;
   const mat = t.matAt(x, z);
   const sd = t.streamDistAt(x, z);
   const e = t.clearingAt(x, z);

@@ -165,6 +165,7 @@ A second building, for the late game: it goes up where the log pile sits, beside
 Once built, its marker leads in through the door to the aisle between the benches, where a panel like the potting table's plants seeds and cuttings (a pot and soil each), puts mature plants in the bag and takes cuttings. While the player is inside, the roof and the walls facing the camera are hidden.
 
 - **Look:** the copper frame weathers from bright to green over 28 in-game days; the glass frosts over in winter and runs with rain; snow lies on the roof; a lamp inside glows through the glass at night.
+- **A footpath** of the same dirt as the cabin clearing appears once the greenhouse is finished, running from the clearing to the doorway (`GREENHOUSE.path` in `src/config/greenhouse.ts`). Grass tufts and bushes never grow on its route, so it's clear when it appears.
 - **Only the benches get the bonus:** the potting table, the garden field and the cabin keep their seasonal rates.
 - **Older saves** load with the log pile where it was, and the workbench section there if the cabin is finished.
 
@@ -227,19 +228,23 @@ A rope-fenced patch of bare ground in front of the cabin, with raised beds where
 
 The field marker reads "Seeds ready!" when a bed can be harvested.
 
-### Display spots (14)
+### Display spots (25)
 
 - **Porch:** 4 planter boxes hanging on the front railing, two either side of the steps, open once the cabin is built. There are no other outdoor spots, so plants never stand on the paths.
-- **Inside:** 10 spots.
-  - Living room: 3.
-  - Kitchen: 3 (one on the counter and one on the table).
-  - Bedroom: 4 (two on top of the low bookshelf, one on the sideboard).
+- **Inside:** 21 spots.
+  - Living room: 10 (one on the small table beside the lounge chair, two on the stepped plant stand by the left wall, two on floating shelves either side of the back window, and two side by side on top of the low bookcase beside the fireplace).
+  - Kitchen: 4 (one on the counter, one on the table, one on top of the open shelving rack by the right wall).
+  - Bedroom: 7 (two on top of the low bookshelf, one on the sideboard, two on floating shelves on the back wall (one between the bed and the sideboard, one above the right-hand bedside table), one on a floating shelf on the left wall by the railing).
+- **Floating shelves** are fixed to the back and left walls. They stay visible, with their plant, saucer and marker, even when the camera turns and that wall is cut away.
+- **Saves keep plants by spot number**, so new spots are only ever added at the end of the list. The total must never be 23: that was the old layout with garden spots, which `normalizeSave` migrates.
 
 Every spot, outside and in, has a marker; an empty one shows a terracotta saucer. Walking to a spot lets the player choose which plant from the bag goes there, or pick up the one that's there. Porch spots (marker and saucer) appear once the cabin is built.
 
 ## Selling and trading
 
 The delivery box by the road takes grown plants (in the bag): sell for coins, or trade for the materials in the table above.
+
+It also buys **seeds**, for coins only: an eighth of the grown plant's price, rounded, at least 1 coin each (`seedPrice` in `src/game/plants.ts`). That's 1 coin for most species, up to 4 for a moth orchid. Sell one at a time or the whole stack.
 
 ## Tools
 
