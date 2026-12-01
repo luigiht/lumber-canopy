@@ -48,6 +48,7 @@ const MARKER_LIFT: Partial<Record<StationDef['kind'], number>> = {
   door: 2.6,
   tree: 1.7,
   field: 0.7,
+  greenhouse: 2.7,
   slot: 0.9,
 };
 

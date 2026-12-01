@@ -119,7 +119,7 @@ The four broadleaf trees (every `broadleaf` placement in `src/config/world.ts`) 
 
 ## The cabin
 
-Seven stages, each paid for when work on it begins (`CABIN.stages` in `src/config/cabin.ts`). The player builds by standing at the work spot by the log pile.
+Seven stages, each paid for when work on it begins (`CABIN.stages` in `src/config/cabin.ts`). The player builds by standing at the work spot in front of the porch.
 
 | Stage | Cost |
 | --- | --- |
@@ -143,6 +143,30 @@ A cutaway view (outdoors is hidden). Walls between the camera and the room hide 
 - **Bedroom loft:** bed with a bedside table and lamp on each side, a wardrobe in the corner, a sideboard under the back window, a reading chair, and a low bookshelf with a record player on top.
 - **Getting around:** stair markers move between floors, and the front-door marker leads back out to the porch steps.
 - **Saves:** a game saved indoors resumes just outside the door.
+
+## The greenhouse
+
+A second building, for the late game: it goes up where the log pile sits, beside the garden field (`src/config/greenhouse.ts`). Everything on its benches grows at the **summer pace all year**, and it holds **6 pots** (1.5× the most a cabin room holds) on top of the potting table's.
+
+1. **Start at the workbench.** Once the cabin is finished, the workbench has a **Greenhouse** section (marked "New" the first time). Starting the project costs 4 driftwood and 8 stones and makes the starter components: 4 plot stakes and 8 footing stones. The section then shows the stage in hand and what it still needs.
+2. **Go to the plot.** A marker floats over the log pile until the player gets there.
+3. **Build on site**, the same way as the cabin: stand at the work spot, each stage's materials are used when work on it begins, and the stage rises as the player works.
+
+| Stage | Cost |
+| --- | --- |
+| Clear the log pile | 4 plot stakes (its logs go in the bag: 6 driftwood) |
+| Stone footing | 8 footing stones |
+| Timber base and floor | 8 driftwood, 4 scrap wood, 3 nails |
+| Copper frame | 4 copper |
+| Glass panels | 8 glass, 2 copper |
+| Vents and door | 2 copper, 2 glass, 2 driftwood |
+| Benches and shelving | 6 driftwood, 1 copper, 2 glass |
+
+Once built, its marker leads in through the door to the aisle between the benches, where a panel like the potting table's plants seeds and cuttings (a pot and soil each), puts mature plants in the bag and takes cuttings. While the player is inside, the roof and the walls facing the camera are hidden.
+
+- **Look:** the copper frame weathers from bright to green over 28 in-game days; the glass frosts over in winter and runs with rain; snow lies on the roof; a lamp inside glows through the glass at night.
+- **Only the benches get the bonus:** the potting table, the garden field and the cabin keep their seasonal rates.
+- **Older saves** load with the log pile where it was, and the workbench section there if the cabin is finished.
 
 ## Plants
 

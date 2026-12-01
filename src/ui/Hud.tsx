@@ -67,7 +67,9 @@ function Panels() {
       return <InventoryPanel />;
     case 'plants':
     case 'potting':
-      return <PlantsPanel atTable={panel === 'potting'} />;
+      return <PlantsPanel at={panel === 'potting' ? 'table' : null} />;
+    case 'greenhouse':
+      return <PlantsPanel at="greenhouse" />;
     case 'workbench':
       return <WorkbenchPanel />;
     case 'delivery':
@@ -226,6 +228,7 @@ export function Hud() {
       {playing && arrived && (
         <>
           {!inside && <BuildPrompt />}
+          {!inside && <BuildPrompt site="greenhouse" />}
           <Coach />
           <ToolBar />
           <FishingGame />

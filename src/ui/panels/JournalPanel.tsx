@@ -60,9 +60,7 @@ export function JournalPanel() {
     setTab(next);
     setOpen(null);
   };
-  // Page numbers run through the book: two per chapter, in tab order.
   const tabs: Tab[] = [...CHAPTER_IDS, 'otter'];
-  const firstPage = tabs.indexOf(tab) * 2 + 1;
 
   return (
     <Dialog title={t('Naturalist’s journal')} onClose={close} frame={book.book}>
@@ -119,11 +117,11 @@ export function JournalPanel() {
 
       <div className={book.spread} data-view={tab === 'otter' ? 'both' : open ? 'entry' : 'index'} style={{ '--tab': TAB_COLOR[tab] } as CSSProperties}>
         {tab === 'otter' ? (
-          <OtterPages journal={journal} firstPage={firstPage} />
+          <OtterPages journal={journal} />
         ) : (
           <>
-            <ChapterIndex chapter={tab} journal={journal} open={open} onOpen={setOpen} pageNumber={firstPage} />
-            <EntryPage chapter={tab} entry={open} journal={journal} onGo={setOpen} pageNumber={firstPage + 1} />
+            <ChapterIndex chapter={tab} journal={journal} open={open} onOpen={setOpen} />
+            <EntryPage chapter={tab} entry={open} journal={journal} onGo={setOpen} />
           </>
         )}
       </div>
@@ -138,13 +136,11 @@ function ChapterIndex({
   journal,
   open,
   onOpen,
-  pageNumber,
 }: {
   chapter: Chapter;
   journal: JournalSave;
   open: string | null;
   onOpen: (key: string) => void;
-  pageNumber: number;
 }) {
   const complete = chapterComplete(journal, chapter);
   return (
@@ -189,7 +185,6 @@ function ChapterIndex({
           );
         })}
       </div>
-      <span className={book.pageNumber}>{pageNumber}</span>
     </section>
   );
 }
@@ -200,13 +195,11 @@ function EntryPage({
   entry,
   journal,
   onGo,
-  pageNumber,
 }: {
   chapter: Chapter;
   entry: string | null;
   journal: JournalSave;
   onGo: (key: string | null) => void;
-  pageNumber: number;
 }) {
   const otterName = useGame((s) => s.otter.name);
   const keys = PAGES[chapter];
@@ -277,7 +270,8 @@ function EntryPage({
         >
           ‹
         </button>
-        <span className={book.pageNumber}>{entry ? `${pageNumber} · ${i + 1}/${keys.length}` : pageNumber}</span>
+        {/* Which entry of the chapter is open; an empty span keeps the arrows in their corners otherwise. */}
+        <span className={book.entryCount}>{entry ? `${i + 1}/${keys.length}` : ''}</span>
         <button className={book.turn} onClick={() => onGo(keys[(i + 1) % keys.length])} aria-label={t('Next page')}>
           ›
         </button>
@@ -340,7 +334,7 @@ function EntryText({ chapter, entry, journal, otterName }: { chapter: Chapter; e
 }
 
 /** The otter's spread: its portrait and name on the left, your friendship so far on the right. */
-function OtterPages({ journal, firstPage }: { journal: JournalSave; firstPage: number }) {
+function OtterPages({ journal }: { journal: JournalSave }) {
   const otter = useGame((s) => s.otter);
   const level = otterLevel(otter.feeds);
   const best = isBestFriend(otter.feeds);
@@ -378,7 +372,6 @@ function OtterPages({ journal, firstPage }: { journal: JournalSave; firstPage: n
         <button className={book.inkButton} onClick={() => openOtterName('journal')} disabled={!best}>
           {t('Rename')}
         </button>
-        <span className={book.pageNumber}>{firstPage}</span>
       </section>
       <section className={`${book.page} ${book.right}`} aria-label={t('Our friendship')}>
         <h3 className={book.heading}>{t('Our friendship')}</h3>
@@ -397,7 +390,6 @@ function OtterPages({ journal, firstPage }: { journal: JournalSave; firstPage: n
             </li>
           ))}
         </ul>
-        <span className={book.pageNumber}>{firstPage + 1}</span>
       </section>
     </>
   );

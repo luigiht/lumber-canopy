@@ -1,7 +1,7 @@
 /*
  * The naturalist's journal as an open book: a green leather cover with gold tooling and stitching,
  * coloured index tabs, two parchment pages either side of the spine (the chapter's entries on the
- * left, the open entry on the right), page numbers, and a red ribbon bookmark. On phones it shows one
+ * left, the open entry on the right), and a red ribbon bookmark. On phones it shows one
  * page at a time.
  */
 
@@ -73,6 +73,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
+  flex: none;
   padding: 2px 8px 12px;
 }
 
@@ -120,8 +121,9 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 34px;
-  height: 34px;
+  /* Same size as the wood close button on Settings and the other dialogs (hud.module.css .iconButton). */
+  width: 44px;
+  height: 44px;
   padding: 0;
   color: #3a2414;
   background: linear-gradient(180deg, #f2d98a, #c9a24a 60%, #a8822f);
@@ -165,6 +167,11 @@
   display: flex;
   align-items: flex-end;
   gap: 4px;
+  /*
+   * Never squeezed: being a scroller, the row may shrink below its tabs when the book is as tall as
+   * the screen (phones), which cuts the top off the tallest tab, the open one.
+   */
+  flex: none;
   min-width: 0;
   padding: 4px 18px 0;
   margin-bottom: 2px;
@@ -307,23 +314,6 @@
   background:
     repeating-linear-gradient(180deg, transparent 0 27px, rgba(120, 90, 50, 0.07) 27px 28px),
     linear-gradient(90deg, #e9d8b0, #f6e9cc 20%, #f4e6c6 86%, #e2cd9f);
-}
-
-.pageNumber {
-  position: absolute;
-  bottom: 12px;
-  font-family: var(--font-title);
-  -webkit-font-smoothing: none;
-  font-size: calc(15px * var(--text-scale, 1));
-  color: #9a7a50;
-}
-
-.left .pageNumber {
-  left: 30px;
-}
-
-.right .pageNumber {
-  right: 30px;
 }
 
 .heading {
@@ -608,8 +598,12 @@
   transform: translateY(1px);
 }
 
-.right .turns .pageNumber {
-  position: static;
+/* "3/12" between the arrows: which entry of the chapter is open. */
+.entryCount {
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: calc(15px * var(--text-scale, 1));
+  color: #9a7a50;
 }
 
 /* ---- Ribbon bookmark: tucked between the pages, coming out from under them and hanging past the cover ---- */
@@ -627,6 +621,20 @@
     linear-gradient(90deg, #9c3b2e, #c2553f 45%, #9c3b2e);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 85%, 0 100%);
   pointer-events: none;
+}
+
+/* ---- Phones and small tablets: sized like the Settings overlay (hud.module.css .settings) ---- */
+
+@media (max-width: 900px) {
+  .book {
+    /* dvh, so the book ends above the browser's toolbar instead of running under it. */
+    max-height: calc(100dvh - 24px);
+  }
+
+  .spread {
+    /* The pages give way (and scroll) when the book fills the screen; the cover and tabs don't. */
+    min-height: min(460px, calc(100dvh - 260px));
+  }
 }
 
 /* ---- Phones: one page at a time ---- */
@@ -659,7 +667,8 @@
   }
 
   .tabs {
-    padding: 0 6px;
+    /* Room above for the open tab's highlight, which the scrolling row would otherwise clip. */
+    padding: 4px 6px 0;
   }
 
   .spread {
@@ -677,6 +686,17 @@
 
   .page {
     padding: 16px 16px 52px;
+  }
+
+  /* The otter's two pages stack: they scroll together as one, not each on its own. */
+  .spread[data-view='both'] {
+    align-content: start;
+    overflow-y: auto;
+  }
+
+  .spread[data-view='both'] .page {
+    padding-bottom: 16px;
+    overflow-y: visible;
   }
 
   .backLink {

@@ -5,10 +5,10 @@ import { useEffect, useRef } from 'react';
 import { Engine } from '@/engine/Engine';
 import { Hud } from '@/ui/Hud';
 import { SPEEDS, useGame } from './store';
-import { interact, journalWeather, onBuild, payStage, stopFishing, tickWorld, toast, tutorialEvent } from './actions';
+import { interact, journalWeather, onBuild, onGreenhouseBuild, payStage, stopFishing, tickWorld, toast, tutorialEvent } from './actions';
 import { initSession, onArrivalDone } from './session';
 import { loadDisplay } from './display';
-import { growthRate } from '@/config/seasons';
+import { SEASONS, growthRate } from '@/config/seasons';
 import { ROCK_MAX } from './save';
 import { potStage } from './plants';
 import { fieldBeds } from '@/config/field';
@@ -31,6 +31,8 @@ export default function Game() {
             pots: growth.pots + dt * growthRate('pots', day, hour),
             beds: growth.beds + dt * growthRate('beds', day, hour, rain),
             trees: growth.trees + dt * growthRate('trees', day, hour),
+            // Under glass it's always summer.
+            greenhouse: growth.greenhouse + dt * SEASONS.Summer.growth.pots,
           };
         }
         useGame.setState({ hour, day, elapsed, growth });
@@ -39,7 +41,9 @@ export default function Game() {
       onWeather: (weather) => useGame.setState({ weather }),
       onRotate: (quarter) => useGame.setState({ quarter }),
       onBuild,
-      payStage,
+      payStage: (i) => payStage(i),
+      onGreenhouseBuild,
+      payGreenhouseStage: (i) => payStage(i, 'greenhouse'),
       onArrive: interact,
       onWalk: () => {
         tutorialEvent('move');
@@ -58,7 +62,7 @@ export default function Game() {
     useGame.setState({ engine, ready: true });
     loadDisplay();
     // Handy for debugging from the console.
-    (window as unknown as { __engine?: Engine }).__engine = engine;
+    Object.assign(window, { __engine: engine, __game: useGame });
 
     // Keep the world in step with the game state: stone piles, plants on display, pots on the table.
     const syncWorld = () => {
@@ -70,6 +74,8 @@ export default function Game() {
       // The curio cabinet appears once the naturalist's journal is complete.
       engine.interior.setKeepsake(s.journal.rewards.includes('all'));
       engine.stations.setTablePots(s.pots.map((p) => ({ id: p.id, species: p.species, stage: potStage(p, s.growth.pots) })));
+      engine.greenhouse.builtDay = s.greenhouse.builtDay;
+      engine.greenhouse.setPots(s.greenhouse.pots.map((p) => ({ id: p.id, species: p.species, stage: potStage(p, s.growth.greenhouse) })));
       engine.stations.setField(
         fieldBeds(s.field.level),
         s.field.beds.map((b) => (b ? { species: b.species, stage: potStage(b, s.growth.beds) } : null)),
@@ -80,7 +86,7 @@ export default function Game() {
       if (s.screen !== prev.screen) engine.setIntroMode(s.screen !== 'playing');
       // Weather seen in play goes in the journal (including what's falling when a game starts).
       if (s.screen === 'playing' && (s.weather !== prev.weather || prev.screen !== 'playing')) journalWeather(s.weather);
-      if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.compostLevel !== prev.compostLevel || s.growth !== prev.growth || s.journal.rewards !== prev.journal.rewards || s.build.phase !== prev.build.phase)
+      if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.compostLevel !== prev.compostLevel || s.growth !== prev.growth || s.journal.rewards !== prev.journal.rewards || s.build.phase !== prev.build.phase || s.greenhouse !== prev.greenhouse || s.greenhouseBuild.phase !== prev.greenhouseBuild.phase)
         syncWorld();
     });
 

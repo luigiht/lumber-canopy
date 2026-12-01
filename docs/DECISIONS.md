@@ -112,6 +112,21 @@ The character carries a hammer, rod or pickaxe; the original axe was removed.
 
 **Why:** toon shading lights back faces partly, so shadow acne showed up as small triangles along the meshes. Those faces are already in the darkest band, so nothing is lost.
 
+### The greenhouse: what the brief left open
+
+**Decisions:**
+
+- **It unlocks when the cabin is finished.** That's the one condition every player meets in order; copper and glass are then what the build itself asks for.
+- **The log pile is refunded, not moved:** clearing it puts 6 driftwood in the bag.
+- **No cozy meter of its own.** Plants on its benches are growing, not on display, so they don't count towards the potting table's extra pots.
+- **Potted plants only:** seeds and cuttings in pots. Garden-field beds stay outdoors.
+- **A fixed six pots:** 1.5× the four a cabin room holds at most (`roomPots` × `potFactor` in `src/config/greenhouse.ts`), with one place on the benches for each.
+- **It's part of the outdoor world, not a separate scene** like the cabin's interior: the player walks in through the door, and the roof and the walls facing the camera hide while they're inside.
+- **Pots take fixed places on the benches**, as on the potting table. The brief mentions grid snapping and ghost previews for placement; the game places plants in fixed spots everywhere, so the greenhouse does too.
+- **Its starter components are bag items but not on the resource bar**, which lists the ten gathered materials.
+
+**How it's built:** the cabin and the greenhouse share one staged build (`src/world/staged.ts`) and one site controller (`src/engine/BuildSite.ts`).
+
 ## Seasons and weather
 
 ### Season colours come from a shader, not new models

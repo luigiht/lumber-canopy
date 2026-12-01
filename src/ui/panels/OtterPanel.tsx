@@ -26,7 +26,7 @@ export function OtterPanel() {
 
   return (
     <Dialog title={otterDisplayName(name)} onClose={() => useGame.setState({ panel: null })}>
-      <div className={ui.spread}>
+      <div className={ui.row}>
         <span className={ui.row} aria-label={t('{n} of {total} hearts', { n: filled, total: hearts })}>
           {Array.from({ length: hearts }, (_, i) => (
             <span key={i} className={ui.icon} style={{ opacity: i < filled ? 1 : 0.28 }}>

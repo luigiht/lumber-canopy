@@ -57,15 +57,18 @@
   color: var(--amber);
 }
 
-/* Hide/show the UI: touch screens only (desktops have H). Sits left of the gear. */
+/*
+ * Hide/show the UI: touch screens only (desktops have H). Sits left of the gear, the same size as it
+ * and 8px away, at every width: right = the gear's right + its width + 8px.
+ */
 .eye {
   position: absolute;
-  top: 12px;
-  right: 64px;
+  top: 16px;
+  right: 72px;
   display: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   padding: 0;
   cursor: pointer;
   font: inherit;
@@ -659,11 +662,17 @@
     left: 12px;
     gap: 6px;
   }
-  .gear {
+  .gear,
+  .eye {
     top: 12px;
-    right: 12px;
     width: 44px;
     height: 44px;
+  }
+  .gear {
+    right: 12px;
+  }
+  .eye {
+    right: 64px;
   }
   .bottomRight {
     flex-direction: row;

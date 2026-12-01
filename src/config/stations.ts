@@ -1,5 +1,6 @@
 import { WORLD, roadCenterX } from './world';
 import { FIELD } from './field';
+import { GREENHOUSE } from './greenhouse';
 import { INTERIOR_SLOTS, INTERIOR_SPOTS, ROOM_NAMES, type Floor, type InteriorSlot } from './interior';
 
 /**
@@ -28,7 +29,9 @@ export type StationKind =
   /** A broadleaf tree that now and then has seeds caught in its branches. */
   | 'tree'
   /** The garden field in front of the cabin. */
-  | 'field';
+  | 'field'
+  /** The greenhouse beside the garden field, once it's built. */
+  | 'greenhouse';
 
 export interface StationDef {
   id: string;
@@ -120,11 +123,22 @@ export const STATIONS: StationDef[] = [
     id: 'field',
     kind: 'field',
     name: 'Garden field',
-    hint: 'Grow seeds into more seeds',
+    hint: 'Garden field',
     x: FIELD.x,
     z: FIELD.z,
     spot: FIELD.spot,
     face: [FIELD.x, FIELD.z],
+  },
+  {
+    id: 'greenhouse',
+    kind: 'greenhouse',
+    name: 'Greenhouse',
+    hint: 'Greenhouse',
+    x: GREENHOUSE.x,
+    z: GREENHOUSE.z,
+    // In the aisle, facing the back bench.
+    spot: GREENHOUSE.aisle,
+    face: [GREENHOUSE.aisle[0], GREENHOUSE.z - 1],
   },
   {
     id: 'compost',
@@ -140,7 +154,7 @@ export const STATIONS: StationDef[] = [
     id: 'potting',
     kind: 'potting',
     name: 'Potting table',
-    hint: 'Plant seeds and cuttings',
+    hint: 'Potting table',
     x: 3.5,
     z: 2.1,
     spot: [3.5, 3.0],
@@ -150,7 +164,7 @@ export const STATIONS: StationDef[] = [
     id: 'workbench',
     kind: 'workbench',
     name: 'Workbench',
-    hint: 'Upgrade tools and make pots',
+    hint: 'Workbench',
     x: 3.5,
     z: -1.7,
     spot: [3.5, -0.8],

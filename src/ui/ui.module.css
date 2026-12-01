@@ -172,6 +172,22 @@
   font-size: calc(15px * var(--text-scale, 1));
 }
 
+/* "New" beside a title, the first time something shows up (the workbench's Greenhouse section). */
+.newBadge {
+  margin-left: 8px;
+  padding: 1px 6px;
+  font-family: var(--font-body);
+  font-size: calc(11px * var(--text-scale, 1));
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: middle;
+  color: #fff6e0;
+  text-shadow: none;
+  background: #b23a2a;
+  border-radius: 2px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
 .good {
   color: #c8f08a;
 }

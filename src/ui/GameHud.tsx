@@ -161,6 +161,7 @@ const MARKER_ICON: Record<string, string> = {
   delivery: 'box',
   tree: 'seed',
   field: 'sprout',
+  greenhouse: 'greenhouse',
 };
 
 const CHEER_MS = 2600;
@@ -215,6 +216,8 @@ export function WorldMarkers() {
   const floor = useGame((s) => s.floor);
   const decor = useGame((s) => s.decor);
   const cabinDone = useGame((s) => s.build.phase === 'done');
+  const greenhouseDone = useGame((s) => s.greenhouseBuild.phase === 'done');
+  const greenhouseReady = useGame((s) => s.greenhouse.pots.some((p) => potStage(p, s.growth.greenhouse) === 3));
   const otterFriend = useGame((s) => isFriend(s.otter.feeds));
   const otterBusy = useGame((s) => s.otterBusy);
   const otterName = useGame((s) => s.otter.name);
@@ -224,6 +227,8 @@ export function WorldMarkers() {
     if (inside) return false;
     // The door and the porch plant spots open once the cabin is finished.
     if (s.kind === 'slot' && DECOR_SLOTS[s.slot ?? -1]?.porch) return cabinDone;
+    // The greenhouse is a station once it's built (until then it has its build prompt).
+    if (s.kind === 'greenhouse') return greenhouseDone;
     return s.kind !== 'door' || cabinDone;
   });
   const refs = useRef(new Map<string, HTMLButtonElement>());
@@ -250,8 +255,10 @@ export function WorldMarkers() {
         const empty =
           (s.kind === 'rocks' && rocks[index]?.left <= 0) || (s.kind === 'tree' && treeClock < (seedTrees[index]?.readyAt ?? 0));
         const planted = s.kind === 'slot' && s.slot !== undefined ? decor[s.slot] : null;
-        const hint = s.kind === 'field' && fieldReady ? t('Seeds ready!') : t(s.hint);
-        const label = planted ? t('{name}: pick up or swap', { name: t(SPECIES[planted].name) }) : `${t(s.name)}: ${hint}`;
+        // The garden field says when its seeds are ready, and the greenhouse when a plant is.
+        const hint = s.kind === 'field' && fieldReady ? t('Seeds ready!') : s.kind === 'greenhouse' && greenhouseReady ? t('A plant is ready!') : t(s.hint);
+        // The workbench, the potting table, the garden field and the greenhouse are labelled with just their names.
+        const label = planted ? t('{name}: pick up or swap', { name: t(SPECIES[planted].name) }) : s.hint === s.name ? hint : `${t(s.name)}: ${hint}`;
         const emptyText = s.kind === 'tree' ? t('no seeds right now, more later') : t('empty, refills over time');
         return (
           <button

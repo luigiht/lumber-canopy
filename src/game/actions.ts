@@ -6,8 +6,9 @@ import { formatCost, itemDef, parsePlantItem, type Cost, type ItemId } from './i
 import { rollBirdGift, rollCatch, rollOtterFind, rollTreeSeed } from './loot';
 import { BIRDS } from '@/config/birds';
 import { FIELD, fieldBeds } from '@/config/field';
+import { GREENHOUSE, GREENHOUSE_CAPACITY } from '@/config/greenhouse';
 import { FRIEND_FEEDS, OTTER_DEFAULT_NAME, OTTER_LEVELS, checkOtterName, isBestFriend, isFriend, otterLevel } from './otter';
-import { SEED_FACTOR, SPECIES, potStage, type Bed, type SpeciesId } from './plants';
+import { SEED_FACTOR, SPECIES, potStage, type Bed, type Pot, type SpeciesId } from './plants';
 import { ROCK_MAX, ROCK_REFILL_HOURS, TREE_REGROW_HOURS, type NodeState } from './save';
 import { daylight, growthRate } from '@/config/seasons';
 import { MAX_TOOL_LEVEL, TOOLS, TOOL_STATS, levelIndex, type ToolId } from './tools';
@@ -201,6 +202,9 @@ export function interact(stationId: string) {
       set({ placeSlot: def.slot ?? null });
       openPanel('place');
       break;
+    case 'greenhouse':
+      if (get().greenhouseBuild.phase === 'done') openPanel('greenhouse');
+      break;
     default:
       openPanel(def.kind);
   }
@@ -313,6 +317,8 @@ export function tickWorld(elapsed: number) {
   tickBird(elapsed);
   maybeCelebrateOtter();
   journalGrown();
+  if (s.screen === 'playing' && greenhouseUnlocked() && !s.greenhouse.seen)
+    once('greenhouse', t('A new project is waiting at the workbench: a greenhouse.'), 'good');
 }
 
 // ---- Birds ------------------------------------------------------------------------------------
@@ -638,6 +644,8 @@ function journalGrown() {
   const s = get();
   if (s.screen !== 'playing') return;
   for (const pot of s.pots) if (!(pot.species in s.journal.plants) && potStage(pot, s.growth.pots) === 3) journalDiscover('plants', pot.species);
+  for (const pot of s.greenhouse.pots)
+    if (!(pot.species in get().journal.plants) && potStage(pot, s.growth.greenhouse) === 3) journalDiscover('plants', pot.species);
   for (const bed of s.field.beds)
     if (bed && !(bed.species in get().journal.plants) && potStage(bed, s.growth.beds) === 3) journalDiscover('plants', bed.species);
 }
@@ -661,11 +669,34 @@ export const placedCount = () => get().decor.filter(Boolean).length;
 /** Pots the potting table holds; every 4 plants on display adds one, up to the table's size. */
 export const tableCapacity = () => Math.min(TABLE_SLOTS.length, 3 + Math.floor(placedCount() / 4));
 
-export function plant(itemId: ItemId) {
+/** Where pots grow: on the potting table, or on the greenhouse benches. */
+export type PotPlace = 'table' | 'greenhouse';
+
+/** The pots growing in a place, the growth clock they're read against, and how many it holds. */
+export function potsAt(place: PotPlace) {
+  const s = get();
+  return place === 'greenhouse'
+    ? { pots: s.greenhouse.pots, clock: s.growth.greenhouse, capacity: GREENHOUSE_CAPACITY }
+    : { pots: s.pots, clock: s.growth.pots, capacity: tableCapacity() };
+}
+
+function setPots(place: PotPlace, change: (pots: Pot[]) => Pot[]) {
+  if (place === 'greenhouse') set((s) => ({ greenhouse: { ...s.greenhouse, pots: change(s.greenhouse.pots) } }));
+  else set((s) => ({ pots: change(s.pots) }));
+}
+
+export function plant(itemId: ItemId, place: PotPlace = 'table') {
   const s = get();
   const [kind, species] = itemId.split(':') as ['seed' | 'cutting', SpeciesId];
-  if (s.pots.length >= tableCapacity()) {
-    toast(t('The potting table is full. Put a mature plant in your bag first.'), 'warn');
+  const { pots, clock, capacity } = potsAt(place);
+  if (place === 'greenhouse' && s.greenhouseBuild.phase !== 'done') return;
+  if (pots.length >= capacity) {
+    toast(
+      place === 'greenhouse'
+        ? t('The greenhouse benches are full. Put a mature plant in your bag first.')
+        : t('The potting table is full. Put a mature plant in your bag first.'),
+      'warn',
+    );
     return;
   }
   const cost: Cost = { pot: 1, soil: 1, [itemId]: 1 };
@@ -674,48 +705,44 @@ export function plant(itemId: ItemId) {
     return;
   }
   const sp = SPECIES[species];
-  const pot = {
+  const pot: Pot = {
     id: s.nextPotId,
     species,
-    plantedAt: s.growth.pots,
+    plantedAt: clock,
     hours: sp.hours * (kind === 'seed' ? SEED_FACTOR : 1),
     from: kind,
   };
-  set((st) => ({
-    pots: [...st.pots, pot],
-    nextPotId: st.nextPotId + 1,
-    stats: { ...st.stats, planted: st.stats.planted + 1 },
-  }));
+  setPots(place, (list) => [...list, pot]);
+  set((st) => ({ nextPotId: st.nextPotId + 1, stats: { ...st.stats, planted: st.stats.planted + 1 } }));
   toast(t(kind === 'seed' ? 'Planted {name} seeds. Ready in {hours} in-game hours.' : 'Planted a {name} cutting. Ready in {hours} in-game hours.', { name: t(sp.name), hours: Math.round(pot.hours) }), 'good');
   requestSave();
 }
 
-function takeMaturePot(potId: number) {
-  const s = get();
-  const pot = s.pots.find((p) => p.id === potId);
-  if (!pot || potStage(pot, s.growth.pots) !== 3) return null;
+function takeMaturePot(potId: number, place: PotPlace) {
+  const { pots, clock } = potsAt(place);
+  const pot = pots.find((p) => p.id === potId);
+  if (!pot || potStage(pot, clock) !== 3) return null;
   return pot;
 }
 
-/** Moves a mature plant from the table into the bag, freeing the slot. */
-export function potUp(potId: number) {
-  const pot = takeMaturePot(potId);
+/** Moves a mature plant from the table (or a greenhouse bench) into the bag, freeing the slot. */
+export function potUp(potId: number, place: PotPlace = 'table') {
+  const pot = takeMaturePot(potId, place);
   if (!pot) return;
-  set((s) => ({ pots: s.pots.filter((p) => p.id !== potId) }));
+  setPots(place, (list) => list.filter((p) => p.id !== potId));
   give({ [`plant:${pot.species}`]: 1 });
   toast(t('{name} is in your bag.', { name: t(SPECIES[pot.species].name) }), 'good');
   requestSave();
 }
 
 /** Propagates a mature plant: cuttings for new pots, and the plant regrows a little. */
-export function takeCuttings(potId: number) {
-  const pot = takeMaturePot(potId);
+export function takeCuttings(potId: number, place: PotPlace = 'table') {
+  const pot = takeMaturePot(potId, place);
   if (!pot) return;
   const sp = SPECIES[pot.species];
-  set((s) => ({
-    pots: s.pots.map((p) => (p.id === potId ? { ...p, plantedAt: s.growth.pots - p.hours * 0.55 } : p)),
-    stats: { ...s.stats, propagated: s.stats.propagated + 1 },
-  }));
+  const { clock } = potsAt(place);
+  setPots(place, (list) => list.map((p) => (p.id === potId ? { ...p, plantedAt: clock - p.hours * 0.55 } : p)));
+  set((s) => ({ stats: { ...s.stats, propagated: s.stats.propagated + 1 } }));
   give({ [`cutting:${pot.species}`]: sp.cuttings });
   toast(t('Propagated! +{n} {name} cuttings.', { n: sp.cuttings, name: t(sp.name) }), 'good');
   requestSave();
@@ -844,25 +871,35 @@ export const readyBeds = () => {
   return s.field.beds.filter((b) => b && potStage(b, s.growth.beds) === 3).length;
 };
 
-// ---- Cabin ------------------------------------------------------------------------------------
+// ---- Cabin and greenhouse ---------------------------------------------------------------------
 
-export const stageCost = (stageIndex: number): Cost => (CABIN.stages[stageIndex]?.cost ?? {}) as Cost;
+/** The two things built in stages on site. */
+export type BuildSiteId = 'cabin' | 'greenhouse';
+
+const SITE_STAGES: Record<BuildSiteId, readonly { name: string; cost: Cost }[]> = { cabin: CABIN.stages, greenhouse: GREENHOUSE.stages };
+
+export const stageCost = (stageIndex: number, site: BuildSiteId = 'cabin'): Cost => SITE_STAGES[site][stageIndex]?.cost ?? {};
 
 /** The engine asks to start a stage: use its materials if the player has them. */
-export function payStage(stageIndex: number) {
-  const cost = stageCost(stageIndex);
+export function payStage(stageIndex: number, site: BuildSiteId = 'cabin') {
+  const cost = stageCost(stageIndex, site);
   if (!spend(cost)) return false;
   selectTool('hammer');
-  toast(t('Used {cost} for the {stage}.', { cost: formatCost(cost), stage: t(CABIN.stages[stageIndex].name).toLowerCase() }));
+  toast(
+    site === 'greenhouse' && stageIndex === 0
+      ? t('Used {cost} to mark out the plot.', { cost: formatCost(cost) })
+      : t('Used {cost} for the {stage}.', { cost: formatCost(cost), stage: t(SITE_STAGES[site][stageIndex].name).toLowerCase() }),
+  );
   requestSave();
   return true;
 }
 
-export function goBuild() {
+export function goBuild(site: BuildSiteId = 'cabin') {
   const engine = get().engine;
   if (!engine) return;
   selectTool('hammer');
-  engine.goBuild();
+  if (site === 'greenhouse') engine.goBuildGreenhouse();
+  else engine.goBuild();
 }
 
 /** React to build updates from the engine: save on each stage, celebrate the finish. */
@@ -874,6 +911,59 @@ export function onBuild(build: BuildState) {
     toast(t('Cabin built! The porch is ready for plants.'), 'rare');
     requestSave();
   } else if (build.stageNumber !== prev.stageNumber) requestSave();
+}
+
+/** The greenhouse project opens at the workbench once the cabin is finished. */
+export const greenhouseUnlocked = () => get().build.phase === 'done';
+
+/** The workbench's Greenhouse section has been looked at: it's no longer new. */
+export function markGreenhouseSeen() {
+  const g = get().greenhouse;
+  if (g.seen) return;
+  set({ greenhouse: { ...g, seen: true } });
+  requestSave();
+}
+
+/** Starts the greenhouse project at the workbench: makes the starter components and opens the plot. */
+export function startGreenhouse() {
+  const s = get();
+  if (!greenhouseUnlocked() || s.greenhouse.started) return;
+  const { cost, gives } = GREENHOUSE.start;
+  if (!spend(cost)) {
+    toast(t('Not enough yet. You still need {cost}.', { cost: formatCost(missingFor(cost)) }), 'warn');
+    return;
+  }
+  give(gives);
+  set((st) => ({ greenhouse: { ...st.greenhouse, seen: true, started: true }, panel: null }));
+  s.engine?.startGreenhouse();
+  toast(t('Made {items}.', { items: formatCost(gives) }), 'good');
+  toast(t('Head to the log pile by the garden field to start your greenhouse.'), 'rare');
+  requestSave();
+}
+
+/**
+ * React to greenhouse build updates from the engine: the plot's marker goes once the player gets
+ * there, the cleared log pile's logs go in the bag, and each stage is saved.
+ */
+export function onGreenhouseBuild(build: BuildState) {
+  const prev = get().greenhouseBuild;
+  set({ greenhouseBuild: build });
+  const g = get().greenhouse;
+  if (g.started && build.onSite && !g.visited) set({ greenhouse: { ...get().greenhouse, visited: true } });
+  // Checked on every report (not only when the stage changes), so a save made between the pile
+  // being cleared and the logs being handed over still gets them.
+  if ((build.phase === 'done' || build.stageNumber > 1) && !g.logsBack) {
+    set({ greenhouse: { ...get().greenhouse, logsBack: true } });
+    give(GREENHOUSE.logs);
+    toast(t('Log pile cleared: {items} in your bag.', { items: formatCost(GREENHOUSE.logs) }), 'good');
+    requestSave();
+  }
+  if (build.phase === 'done' && g.builtDay === null) {
+    set({ greenhouse: { ...get().greenhouse, builtDay: get().day } });
+    if (prev.stageCount !== 0)
+      toast(t('Greenhouse built! Everything on its benches grows at summer speed, all year round.'), 'rare');
+    requestSave();
+  } else if (prev.stageCount !== 0 && build.stageNumber !== prev.stageNumber) requestSave();
 }
 
 /** What to do next, shown under the calendar once the tutorial is done. */
@@ -893,6 +983,14 @@ export function currentGoal(): string | null {
   }
   if (s.pots.some((p) => potStage(p, s.growth.pots) === 3)) return t('A plant is ready! Put it in your bag, or take cuttings, at the potting table.');
   if (readyBeds()) return t('Seeds are ready in the garden field.');
+  if (s.greenhouse.pots.some((p) => potStage(p, s.growth.greenhouse) === 3)) return t('A plant is ready in the greenhouse.');
+  if (s.greenhouse.started && s.greenhouseBuild.phase !== 'done') {
+    const gb = s.greenhouseBuild;
+    const missing = gb.stagePaid ? {} : missingFor(stageCost(gb.stageNumber - 1, 'greenhouse'));
+    if (Object.keys(missing).length)
+      return t('Greenhouse, {stage}: you still need {cost}.', { stage: t(gb.stageName).toLowerCase(), cost: formatCost(missing) });
+    return gb.phase === 'plot' ? t('Head to the log pile by the garden field to start your greenhouse.') : t('Keep building your greenhouse.');
+  }
   if (s.field.level === 0) return t('Build a garden field in front of your cabin to grow more seeds.');
   const insideSlots = DECOR_SLOTS.map((d, i) => (d.interior ? i : -1)).filter((i) => i >= 0);
   const inside = insideSlots.filter((i) => s.decor[i]).length;

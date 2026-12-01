@@ -231,10 +231,10 @@ export class Precipitation {
       }
   }
 
-  /** Rain and snow stop at the cabin's roofline: lifts the height map to the cabin's top surfaces. */
-  setRoof(cabin: THREE.Object3D | null) {
+  /** Rain and snow stop at the rooflines of finished buildings: lifts the height map to their top surfaces. */
+  setRoofs(buildings: THREE.Object3D[]) {
     this.fillGround();
-    if (cabin) {
+    for (const cabin of buildings) {
       cabin.updateWorldMatrix(true, true);
       const box = new THREE.Box3().setFromObject(cabin);
       const ray = new THREE.Raycaster();

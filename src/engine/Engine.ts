@@ -5,7 +5,7 @@ import { IsoCamera } from './IsoCamera';
 import { DayNight } from './DayNight';
 import { Terrain } from '@/world/terrain';
 import { Water } from '@/world/water';
-import { Ground, Props } from '@/world/props';
+import { Ground, Props, type PropInstance } from '@/world/props';
 import { FarTerrain } from '@/world/farTerrain';
 import { Mist } from '@/world/mist';
 import { installRadialFog } from './radialFog';
@@ -21,6 +21,9 @@ import { DebugConsole } from './DebugConsole';
 import { BODY, NavGrid, type Deck } from '@/world/nav';
 import { Character, TargetMarker, type WorkMode } from '@/world/character';
 import { Cabin } from '@/world/cabin';
+import { Greenhouse } from '@/world/greenhouse';
+import { BuildSite } from './BuildSite';
+import { GREENHOUSE, GREENHOUSE_RECT } from '@/config/greenhouse';
 import { Stations } from '@/world/stations';
 import { Interior } from '@/world/interior';
 import { Otter } from '@/world/otter';
@@ -45,6 +48,9 @@ export interface EngineEvents {
   onBuild?: (state: BuildState) => void;
   /** Pay for a cabin stage's materials. Return true if the player had them (and they were used). */
   payStage?: (stageIndex: number) => boolean;
+  /** The same two for the greenhouse. */
+  onGreenhouseBuild?: (state: BuildState) => void;
+  payGreenhouseStage?: (stageIndex: number) => boolean;
   /** The player reached a station they were sent to. */
   onArrive?: (stationId: string) => void;
   /** The player clicked somewhere and started walking. */
@@ -101,11 +107,14 @@ export class Engine {
   private readonly lanterns: Lanterns;
   private readonly marker = new TargetMarker();
   readonly cabin: Cabin;
-  private headingToSite = false;
-  private buildEmitAt = 0;
-  private lastBuildKey = '';
-  private paidStage = -1;
-  private payRetryAt = 0;
+  readonly greenhouse: Greenhouse;
+  private readonly cabinSite: BuildSite;
+  private readonly greenhouseSite: BuildSite;
+  /** The log pile on the greenhouse plot, and how much of it is left (1 whole, 0 cleared). */
+  private readonly logPile: PropInstance | undefined;
+  private pileScale = 1;
+  /** What stands on the greenhouse plot as far as walking goes: the log pile, a building site, or the finished greenhouse. */
+  private plotNav: 'pile' | 'site' | 'built' = 'pile';
   private buildSpeed = 1;
   private pending: string | null = null;
   private task: Task | null = null;
@@ -141,7 +150,7 @@ export class Engine {
   /** Lightning: seconds to the next strike, and how far into the current flash. */
   private nextStrike = 4;
   private strikeT = -1;
-  private roofed = false;
+  private roofed = 'false|false';
   private readonly waterTint = new THREE.Color();
   private readonly waterRef = new THREE.Color(SEASONS.Summer.look.water.tint);
 
@@ -213,8 +222,20 @@ export class Engine {
     this.nav = NavGrid.forWorld(this.terrain, this.props.instances, decks);
     const cabinY = this.terrain.heightAt(CABIN.x, CABIN.z);
     this.cabin = new Cabin(cabinY);
+    this.cabinSite = new BuildSite(this.cabin, CABIN.workSpot, {
+      pay: (i) => this.events.payStage?.(i) ?? false,
+      report: (s) => this.events.onBuild?.(s),
+      onStart: () => this.nav.blockRect(this.cabin.footprint),
+    });
+    this.greenhouse = new Greenhouse(this.terrain.heightAt(GREENHOUSE.x, GREENHOUSE.z), scenery);
+    this.greenhouseSite = new BuildSite(this.greenhouse, GREENHOUSE.workSpot, {
+      pay: (i) => this.events.payGreenhouseStage?.(i) ?? false,
+      report: (s) => this.events.onGreenhouseBuild?.(s),
+    });
+    this.greenhouseSite.open = false;
+    this.logPile = this.props.instances.find((p) => p.model === 'logPile');
     this.outside.add(this.settled);
-    this.settled.add(this.cabin.group);
+    this.settled.add(this.cabin.group, this.greenhouse.group);
     this.stations = new Stations(this.nav, scenery, cabinY);
     // Benches, the compost heap, the delivery box and the garden field are solid: paths (the player's and the otter's) go around them.
     for (const r of this.stations.footprints()) this.nav.blockRect(r);
@@ -415,12 +436,12 @@ export class Engine {
     this.weather.force(kind, this.dayNight.elapsed);
   }
 
-  /** Rain and snow stop at the roofline once the cabin is built. */
+  /** Rain and snow stop at the rooflines of the cabin and the greenhouse once they're built. */
   private updateRoof() {
-    const done = this.cabin.phase === 'done';
-    if (done === this.roofed) return;
-    this.roofed = done;
-    this.precip.setRoof(done ? this.cabin.group : null);
+    const key = `${this.cabin.phase === 'done'}|${this.greenhouse.phase === 'done'}`;
+    if (key === this.roofed) return;
+    this.roofed = key;
+    this.precip.setRoofs([this.cabin, this.greenhouse].filter((b) => b.phase === 'done').map((b) => b.group));
   }
 
   // ---- Arrival by taxi ------------------------------------------------------------------------
@@ -489,15 +510,24 @@ export class Engine {
     cabin: CabinSave;
     player: { x: number; z: number } | null;
     weather?: WeatherSave;
+    greenhouse?: { started: boolean };
+    greenhouseBuild?: CabinSave;
   }) {
     this.dayNight.day = save.clock.day;
     this.dayNight.elapsed = save.clock.elapsed;
     this.weather.restore(save.weather, save.clock.elapsed, save.clock.day);
     this.setHour(save.clock.hour);
     this.cabin.restore(save.cabin.phase, save.cabin.stageIndex, save.cabin.stageT);
-    this.updateRoof();
     if (this.cabin.phase !== 'plot') this.nav.blockRect(this.cabin.footprint);
-    this.paidStage = save.cabin.paidStage;
+    this.cabinSite.paidStage = save.cabin.paidStage;
+    const gh = save.greenhouseBuild;
+    if (gh) {
+      this.greenhouse.restore(gh.phase, gh.stageIndex, gh.stageT);
+      this.greenhouseSite.paidStage = gh.paidStage;
+    }
+    this.greenhouseSite.open = save.greenhouse?.started === true;
+    this.updatePlot();
+    this.updateRoof();
     const p = save.player ?? ARRIVAL.spawn;
     const [x, z] = this.nav.snap(p.x, p.z);
     this.character.place(x, z);
@@ -514,7 +544,13 @@ export class Engine {
         phase: this.cabin.phase,
         stageIndex: this.cabin.stageIndex,
         stageT: this.cabin.stageT,
-        paidStage: this.paidStage,
+        paidStage: this.cabinSite.paidStage,
+      } satisfies CabinSave,
+      greenhouseBuild: {
+        phase: this.greenhouse.phase,
+        stageIndex: this.greenhouse.stageIndex,
+        stageT: this.greenhouse.stageT,
+        paidStage: this.greenhouseSite.paidStage,
       } satisfies CabinSave,
       weather: this.weather.snapshot(),
       // Saved games always resume outdoors: just outside the door if you were inside.
@@ -578,16 +614,37 @@ export class Engine {
     this.stopTask();
     if (!this.walkPath(def.spot)) return false;
     this.pending = stationId;
-    this.headingToSite = false;
+    this.notHeading();
     return true;
   }
 
   /** Sends the player to the cabin site to build. */
   goBuild() {
-    if (this.inputLocked || this.inside || this.blockedByGate(CABIN.workSpot.x)) return;
+    this.goToSite(this.cabinSite);
+  }
+
+  /** Sends the player to the greenhouse plot to build (once the project is started). */
+  goBuildGreenhouse() {
+    if (this.greenhouseSite.open) this.goToSite(this.greenhouseSite);
+  }
+
+  private goToSite(site: BuildSite) {
+    if (this.inputLocked || this.inside || this.blockedByGate(site.spot.x)) return;
     this.stopTask();
     this.pending = null;
-    if (this.walkPath([CABIN.workSpot.x, CABIN.workSpot.z])) this.headingToSite = true;
+    this.notHeading();
+    if (this.walkPath([site.spot.x, site.spot.z])) site.heading = true;
+  }
+
+  /** The player has been sent somewhere other than a building site. */
+  private notHeading() {
+    this.cabinSite.heading = false;
+    this.greenhouseSite.heading = false;
+  }
+
+  /** The greenhouse project has been started at the workbench: its plot is open for building. */
+  startGreenhouse() {
+    this.greenhouseSite.open = true;
   }
 
   /** Works at a station for `seconds` (swinging the held tool), then calls `onDone`. */
@@ -674,55 +731,59 @@ export class Engine {
     pos.needsUpdate = true;
   }
 
-  // ---- Cabin build ----------------------------------------------------------------------------
+  // ---- Building sites: the cabin and the greenhouse ---------------------------------------------
 
-  private atSite() {
+  private atSpot(spot: { x: number; z: number }) {
     const c = this.character;
-    return !c.walking && Math.hypot(c.x - CABIN.workSpot.x, c.z - CABIN.workSpot.z) < 0.6;
+    return !c.walking && Math.hypot(c.x - spot.x, c.z - spot.z) < 0.6;
   }
 
-  /** Pays for, advances and reports the cabin build; being at the work spot is what builds. */
+  /** Pays for, advances and reports both builds; being at a site's work spot is what builds it. */
   private updateBuild(dt: number) {
-    const cabin = this.cabin;
-    const here = !this.inside && this.atSite() && !this.task && this.character.group.visible;
-    // Each stage's materials are used when work on it begins.
-    const unpaid = cabin.phase !== 'done' && this.paidStage < cabin.stageIndex;
-    if (unpaid && here && this.time >= this.payRetryAt) {
-      this.payRetryAt = this.time + 0.5;
-      if (this.events.payStage?.(cabin.stageIndex)) this.paidStage = cabin.stageIndex;
-    }
-    const waiting = cabin.phase !== 'done' && this.paidStage < cabin.stageIndex;
-    if (cabin.phase === 'plot' && here && !waiting) {
-      cabin.start();
-      this.nav.blockRect(cabin.footprint);
-    }
-    // "Heading to build" ends once they arrive or stop somewhere else.
-    if (here || !this.character.walking) this.headingToSite = false;
-    const working = cabin.phase === 'building' && here && !waiting;
-    cabin.update(dt, this.time, this.dayNight.nightFactor, working, this.buildSpeed, this.cozy);
+    const free = !this.inside && !this.task && this.character.group.visible;
+    const walking = this.character.walking;
+    const night = this.dayNight.nightFactor;
+    const cabinWork = this.cabinSite.update(this.time, free && this.atSpot(CABIN.workSpot), walking);
+    this.cabin.update(dt, this.time, night, cabinWork, this.buildSpeed, this.cozy);
+    const ghWork = this.greenhouseSite.update(this.time, free && this.atSpot(GREENHOUSE.workSpot), walking);
+    const gh = this.greenhouse;
+    gh.update(dt, ghWork, this.buildSpeed, {
+      night,
+      snow: this.weather.snowCover,
+      cutaway: !this.inside && gh.contains(this.character.x, this.character.z),
+      yaw: this.iso.yawAngle,
+      age: gh.builtDay === null ? 0 : this.dayNight.day + this.dayNight.hour / 24 - gh.builtDay,
+    });
+    this.updatePlot();
     this.updateRoof();
-    this.lanterns.update(this.dayNight.nightFactor);
+    this.lanterns.update(night);
     if (this.task) this.character.setWorkTarget(this.task.face, this.task.mode);
-    else this.character.setWorkTarget(working ? [CABIN.x, CABIN.z] : null);
+    else this.character.setWorkTarget(cabinWork ? [CABIN.x, CABIN.z] : ghWork ? [GREENHOUSE.x, GREENHOUSE.z] : null);
+    this.cabinSite.report(this.time);
+    this.greenhouseSite.report(this.time);
+  }
 
-    if (this.time < this.buildEmitAt) return;
-    this.buildEmitAt = this.time + 0.1;
-    const state: BuildState = {
-      phase: cabin.phase,
-      stageName: cabin.stage.name,
-      stageNumber: Math.min(cabin.stageIndex + 1, cabin.stages.length),
-      stageCount: cabin.stages.length,
-      progress: cabin.progress,
-      paused: cabin.phase === 'building' && !here,
-      heading: this.headingToSite,
-      waiting: waiting && here,
-      stagePaid: this.paidStage >= cabin.stageIndex,
-    };
-    const key = JSON.stringify(state);
-    if (key !== this.lastBuildKey) {
-      this.lastBuildKey = key;
-      this.events.onBuild?.(state);
+  /**
+   * Keeps the greenhouse plot in step with its build: the log pile shrinks away as it's cleared, the
+   * plot is a closed building site while the greenhouse goes up, and once it's finished the player
+   * can walk in through the door and along the aisle.
+   */
+  private updatePlot() {
+    const gh = this.greenhouse;
+    const cleared = gh.phase === 'done' || gh.stageIndex >= 1;
+    const scale = cleared ? 0 : gh.phase === 'building' ? 1 - gh.stageT : 1;
+    if (scale !== this.pileScale && this.logPile) {
+      this.pileScale = scale;
+      this.props.setScale(this.logPile, scale);
     }
+    const state = gh.phase === 'done' ? 'built' : cleared ? 'site' : 'pile';
+    if (state === this.plotNav) return;
+    const nav = this.navOutside;
+    if (this.plotNav === 'pile' && this.logPile) nav.removeProp(this.logPile);
+    if (this.plotNav === 'site') nav.unblockRect(GREENHOUSE_RECT);
+    if (state === 'site') nav.blockRect(GREENHOUSE_RECT);
+    if (state === 'built') for (const r of gh.solids()) nav.blockRect(r);
+    this.plotNav = state;
   }
 
   // ---- Screen anchors -------------------------------------------------------------------------
@@ -739,6 +800,13 @@ export class Engine {
   buildAnchor() {
     const { x, z } = CABIN.workSpot;
     return this.toScreen(x, this.nav.heightAt(x, z) + 1.9, z);
+  }
+
+  /** Where the greenhouse's build prompt is anchored: over the plot, above the log pile and then the roof as it goes up. */
+  greenhouseAnchor() {
+    const gh = this.greenhouse;
+    const lift = gh.phase === 'done' || gh.stageIndex >= 3 ? 2.9 : 1.6;
+    return this.toScreen(GREENHOUSE.x, gh.group.position.y + lift, GREENHOUSE.z);
   }
 
   /** Where a station's marker floats on screen. */
@@ -790,7 +858,7 @@ export class Engine {
     }
     if (this.blockedByGate(o.x) || !this.walkPath([o.x, o.z])) return false;
     this.pending = 'otter';
-    this.headingToSite = false;
+    this.notHeading();
     return true;
   }
 
@@ -839,7 +907,7 @@ export class Engine {
     const stand = BIRD_PERCHES[b.perchIndex]?.stand ?? [b.x, b.z];
     if (this.blockedByGate(stand[0]) || !this.walkPath(this.nav.snap(stand[0], stand[1]))) return false;
     this.pending = 'bird';
-    this.headingToSite = false;
+    this.notHeading();
     return true;
   }
 
@@ -882,10 +950,17 @@ export class Engine {
     this.raycaster.setFromCamera(ndc, this.iso.camera);
     if (this.inside) return this.onTapInside();
     const hit = this.raycaster.intersectObjects(
-      [...this.bird.pickables, ...this.otter.pickables, ...this.stations.pickables, ...this.pickables],
+      [...this.bird.pickables, ...this.otter.pickables, ...this.stations.pickables, ...this.greenhouse.pickables, ...this.pickables],
       true,
-    )[0];
+    ).find((h) => h.object.visible);
     if (!hit) return;
+    // The greenhouse: go in and tend the pots once it's built; before that, go and build it. From
+    // inside it, clicks pass through to the floor so the player can walk about.
+    if (hit.object.userData.greenhouse && !this.greenhouse.contains(this.character.x, this.character.z)) {
+      if (this.greenhouse.phase !== 'done') this.goBuildGreenhouse();
+      else if (this.goTo('greenhouse')) this.events.onWalk?.();
+      return;
+    }
     if (hit.object.userData.bird) {
       if (this.goToBird()) this.events.onWalk?.();
       return;
@@ -903,7 +978,7 @@ export class Engine {
     this.stopTask();
     if (!this.walkPath([hit.point.x, hit.point.z])) return;
     this.pending = null;
-    this.headingToSite = false;
+    this.notHeading();
     this.events.onWalk?.();
   }
 

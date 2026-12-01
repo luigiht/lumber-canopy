@@ -7,6 +7,9 @@ import { LANGUAGES } from '@/i18n';
 import { CALENDAR } from '@/config/calendar';
 import { MATERIAL_IDS, MATERIALS, formatCost, type Cost } from '@/game/items';
 import { CONTROLS, TOUCH_CONTROLS } from '@/config/controls';
+import { GREENHOUSE, GREENHOUSE_CAPACITY } from '@/config/greenhouse';
+import { CHAPTER_IDS, TOTAL_PAGES } from '@/game/journal';
+import { WEATHER_KINDS } from '@/config/seasons';
 
 /*
  * Everything the landing page counts or lists, read straight from the game's own config, so every
@@ -27,6 +30,11 @@ export const COUNTS = {
   languages: LANGUAGES.length,
   seasons: CALENDAR.seasons.length,
   daysPerSeason: CALENDAR.daysPerSeason,
+  greenhouseStages: GREENHOUSE.stages.length,
+  greenhousePots: GREENHOUSE_CAPACITY,
+  journalPages: TOTAL_PAGES,
+  journalChapters: CHAPTER_IDS.length,
+  weatherKinds: WEATHER_KINDS.length,
 };
 
 /*

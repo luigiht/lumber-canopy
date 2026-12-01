@@ -39,7 +39,7 @@ app/page.tsx ──► src/game/Game.tsx ──► Engine (three.js)  ◄── 
 
 1. `engine.work(stationId, seconds, onDone)` or `engine.fish()` puts the character in a work pose.
 2. Walking away cancels the task.
-3. Cabin building is driven by `Engine.updateBuild`. It asks `payStage(i)` before starting each stage.
+3. Building is driven by `Engine.updateBuild`, with one `BuildSite` each for the cabin and the greenhouse (both are a `StagedBuild`, `src/world/staged.ts`). A site asks `payStage(i)` before starting each stage.
 
 **Keeping the world in sync with state**
 

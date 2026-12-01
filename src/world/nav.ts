@@ -38,6 +38,10 @@ export const BODY = 0.14;
 const EDGE = 1; // keep this far from the edge of the detailed terrain
 
 type Pt = [number, number];
+type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
+
+/** How close the centre of a body can get to a solid prop. */
+const propReach = (inst: PropInstance) => ((MODELS[inst.model] as ModelDef).collide ?? 0) + BODY;
 
 /**
  * Walkability grid with A* pathfinding over a surface: the outdoor terrain (water, map edges and
@@ -49,6 +53,9 @@ export class NavGrid {
   readonly half: number;
   private readonly walk: Uint8Array;
   private readonly h: Float32Array;
+  /** What's been blocked on top of the surface, kept so a prop or a rectangle can be taken away again. */
+  private solids: PropInstance[] = [];
+  private rects: Rect[] = [];
 
   constructor(
     private readonly surface: NavSurface,
@@ -67,10 +74,9 @@ export class NavGrid {
         this.walk[c] = surface.walkable(x, z) ? 1 : 0;
       }
 
-    for (const inst of instances) {
-      const r = (MODELS[inst.model] as ModelDef).collide ?? 0;
-      if (r <= 0) continue;
-      const reach = r + BODY;
+    this.solids = instances.filter((inst) => ((MODELS[inst.model] as ModelDef).collide ?? 0) > 0);
+    for (const inst of this.solids) {
+      const reach = propReach(inst);
       const i0 = Math.floor((inst.x - reach + this.half) * RES);
       const i1 = Math.floor((inst.x + reach + this.half) * RES);
       const k0 = Math.floor((inst.z - reach + this.half) * RES);
@@ -84,11 +90,40 @@ export class NavGrid {
   }
 
   /** Marks a world-space rectangle (plus the character's body radius) as unwalkable. */
-  blockRect(r: { minX: number; maxX: number; minZ: number; maxZ: number }) {
+  blockRect(r: Rect) {
+    this.rects.push(r);
     for (let k = 0; k < this.n; k++)
       for (let i = 0; i < this.n; i++) {
         const [x, z] = this.center(i + k * this.n);
         if (x > r.minX - BODY && x < r.maxX + BODY && z > r.minZ - BODY && z < r.maxZ + BODY) this.walk[i + k * this.n] = 0;
+      }
+  }
+
+  /** Opens a rectangle blocked earlier with `blockRect` (pass the same bounds). */
+  unblockRect(r: Rect) {
+    this.rects = this.rects.filter((o) => !(o.minX === r.minX && o.maxX === r.maxX && o.minZ === r.minZ && o.maxZ === r.maxZ));
+    this.recompute({ minX: r.minX - BODY, maxX: r.maxX + BODY, minZ: r.minZ - BODY, maxZ: r.maxZ + BODY });
+  }
+
+  /** Takes a prop out of the way (it's been cleared from the world): its ground is walkable again. */
+  removeProp(inst: PropInstance) {
+    if (!this.solids.includes(inst)) return;
+    this.solids = this.solids.filter((s) => s !== inst);
+    const reach = propReach(inst);
+    this.recompute({ minX: inst.x - reach, maxX: inst.x + reach, minZ: inst.z - reach, maxZ: inst.z + reach });
+  }
+
+  /** Works out again which cells in an area are open: the surface, minus the props and rectangles still there. */
+  private recompute(area: Rect) {
+    for (let k = 0; k < this.n; k++)
+      for (let i = 0; i < this.n; i++) {
+        const [x, z] = this.center(i + k * this.n);
+        if (x < area.minX || x > area.maxX || z < area.minZ || z > area.maxZ) continue;
+        const open =
+          this.surface.walkable(x, z) &&
+          !this.solids.some((s) => Math.hypot(x - s.x, z - s.z) < propReach(s)) &&
+          !this.rects.some((r) => x > r.minX - BODY && x < r.maxX + BODY && z > r.minZ - BODY && z < r.maxZ + BODY);
+        this.walk[i + k * this.n] = open ? 1 : 0;
       }
   }
 

@@ -25,6 +25,16 @@ const FEATURES = [
     text: 'Pick seeds the wind leaves in the broadleaf trees, then build raised beds and sow them to grow more seeds of the same kind.',
   },
   {
+    icon: 'greenhouse',
+    title: 'A greenhouse',
+    text: 'A second building for the late game, raised in {greenhouseStages} stages from copper and glass. Its {greenhousePots} pots grow at summer speed all year, even under snow.',
+  },
+  {
+    icon: 'book',
+    title: 'A naturalist’s journal',
+    text: '{journalPages} pages to discover across {journalChapters} chapters: every plant you grow, bird gift, otter find and kind of weather, each dated when you first found it.',
+  },
+  {
     icon: 'soil',
     title: 'A compost heap',
     text: 'Scoop soil for every pot and bed, and upgrade the heap {compostUpgrades} times so it holds more and refills faster.',
@@ -38,6 +48,11 @@ const FEATURES = [
     icon: 'moon',
     title: 'Days and seasons',
     text: 'Mist drifts down the valley, lanterns glow at night, and {seasons} seasons of {daysPerSeason} days turn as you play. Sleep in your bed to wake at sunrise.',
+  },
+  {
+    icon: 'rain',
+    title: 'Changing weather',
+    text: '{weatherKinds} kinds of weather roll through with the seasons: morning mist, showers, thunderstorms, thick fog, windy days and snow. Rain waters your garden beds, and snow settles on the roofs.',
   },
 ];
 

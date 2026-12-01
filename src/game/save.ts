@@ -1,5 +1,6 @@
 import { ROCK_NODE_COUNT, DECOR_SLOTS, SEED_TREE_COUNT } from '@/config/stations';
 import { FIELD, FIELD_BEDS } from '@/config/field';
+import { GREENHOUSE, GREENHOUSE_CAPACITY } from '@/config/greenhouse';
 import { SPECIES_IDS, type Bed, type Pot, type SpeciesId } from './plants';
 import type { ToolId } from './tools';
 import { MAX_COMPOST_LEVEL, compostStats } from '@/config/compost';
@@ -24,6 +25,8 @@ export interface GrowthClocks {
   pots: number;
   beds: number;
   trees: number;
+  /** Pots in the greenhouse: always at the summer pace, whatever the season. */
+  greenhouse: number;
 }
 
 /** A picked tree has seeds again after this many growth-hours (random in the range). */
@@ -51,6 +54,25 @@ export interface CabinSave {
   stageT: number;
   /** Highest stage whose materials have been paid (-1 = none). */
   paidStage: number;
+}
+
+/**
+ * The greenhouse project (see config/greenhouse.ts). How far the building itself has got is saved
+ * separately, as `greenhouseBuild`, since the engine owns it.
+ */
+export interface GreenhouseSave {
+  /** The workbench's Greenhouse section has been looked at (it shows "New" until then). */
+  seen: boolean;
+  /** The project has been started at the workbench (the starter components were made). */
+  started: boolean;
+  /** The player has been to the plot since starting (the marker over it is gone). */
+  visited: boolean;
+  /** The log pile's logs have been put in the bag. */
+  logsBack: boolean;
+  /** The day it was finished, or null. */
+  builtDay: number | null;
+  /** Pots growing on its benches, read against `growth.greenhouse`. */
+  pots: Pot[];
 }
 
 export interface Stats {
@@ -83,6 +105,9 @@ export interface SaveState {
   growth: GrowthClocks;
   field: FieldSave;
   cabin: CabinSave;
+  greenhouse: GreenhouseSave;
+  /** How far the greenhouse is built (older saves have none: the log pile is still there). */
+  greenhouseBuild: CabinSave;
   clock: { hour: number; day: number; elapsed: number };
   /** Weather and what lies on the ground (older saves have none: the season picks some). */
   weather?: WeatherSave;
@@ -119,9 +144,11 @@ export function newGameState(): SaveState {
     compost: { left: compostStats(1).max, refillAt: 0 },
     compostLevel: 1,
     seedTrees: Array.from({ length: SEED_TREE_COUNT }, () => ({ readyAt: 0 })),
-    growth: { pots: 0, beds: 0, trees: 0 },
+    growth: { pots: 0, beds: 0, trees: 0, greenhouse: 0 },
     field: { level: 0, beds: FIELD_BEDS.map(() => null) },
     cabin: { phase: 'plot', stageIndex: 0, stageT: 0, paidStage: -1 },
+    greenhouse: { seen: false, started: false, visited: false, logsBack: false, builtDay: null, pots: [] },
+    greenhouseBuild: { phase: 'plot', stageIndex: 0, stageT: 0, paidStage: -1 },
     clock: { hour: 8, day: 1, elapsed: 0 },
     player: null,
     arrived: false,
@@ -178,6 +205,8 @@ export function normalizeSave(raw: unknown): SaveState | null {
       beds: fit(s.field?.beds, base.field.beds).map(validBed),
     },
     cabin: { ...base.cabin, ...s.cabin },
+    greenhouse: normalizeGreenhouse(s.greenhouse),
+    greenhouseBuild: normalizeBuild(s.greenhouseBuild, GREENHOUSE.stages.length),
     clock: { ...base.clock, ...s.clock },
     tutorial: { ...base.tutorial, ...s.tutorial },
     stats: { ...base.stats, ...s.stats },
@@ -214,7 +243,29 @@ export function normalizeSave(raw: unknown): SaveState | null {
  */
 function normalizeGrowth(g: Partial<GrowthClocks> | undefined, elapsed: number): GrowthClocks {
   const v = (n: unknown) => (Number.isFinite(Number(n)) && Number(n) >= 0 ? Number(n) : elapsed);
-  return { pots: v(g?.pots), beds: v(g?.beds), trees: v(g?.trees) };
+  return { pots: v(g?.pots), beds: v(g?.beds), trees: v(g?.trees), greenhouse: v(g?.greenhouse) };
+}
+
+function normalizeGreenhouse(g: Partial<GreenhouseSave> | undefined): GreenhouseSave {
+  const day = Number(g?.builtDay);
+  return {
+    seen: g?.seen === true,
+    started: g?.started === true,
+    visited: g?.visited === true,
+    logsBack: g?.logsBack === true,
+    builtDay: g?.builtDay != null && Number.isFinite(day) ? day : null,
+    pots: Array.isArray(g?.pots) ? g.pots.filter((p) => p && SPECIES_IDS.includes(p.species)).slice(0, GREENHOUSE_CAPACITY) : [],
+  };
+}
+
+function normalizeBuild(b: Partial<CabinSave> | undefined, stages: number): CabinSave {
+  const phase = b?.phase === 'building' || b?.phase === 'done' ? b.phase : 'plot';
+  return {
+    phase,
+    stageIndex: Math.max(0, Math.min(stages, Math.floor(Number(b?.stageIndex) || 0))),
+    stageT: Math.max(0, Math.min(1, Number(b?.stageT) || 0)),
+    paidStage: Math.max(-1, Math.floor(Number(b?.paidStage ?? -1))),
+  };
 }
 
 function validBed(b: Bed | null | undefined): Bed | null {

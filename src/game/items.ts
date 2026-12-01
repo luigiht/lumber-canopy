@@ -14,8 +14,11 @@ export type MaterialId =
   | 'soil'
   | 'pot';
 
+/** Parts made at the workbench for a building project. They're in the bag, but not on the resource bar. */
+export type ComponentId = 'plotStakes' | 'footingStones';
+
 export type PlantItemKind = 'seed' | 'cutting' | 'plant';
-export type ItemId = MaterialId | `${PlantItemKind}:${SpeciesId}`;
+export type ItemId = MaterialId | ComponentId | `${PlantItemKind}:${SpeciesId}`;
 
 export interface ItemDef {
   name: string;
@@ -57,7 +60,7 @@ export const MATERIALS: Record<MaterialId, ItemDef> = {
     name: 'Glass shards',
     icon: 'glass',
     source: 'Recyclable glass fished from the river, kept out of the water.',
-    use: 'Cabin windows.',
+    use: 'Cabin windows and greenhouse panels.',
   },
   rope: {
     name: 'Rope',
@@ -69,7 +72,7 @@ export const MATERIALS: Record<MaterialId, ItemDef> = {
     name: 'Copper scrap',
     icon: 'copper',
     source: 'A rare find in the river, or a trade for prized plants.',
-    use: 'Top-level tool upgrades.',
+    use: 'Top-level tool upgrades, and the greenhouse frame.',
   },
   stone: {
     name: 'Stones',
@@ -93,6 +96,21 @@ export const MATERIALS: Record<MaterialId, ItemDef> = {
 
 export const MATERIAL_IDS = Object.keys(MATERIALS) as MaterialId[];
 
+export const COMPONENTS: Record<ComponentId, ItemDef> = {
+  plotStakes: {
+    name: 'Plot stakes',
+    icon: 'stakes',
+    source: 'Cut from driftwood at the workbench when you start the greenhouse.',
+    use: 'Marking out the greenhouse plot.',
+  },
+  footingStones: {
+    name: 'Footing stones',
+    icon: 'footing',
+    source: 'River stones dressed at the workbench when you start the greenhouse.',
+    use: 'The greenhouse footing.',
+  },
+};
+
 export function parsePlantItem(id: string): { kind: PlantItemKind; species: SpeciesId } | null {
   const [kind, species] = id.split(':');
   if ((kind === 'seed' || kind === 'cutting' || kind === 'plant') && SPECIES_IDS.includes(species as SpeciesId))
@@ -107,7 +125,7 @@ export const plantIcon = (species: SpeciesId) => `plant_${species}`;
 export function itemDef(id: string): ItemDef {
   const plant = parsePlantItem(id);
   if (!plant) {
-    const m = MATERIALS[id as MaterialId];
+    const m = MATERIALS[id as MaterialId] ?? COMPONENTS[id as ComponentId];
     return m ? { ...m, name: t(m.name), source: t(m.source), use: t(m.use) } : { name: id, icon: 'unknown', source: '', use: '' };
   }
   const species = t(SPECIES[plant.species].name);

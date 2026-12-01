@@ -3,7 +3,7 @@ import type { Engine } from '@/engine/Engine';
 import type { Account } from '@/services/account';
 import type { SpeciesId, Pot } from './plants';
 import type { ToolId } from './tools';
-import { newGameState, type BirdSave, type FieldSave, type GrowthClocks, type NodeState, type Stats, type SaveState } from './save';
+import { newGameState, type BirdSave, type FieldSave, type GreenhouseSave, type GrowthClocks, type NodeState, type Stats, type SaveState } from './save';
 import type { WeatherKind } from '@/config/seasons';
 import type { OtterSave } from './otter';
 import type { JournalSave } from './journal';
@@ -22,6 +22,8 @@ export interface BuildState {
   waiting: boolean;
   /** The current stage's materials have been used (paid). */
   stagePaid: boolean;
+  /** The player is standing at the work spot. */
+  onSite: boolean;
 }
 
 /** Which screen is showing: onboarding steps, or the game itself. */
@@ -49,6 +51,7 @@ export type Panel =
   | 'bird'
   | 'bed'
   | 'field'
+  | 'greenhouse'
   | null;
 
 export interface Toast {
@@ -82,6 +85,7 @@ export interface Progress {
   seedTrees: { readyAt: number }[];
   growth: GrowthClocks;
   field: FieldSave;
+  greenhouse: GreenhouseSave;
   arrived: boolean;
   tutorial: { done: boolean; step: number };
   stats: Stats;
@@ -97,6 +101,8 @@ export interface Display {
 
 interface GameState extends Progress {
   build: BuildState;
+  /** The greenhouse's build, as the engine reports it. */
+  greenhouseBuild: BuildState;
   engine: Engine | null;
   ready: boolean;
   hour: number;
@@ -158,25 +164,30 @@ export const SPEEDS = [
 ] as const;
 
 export function progressOf(save: SaveState): Progress {
-  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, arrived, tutorial, stats, otter, bird, journal } =
+  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, arrived, tutorial, stats, otter, bird, journal } =
     save;
-  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, arrived, tutorial, stats, otter, bird, journal };
+  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, arrived, tutorial, stats, otter, bird, journal };
 }
+
+/** A build before the engine's first report. */
+const NO_BUILD: BuildState = {
+  phase: 'plot',
+  stageName: '',
+  stageNumber: 1,
+  stageCount: 0,
+  progress: 0,
+  paused: false,
+  heading: false,
+  waiting: false,
+  stagePaid: false,
+  onSite: false,
+};
 
 export const useGame = create<GameState>(() => ({
   ...progressOf(newGameState()),
   engine: null,
-  build: {
-    phase: 'plot',
-    stageName: '',
-    stageNumber: 1,
-    stageCount: 0,
-    progress: 0,
-    paused: false,
-    heading: false,
-    waiting: false,
-    stagePaid: false,
-  },
+  build: NO_BUILD,
+  greenhouseBuild: NO_BUILD,
   ready: false,
   hour: 8,
   day: 1,

@@ -9,6 +9,7 @@ import { Mat, roadDist, type Terrain } from './terrain';
 import { ARRIVAL, DECOR_SLOTS, GROUND_LANTERNS, STATIONS, type StationDef } from '@/config/stations';
 import type { FarTerrain } from './farTerrain';
 import { CABIN } from '@/config/cabin';
+import { GREENHOUSE, GREENHOUSE_RECT } from '@/config/greenhouse';
 
 /** One placed prop. Kept so later milestones can chop trees, mine rocks, etc. by id. */
 export interface PropInstance {
@@ -70,8 +71,9 @@ export class Props {
       distance: (x: number, z: number) =>
         Math.hypot(Math.max(0, k.minX - x, x - k.maxX), Math.max(0, k.minZ - z, z - k.maxZ)),
     });
-    // Stations, plant slots and the taxi drop-off get room to stand and walk around.
-    const outdoor = STATIONS.filter((s) => s.area !== 'inside' && s.kind !== 'fishing' && s.kind !== 'door');
+    // Stations, plant slots and the taxi drop-off get room to stand and walk around. (The greenhouse
+    // came later: its plot is cleared after the random layout instead, see `onPlot` below.)
+    const outdoor = STATIONS.filter((s) => s.area !== 'inside' && s.kind !== 'fishing' && s.kind !== 'door' && s.kind !== 'greenhouse');
     // A station's ground and the spot where the player stands beside it.
     const stationClear = (s: { kind: StationDef['kind']; x: number; z: number; spot: [number, number] }) => [
       // Seed trees are broadleaf placements themselves: only the spot beside the trunk is kept clear.
@@ -112,9 +114,17 @@ export class Props {
     // At a moved station's new site, scenery in its way is left out (after the random draws, so
     // nothing else changes).
     const moved = outdoor.filter((s) => s.laidOutAt).flatMap(stationClear);
+    // The same goes for the greenhouse plot (all but the log pile it replaces) and the spot the player builds it from.
+    const plot = GREENHOUSE_RECT;
+    const onPlot = (p: Placement) => {
+      if (p.model === 'logPile') return false;
+      const reach = ((MODELS[p.model] as ModelDef).collide ?? 0) + 0.2;
+      const d = Math.hypot(Math.max(0, plot.minX - p.x, p.x - plot.maxX), Math.max(0, plot.minZ - p.z, p.z - plot.maxZ));
+      return d < reach || Math.hypot(p.x - GREENHOUSE.workSpot.x, p.z - GREENHOUSE.workSpot.z) < reach + 0.4;
+    };
     const inTheWay = (p: Placement) => {
       const def = MODELS[p.model] as ModelDef;
-      return !def.structure && moved.some((c) => Math.hypot(p.x - c.x, p.z - c.z) - c.r < def.clearance + 0.15);
+      return !def.structure && (onPlot(p) || moved.some((c) => Math.hypot(p.x - c.x, p.z - c.z) - c.r < def.clearance + 0.15));
     };
     placed.forEach((p, id) => {
       const def: ModelDef = MODELS[p.model];
@@ -169,6 +179,15 @@ export class Props {
         this.group.add(mesh);
       }
     }
+  }
+
+  /** Scales one placed prop about its anchor: 1 as placed, 0 gone (the log pile, as it's cleared away). */
+  setScale(inst: PropInstance, scale: number) {
+    const mesh = this.meshes.get(`${inst.model}:${inst.variant}`);
+    if (!mesh) return;
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (inst.rot * Math.PI) / 2);
+    mesh.setMatrixAt(inst.slot, new THREE.Matrix4().compose(new THREE.Vector3(inst.x, inst.y, inst.z), q, new THREE.Vector3(scale, scale, scale)));
+    mesh.instanceMatrix.needsUpdate = true;
   }
 
   /** The bridge rests on whichever bank is higher. */

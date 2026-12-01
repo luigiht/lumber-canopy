@@ -6,6 +6,7 @@ All notable changes to Lumber & Canopy are recorded here. The format follows [Ke
 
 ### Added
 
+- **Greenhouse, a second building project:** once the cabin is finished, the workbench has a Greenhouse section (marked "New" the first time). Starting it makes plot stakes and footing stones; the rest is built at the plot where the log pile sits, beside the garden field, in seven stages like the cabin's, with copper and glass needed from the frame onward. Clearing the log pile puts its logs in the bag. The finished greenhouse holds six pots that grow at the summer pace all year. Its copper frame weathers to green, the glass frosts in winter and runs with rain, snow lies on the roof, and it glows from inside at night. Walk in through the door and the roof and near walls hide.
 - **An icon for every plant species:** a simple front-view pixel icon of each plant in its pot, made from the game's own voxel models, shown in the bag, the journal, the Plants panel, when placing plants and at the delivery box.
 - **Naturalist's journal** (J, or the book button left of Plants): 49 pages to discover, one for every plant species grown, every bird gift, every otter find and every kind of weather, each dated when first found, plus the otter's page with its name and your friendship history. Completing a chapter gives coins and seeds or copper; completing the whole journal adds a curio cabinet to the bedroom loft.
 - **Name the otter:** the otter is Otis, the otter, until you become best friends. Then hearts pop above it, it hops for joy and offers to take a new name; choose **Maybe later** and you can rename it any time from its panel (as often as you like, or reset to Otis). Names are 1–16 characters with at least one letter, checked as you type. The name shows on a tag over its head and everywhere it's mentioned, and is saved with the game.
@@ -25,6 +26,9 @@ All notable changes to Lumber & Canopy are recorded here. The format follows [Ke
 
 ### Changed
 
+- The Plants panel (P) no longer has the "On the potting table" and "Plant something" sections; they're at the potting table itself.
+- The workbench, potting table and garden field markers show just their names (the field's still says "Seeds ready!" when they are).
+- **Naturalist's journal:** no page numbers; on phones it's sized like Settings, the Otter tab scrolls as one page, and its close button is the same size as the other dialogs'.
 - **Welcome-back summary** now shows everything you've collected (materials, seeds, cuttings, grown plants and coins), plants (planted, in your care, on display), time played in days in the valley and how things stand with the otter, instead of cabin, propagation, tools and coins.
 - The potting table no longer lists the plants on display ("In and around your cabin"); the Plants panel (P) still does.
 - **Cabin exterior** redesigned after the cozy forest cabin sheets:

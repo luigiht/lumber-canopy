@@ -106,6 +106,13 @@ export const PALETTE = {
   stoneDeep: 0x55554f,
   stonePale: 0xaeaca4,
 
+  // Greenhouse: bright copper (it weathers to green in the world, see world/greenhouse.ts) and glass.
+  copper: 0xb87333,
+  copperLight: 0xd08a4a,
+  copperDark: 0x94572a,
+  glassPane: 0xbfe0e3,
+  snow: 0xeef2f8,
+
   // Light
   amber: 0xffb347,
 } as const;

@@ -195,7 +195,7 @@ export function onArrivalDone() {
 export function buildSave(): SaveState | null {
   const s = get();
   if (!s.engine) return null;
-  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, arrived, tutorial, stats, otter, bird, journal } = s;
+  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, arrived, tutorial, stats, otter, bird, journal } = s;
   return {
     version: 1,
     inventory,
@@ -211,6 +211,7 @@ export function buildSave(): SaveState | null {
     seedTrees,
     growth,
     field,
+    greenhouse,
     arrived,
     tutorial,
     stats,
