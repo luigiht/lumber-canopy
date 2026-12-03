@@ -16,6 +16,7 @@ export const ES: Record<string, string> = {
   "Resend in {n}s": "Reenviar en {n} s",
   "Resend email": "Reenviar correo",
   "Saving…": "Guardando…",
+  "Save now": "Guardar ahora",
   "You’re offline. Saved {when} in this browser; it syncs to your account as soon as you’re back online.": "Estás sin conexión. Guardado {when} en este navegador; se sincronizará con tu cuenta en cuanto vuelvas a estar en línea.",
   "Saved {when} ({time}) to your account, so you can carry on from any device.": "Guardado {when} ({time}) en tu cuenta, así que puedes seguir desde cualquier dispositivo.",
   "Saved {when} ({time}) in this browser only.": "Guardado {when} ({time}) solo en este navegador.",

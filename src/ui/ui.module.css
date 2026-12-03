@@ -569,25 +569,13 @@
   cursor: pointer;
 }
 
-.plainLink {
+/** A group of buttons pushed to the right end of a `.row`. */
+.rowEnd {
   margin-left: auto;
-  padding: 4px 2px;
-  font-family: var(--font-title);
-  font-size: calc(15px * var(--text-scale, 1));
-  -webkit-font-smoothing: none;
-  color: var(--parchment);
-  text-decoration: none;
-}
-
-.plainLink:hover {
-  color: var(--amber);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.plainLink:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .link:focus-visible {

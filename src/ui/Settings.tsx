@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { SPEEDS, useGame } from '@/game/store';
-import { checkEmailConfirmed, deleteAccount, errorText, resendConfirmation, signOut } from '@/game/session';
+import { checkEmailConfirmed, deleteAccount, errorText, resendConfirmation, saveNow, signOut } from '@/game/session';
 import { timeAgo } from './GameHud';
 import { accounts } from '@/services/account';
 import styles from './hud.module.css';
@@ -183,7 +183,7 @@ function EmailStatus() {
   );
 }
 
-/** When the game was last saved, and where. Saving is automatic, so there's no button for it. */
+/** When the game was last saved, and where. Saving is automatic; "Save now" below is for peace of mind. */
 function SaveStatus() {
   const lastSave = useGame((s) => s.lastSave);
   const saving = useGame((s) => s.saving);
@@ -215,6 +215,8 @@ function AccountSettings() {
   const pendingEmail = useGame((s) => s.pendingEmail);
   const name = useGame((s) => s.playerName);
   const saving = useGame((s) => s.saving);
+  // Saving works only during play, and pauses while the player picks between this game and a newer one.
+  const canSave = useGame((s) => s.screen === 'playing' && !s.newerSave);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -255,8 +257,13 @@ function AccountSettings() {
         </p>
       )}
       <div className={ui.row}>
+        {canSave && (
+          <button className={ui.text} onClick={() => void saveNow()} disabled={saving === 'saving'}>
+            {saving === 'saving' ? t('Saving…') : t('Save now')}
+          </button>
+        )}
         {signedUp && (
-          <>
+          <div className={ui.rowEnd}>
             <button className={ui.text} onClick={() => void signOut()}>
               {t('Log out')}
             </button>
@@ -265,12 +272,8 @@ function AccountSettings() {
                 {t('Delete account')}
               </button>
             )}
-          </>
+          </div>
         )}
-        {/* Same lettering as the buttons, without the wooden background; pushed to the right. */}
-        <a className={ui.plainLink} href="/privacy" target="_blank" rel="noopener">
-          {t('Privacy')}
-        </a>
       </div>
       {confirming && (
         <div className={ui.card} role="alertdialog" aria-label={t('Delete account')}>
