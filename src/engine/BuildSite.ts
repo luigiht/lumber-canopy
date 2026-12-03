@@ -56,6 +56,12 @@ export class BuildSite {
     return b.phase === 'building' && here && !waiting;
   }
 
+  /** Reports again on the next frame, even if nothing changed (after a saved build is restored). */
+  resync() {
+    this.lastKey = '';
+    this.emitAt = 0;
+  }
+
   /** Tells the UI where the build stands, a few times a second and only when something changed. */
   report(time: number) {
     if (time < this.emitAt) return;

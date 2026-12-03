@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { useGame, progressOf } from './store';
+import { useGame, progressOf, NO_BUILD } from './store';
 import { newGameState, normalizeSave, type SaveState } from './save';
 import { TOOL_STATS, levelIndex } from './tools';
 import { isFriend } from './otter';
@@ -183,9 +183,15 @@ export function startPlaying() {
   engine.setTool(save.selectedTool);
   engine.setBuildSpeed(TOOL_STATS.hammer.buildSpeed[levelIndex(save.tools.hammer)]);
   engine.setGate(!save.tutorial.done);
-  if (save.arrived) engine.restore(save);
+  // A restored engine re-reports both builds. Clearing them first makes that the first report after
+  // load, so a cabin (or greenhouse) saved as built isn't celebrated again on every sign-in.
+  const restore = (from: Parameters<Engine['restore']>[0]) => {
+    set({ build: NO_BUILD, greenhouseBuild: NO_BUILD });
+    engine.restore(from);
+  };
+  if (save.arrived) restore(save);
   else {
-    if (save.clock.elapsed > 0) engine.restore({ ...save, player: null });
+    if (save.clock.elapsed > 0) restore({ ...save, player: null });
     engine.playArrival();
   }
   // A befriended otter turns up right beside you.

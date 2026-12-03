@@ -170,7 +170,8 @@ export function progressOf(save: SaveState): Progress {
 }
 
 /** A build before the engine's first report. */
-const NO_BUILD: BuildState = {
+/** Build state before the engine first reports one (stageCount 0 marks "nothing reported yet"). */
+export const NO_BUILD: BuildState = {
   phase: 'plot',
   stageName: '',
   stageNumber: 1,

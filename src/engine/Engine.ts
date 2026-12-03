@@ -526,6 +526,8 @@ export class Engine {
       this.greenhouseSite.paidStage = gh.paidStage;
     }
     this.greenhouseSite.open = save.greenhouse?.started === true;
+    this.cabinSite.resync();
+    this.greenhouseSite.resync();
     this.updatePlot();
     this.updateRoof();
     const p = save.player ?? ARRIVAL.spawn;

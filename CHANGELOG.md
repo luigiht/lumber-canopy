@@ -90,6 +90,7 @@ All notable changes to Lumber & Canopy are recorded here. The format follows [Ke
 
 - **Saves no longer lose the cabin and greenhouse:** when the game remounted mid-play (Fast Refresh in `next dev`), a new, empty 3D engine took over while autosave kept running, so the next save kept the player's items but put the cabin and greenhouse back at the plot and the clock back to day 1. Now the old engine saves one last time before it goes, the game returns to the loading screen, and saves come only from the engine the game was restored into. [`supabase/repairs/restore-buildings.sql`](supabase/repairs/restore-buildings.sql) puts back an affected player's buildings and day.
 
+- **"Cabin built!" no longer shows at every sign-in:** the empty valley reports an unbuilt cabin before the save is restored, so the restored cabin looked newly finished and was celebrated again. The same went for "Greenhouse built!". Restored buildings now count as loaded, not just built.
 ## [0.1.0] - 2026-11-27
 
 The first playable version: an eco-friendly cabin and garden game built on the misty valley diorama.
