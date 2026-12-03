@@ -255,10 +255,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Bottom left, mirroring the rotate and zoom buttons bottom right. */
 .toolbar {
-  left: 50%;
+  left: 16px;
   bottom: 16px;
-  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 6px;

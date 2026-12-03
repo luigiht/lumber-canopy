@@ -30,6 +30,7 @@ All notable changes to Lumber & Canopy are recorded here. The format follows [Ke
 
 ### Changed
 
+- **The toolbar sits bottom left** on desktop too (it was centred), mirroring the rotate and zoom buttons bottom right.
 - **Settings, Account section:** a **Save now** button saves the game straight away (it shows "Saving…" while it works). **Log out** and **Delete account** move to the right of the row, and the Privacy link is gone from Settings (the privacy policy is still linked from the footer of the start screens and the landing page).
 - The living room is rearranged around the new furniture: the green armchair sits at the coffee table's corner, the lamp table moves toward the front corner, and the floor lamp is gone.
 - Inside the cabin, you arrive just inside the front door, and the "Go outside" marker sits above it.
