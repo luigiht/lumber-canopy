@@ -85,6 +85,10 @@ All notable changes to Lumber & Canopy are recorded here. The format follows [Ke
 - **Player character** redesigned as gender-neutral: no beard, chin-length hair under the beanie with a side-swept fringe, rounder eyes and a small smile.
 - **Houseplants** have more detail, and displayed plants come in a mix of pots: terracotta, cream, charcoal, woven basket, and a stand on floor spots.
 
+### Fixed
+
+- **Saves no longer lose the cabin and greenhouse:** when the game remounted mid-play (Fast Refresh in `next dev`), a new, empty 3D engine took over while autosave kept running, so the next save kept the player's items but put the cabin and greenhouse back at the plot and the clock back to day 1. Now the old engine saves one last time before it goes, the game returns to the loading screen, and saves come only from the engine the game was restored into. [`supabase/repairs/restore-buildings.sql`](supabase/repairs/restore-buildings.sql) puts back an affected player's buildings and day.
+
 ## [0.1.0] - 2026-11-27
 
 The first playable version: an eco-friendly cabin and garden game built on the misty valley diorama.

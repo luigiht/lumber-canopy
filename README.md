@@ -88,7 +88,7 @@ src/voxel/           Voxel grid, greedy mesher, palette and every voxel model
 src/game/            Game state (Zustand), rules, items, plants, tools, loot, saves, sessions
 src/services/        Account and save services (Supabase, or browser-only)
 src/ui/              HUD, panels, onboarding screens, pixel-art icons
-supabase/            Database schema and security policies
+supabase/            Database schema and security policies; repairs/ holds one-off fixes for saved games
 context/             Design references, brand assets and the feature brief
 ```
 

@@ -13,7 +13,8 @@ create table if not exists public.profiles (
 
 create table if not exists public.progress (
   user_id uuid primary key references public.profiles (user_id) on delete cascade,
-  -- inventory, tool levels, cabin build stage, placed plants, propagation timers, tutorial state
+  -- The whole game as JSON: the SaveState type in src/game/save.ts (inventory, coins, tools, pots,
+  -- plants on display, garden field, cabin and greenhouse builds, clock, weather, otter, birds, journal, ...)
   state jsonb not null,
   updated_at timestamptz not null default now()
 );

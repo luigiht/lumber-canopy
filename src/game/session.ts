@@ -5,6 +5,7 @@ import { TOOL_STATS, levelIndex } from './tools';
 import { isFriend } from './otter';
 import { accounts, AccountError, cleanName, type Account } from '@/services/account';
 import { toast } from './actions';
+import type { Engine } from '@/engine/Engine';
 
 /* Accounts, loading and saving. Screens call these; the game never calls the account service directly. */
 
@@ -161,11 +162,19 @@ async function adoptAccount(account: Account) {
   toast(t('Email confirmed. Your game is now saved to your account.'), 'good');
 }
 
+/**
+ * The engine the current game was restored into. Saves come only from this engine. An engine made
+ * later (the game remounting, as Fast Refresh does in development) starts with an empty valley:
+ * saving from it would pair the player's items with an unbuilt cabin and greenhouse and day 1.
+ */
+let playingEngine: Engine | null = null;
+
 /** Starts play: a fresh game (taxi intro) or the loaded save. */
 export function startPlaying() {
   const s = get();
   const engine = s.engine;
   if (!engine) return;
+  playingEngine = engine;
   const save = s.loaded ?? newGameState();
   startPlayClock(save.playSeconds ?? 0);
   const where = accounts().mode === 'supabase' && !s.pendingEmail ? 'account' : 'browser';
@@ -184,6 +193,19 @@ export function startPlaying() {
   startAutosave();
 }
 
+/**
+ * The game is being torn down and `engine` is about to be disposed. Saves one last time from it (the
+ * save is built straight away, before the engine goes), then returns to loading, so nothing saves
+ * again until a save has been restored into the next engine.
+ */
+export function endPlaying(engine: Engine) {
+  if (engine === playingEngine) {
+    void saveNow();
+    playingEngine = null;
+  }
+  if (get().screen === 'playing') set({ screen: 'loading', newerSave: null });
+}
+
 /** The taxi has gone: the player is here and the controls tutorial begins. */
 export function onArrivalDone() {
   set({ arrived: true });
@@ -194,7 +216,7 @@ export function onArrivalDone() {
 
 export function buildSave(): SaveState | null {
   const s = get();
-  if (!s.engine) return null;
+  if (!s.engine || s.engine !== playingEngine) return null;
   const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, arrived, tutorial, stats, otter, bird, journal } = s;
   return {
     version: 1,

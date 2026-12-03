@@ -6,7 +6,7 @@ import { Engine } from '@/engine/Engine';
 import { Hud } from '@/ui/Hud';
 import { SPEEDS, useGame } from './store';
 import { interact, journalWeather, onBuild, onGreenhouseBuild, payStage, stopFishing, tickWorld, toast, tutorialEvent } from './actions';
-import { initSession, onArrivalDone } from './session';
+import { endPlaying, initSession, onArrivalDone } from './session';
 import { loadDisplay } from './display';
 import { SEASONS, growthRate } from '@/config/seasons';
 import { ROCK_MAX } from './save';
@@ -93,6 +93,8 @@ export default function Game() {
     void initSession();
     return () => {
       unsubscribe();
+      // Save from this engine while it still holds the game, and stop saving until the next one is restored.
+      endPlaying(engine);
       useGame.setState({ engine: null, ready: false });
       engine.dispose();
     };
