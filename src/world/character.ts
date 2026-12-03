@@ -75,6 +75,8 @@ export class Character {
       // Gripped by the handle in the fist, the tool sticks out forward, at right angles to the arm.
       tool.position.set(0, -5 * V, 1 * V);
       tool.rotation.x = GRIP;
+      // Turned over on its handle so the hammer's face points down, onto the work, and the claw up.
+      if (id === 'hammer') tool.rotation.y = Math.PI;
       tool.visible = false;
       this.armR.add(tool);
       this.tools.set(id, tool);

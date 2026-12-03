@@ -1143,11 +1143,24 @@ export function fieldBed(): VoxelModel {
 
 const TOOL = { handle: 0x8a5a31, grip: 0x5a3a22, steel: 0xa9acb0, edge: 0xe2e4e6, line: 0xe8e2d0, reel: 0x3a3d45, cork: 0xc79a62 };
 
+/**
+ * Claw hammer: the grip is at the top (the pivot) and the head across the far end (y = 0). Forward
+ * (+z), a narrow neck carries a square striking face, polished at the end; behind, the claw tapers,
+ * splits in two and curls back toward the grip.
+ */
 export function hammerTool(): VoxelModel {
-  const m = new VoxelModel(1, 9, 5, { x: 0.5, y: 8, z: 1.5 });
-  m.box(0, 2, 1, 0, 8, 1, TOOL.handle);
-  m.box(0, 0, 0, 0, 2, 4, TOOL.steel);
-  m.box(0, 0, 4, 0, 2, 4, TOOL.edge);
+  const m = new VoxelModel(3, 10, 7, { x: 1.5, y: 9, z: 3.5 });
+  m.box(1, 3, 3, 1, 9, 3, (_x, y) => (y >= 7 ? TOOL.grip : TOOL.handle)); // handle, wrapped at the grip
+  m.box(0, 0, 3, 2, 2, 3, TOOL.steel); // eye around the handle's end
+  m.box(1, 0, 4, 1, 2, 4, TOOL.steel); // neck
+  m.box(0, 1, 4, 2, 1, 4, TOOL.steel);
+  m.box(0, 0, 5, 2, 2, 5, TOOL.steel); // face
+  m.box(0, 0, 6, 2, 2, 6, TOOL.edge);
+  m.box(0, 1, 2, 2, 2, 2, TOOL.steel); // claw: tapers...
+  for (const x of [0, 2]) {
+    m.box(x, 1, 1, x, 2, 1, TOOL.steel); // ...splits...
+    m.box(x, 2, 0, x, 3, 0, TOOL.steel); // ...and curls back toward the grip
+  }
   return m;
 }
 
