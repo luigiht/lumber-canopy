@@ -1,0 +1,53 @@
+# Keeps the free-plan Supabase project from being paused for inactivity (7 quiet days).
+# Every three days it calls the public.ping() function from supabase/keepalive.sql through
+# the REST API, which counts as real activity. It needs two repository secrets
+# (Settings > Secrets and variables > Actions):
+#
+#   SUPABASE_URL       the project URL, e.g. https://abcdefgh.supabase.co
+#   SUPABASE_ANON_KEY  the publishable (anon) key, the same one the app uses
+#
+# Run it by hand once from the Actions tab (Run workflow) to check the secrets are right.
+# GitHub switches off scheduled workflows in repos with no commits for 60 days; if that
+# happens, a push or re-enabling it from the Actions tab brings it back.
+
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: '0 9 */3 * *' # 09:00 UTC every three days
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Set the SUPABASE_URL and SUPABASE_ANON_KEY repository secrets."
+            exit 1
+          fi
+
+      - name: Call public.ping()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          url="${SUPABASE_URL%/}/rest/v1/rpc/ping"
+          status=$(curl -sS -o /tmp/body -w '%{http_code}' -X POST "$url" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          echo "HTTP $status: $(cat /tmp/body)"
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Supabase answered $status. Has supabase/keepalive.sql been run?"
+            exit 1
+          fi

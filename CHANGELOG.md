@@ -6,6 +6,7 @@ All notable changes to Lumber & Canopy are recorded here. The format follows [Ke
 
 ### Added
 
+- **Keep the free-plan Supabase project awake:** `supabase/keepalive.sql` adds a harmless `ping()` function the anon key may call plus a pg_cron job, and a GitHub Actions workflow calls `ping()` every three days so the project is never idle for the 7 days that trigger a pause.
 - **Sell seeds at the delivery box:** seeds now sell for coins too (not trade), at about an eighth of the grown plant's price, at least 1 coin: one at a time or the whole stack.
 - **A path to the greenhouse:** once the greenhouse is finished, a dirt footpath runs from the cabin clearing to its door, its edges frayed into the grass like the garden field's.
 - **More furniture and plant spots in the cabin (25 spots in all):** a stepped plant stand by the living room's left wall, a low bookcase beside the fireplace with two pots on top, floating shelves on the back and left walls, an open shelving rack in the kitchen, and a mid-century lounge chair and ottoman facing the fire with a small table for a plant beside them. Saved plants stay where they were; the new spots start empty.

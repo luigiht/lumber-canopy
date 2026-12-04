@@ -35,6 +35,15 @@ In Supabase **Authentication → URL Configuration**:
 
 The database setup itself is in the main [README](../README.md#setting-up-supabase).
 
+### Keeping a free-plan project awake
+
+Supabase pauses free projects after 7 days without requests. The repo guards against that in two layers:
+
+- **GitHub Actions** (`.github/workflows/keep-supabase-awake.yml`) calls the `ping()` function through the REST API every three days. Add two repository secrets under **Settings → Secrets and variables → Actions**: `SUPABASE_URL` (the project URL) and `SUPABASE_ANON_KEY` (the publishable key, the same one Vercel has). Then run the workflow once by hand from the **Actions** tab to check it answers `HTTP 200: "pong …"`. GitHub disables schedules in repos with no commits for 60 days; a push or re-enabling it from the Actions tab brings it back.
+- **pg_cron** inside the database runs a trivial query on the same cadence. Supabase counts external requests, so this is a backup, not a replacement.
+
+Both come from running `supabase/keepalive.sql` once in the SQL editor (it also enables the `pg_cron` extension). If the project does get paused, it can be restored from the Supabase dashboard; the free plan keeps a paused project's data for 90 days.
+
 ## What the repo does to make this work
 
 - **One lockfile:** only `pnpm-lock.yaml` (the stale `package-lock.json` was removed), so Vercel installs with pnpm and the exact locked versions.

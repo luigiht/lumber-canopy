@@ -76,6 +76,7 @@ Deploying: see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Once the repo is connec
 3. Under **Authentication → Sign In / Providers**, make sure **Email** is enabled. Keeping **Confirm email** on is recommended.
 4. Under **Authentication → URL Configuration**, set the **Site URL** and add `<your site>/game` and `<your site>/reset-password` to the redirect URLs.
 5. Put the project URL and publishable key in `.env.local` and restart `pnpm dev`.
+6. On the **free plan**, Supabase pauses the project after 7 quiet days. Run [`supabase/keepalive.sql`](supabase/keepalive.sql) too (it adds a harmless `ping()` function and a pg_cron job), and set the `SUPABASE_URL` and `SUPABASE_ANON_KEY` secrets on the GitHub repo so [`.github/workflows/keep-supabase-awake.yml`](.github/workflows/keep-supabase-awake.yml) can call `ping()` every three days.
 
 ## Project structure
 
