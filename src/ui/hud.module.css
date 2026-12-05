@@ -432,6 +432,10 @@
     0 2px 0 var(--wood-darker);
 }
 
+.photoPanel .photoActions button.active {
+  background: linear-gradient(180deg, #ffc768, #f0a73c 55%, #d98c26);
+}
+
 /*
  * Sliders (time of day): the progress bar's carved groove, filled in honey-amber up to the value
  * (`--fill`, set inline), with a notch every quarter and a square wooden knob that drags along it.
