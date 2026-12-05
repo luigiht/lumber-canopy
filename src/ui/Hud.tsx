@@ -5,7 +5,8 @@ import { useGame } from '@/game/store';
 import { SeasonLabel, SeasonNotice } from './SeasonHud';
 import { isNightAt } from '@/config/seasons';
 import { TOOLS, TOOL_IDS } from '@/game/tools';
-import { openPanel, pickCanoe, selectTool, stopFishing } from '@/game/actions';
+import { exitPhotoMode, openPanel, pickCanoe, selectTool, stopFishing } from '@/game/actions';
+import { PhotoButton, PhotoPanel } from './PhotoMode';
 import { CANOE } from '@/config/canoe';
 import { Settings } from './Settings';
 import { BuildPrompt } from './BuildPrompt';
@@ -46,6 +47,12 @@ function useHotkeys(enabled: boolean) {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
       if (s.panel || s.settingsOpen) return;
+      // Photo mode: H hides its panel for a clear view, Esc leaves; the game's own keys wait.
+      if (s.photo) {
+        if (e.code === 'KeyH') useGame.setState({ uiHidden: !s.uiHidden });
+        else if (e.key === 'Escape') exitPhotoMode();
+        return;
+      }
       if (e.code === 'KeyH') useGame.setState({ uiHidden: !s.uiHidden });
       else if (s.uiHidden) return;
       else if (e.code === 'KeyI') openPanel('inventory');
@@ -167,6 +174,7 @@ export function Hud() {
   const { engine, ready, hour, day, screen, arrived, inside } = useGame();
   const playing = screen === 'playing';
   const uiHidden = useGame((s) => s.uiHidden);
+  const photo = useGame((s) => s.photo);
   useHotkeys(playing);
   // Once the world is built, the loading screen lingers over the live valley for a moment (so it's
   // seen), then stays while it fades out.
@@ -191,12 +199,24 @@ export function Hud() {
   const lang = useLang((l) => l.lang);
   useEffect(() => loadLang(), []);
 
+  // Photo mode: the scene and its controls (hidden with H or the eye), the camera button and the gear.
+  if (playing && photo)
+    return (
+      <Fragment key={lang}>
+        {!uiHidden && <PhotoPanel />}
+        <PhotoButton />
+        <EyeToggle />
+        <Settings />
+      </Fragment>
+    );
+
   // Screenshot mode: only the scene, a brief reminder of how to bring the UI back, and (so touch
   // screens can bring it back, or change settings) the eye and the gear.
   if (playing && uiHidden)
     return (
       <Fragment key={lang}>
         <HiddenHint />
+        {arrived && <PhotoButton />}
         <EyeToggle />
         <Settings />
       </Fragment>
@@ -240,6 +260,7 @@ export function Hud() {
         </>
       )}
 
+      {playing && arrived && <PhotoButton />}
       {playing && <EyeToggle />}
       {playing && <Settings />}
 

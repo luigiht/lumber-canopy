@@ -38,7 +38,7 @@ import type { BuildState } from '@/game/store';
 import type { CabinSave } from '@/game/save';
 import type { ToolId } from '@/game/tools';
 import { WORLD, roadCenterX, roadSlope } from '@/config/world';
-import { SEASONS, daylight, firstDayOf, seasonMoment, type Season, type WeatherKind } from '@/config/seasons';
+import { SEASONS, WEATHER, daylight, firstDayOf, seasonMoment, seasonOf, type Season, type WeatherKind } from '@/config/seasons';
 import { Weather, type WeatherSave } from './Weather';
 import { canopyDepthMaterial, lookColor, lookValue, updateSeasonLook } from './seasonLook';
 import { Precipitation } from '@/world/precipitation';
@@ -270,7 +270,10 @@ export class Engine {
     // Leaves fall from the broadleaf trees nearest the clearing.
     this.precip.setTrees([...this.props.canopies].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)));
     this.outside.add(this.precip.group);
-    this.weather.onChange = (kind) => this.events.onWeather?.(kind);
+    // Photo mode's pretend seasons bring their own weather; the game (and the journal) never hears of it.
+    this.weather.onChange = (kind) => {
+      if (!this.photo) this.events.onWeather?.(kind);
+    };
 
     // Illustrated look: render into a multisampled target with depth, ink the outlines, let lamps
     // bloom a little at night, then grade the colours for the moody atmosphere.
@@ -356,7 +359,8 @@ export class Engine {
     this.composer.render(dt);
     this.debug.frame(dt);
 
-    if (this.time >= this.hourEmitAt) {
+    // In photo mode the clock stands still, and its pretend time and season stay out of the game.
+    if (!this.photo && this.time >= this.hourEmitAt) {
       this.hourEmitAt = this.time + 0.25;
       this.events.onHour?.(this.dayNight.hour, this.dayNight.day, this.dayNight.elapsed);
     }
@@ -547,10 +551,11 @@ export class Engine {
     this.inputLocked = false;
   }
 
-  /** The parts of the save the engine owns. */
+  /** The parts of the save the engine owns (in photo mode, the real clock and weather, not the pretend ones). */
   snapshot() {
+    const p = this.photo;
     return {
-      clock: { hour: this.dayNight.hour, day: this.dayNight.day, elapsed: this.dayNight.elapsed },
+      clock: { hour: p ? p.hour : this.dayNight.hour, day: p ? p.day : this.dayNight.day, elapsed: this.dayNight.elapsed },
       cabin: {
         phase: this.cabin.phase,
         stageIndex: this.cabin.stageIndex,
@@ -563,7 +568,7 @@ export class Engine {
         stageT: this.greenhouse.stageT,
         paidStage: this.greenhouseSite.paidStage,
       } satisfies CabinSave,
-      weather: this.weather.snapshot(),
+      weather: p ? p.weather : this.weather.snapshot(),
       // Saved games always resume outdoors: just outside the door if you were inside.
       player: this.inside
         ? { x: CABIN_DOOR_SPOT[0], z: CABIN_DOOR_SPOT[1] }
@@ -1035,7 +1040,7 @@ export class Engine {
 
   /** A click on a station walks to it; anywhere else walks to that ground point. */
   private onTap(clientX: number, clientY: number) {
-    if (this.inputLocked) return;
+    if (this.inputLocked || this.photo) return;
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.iso.camera);
@@ -1190,13 +1195,113 @@ export class Engine {
   }
 
   setHour(h: number) {
+    if (this.photo) return this.setPhotoHour(h);
     this.dayNight.setHour(h);
     this.events.onHour?.(this.dayNight.hour, this.dayNight.day, this.dayNight.elapsed);
   }
 
   setSpeed(hoursPerSec: number) {
-    this.dayNight.paused = hoursPerSec === 0;
     if (hoursPerSec > 0) this.dayNight.speed = hoursPerSec;
+    // In photo mode the clock stays stopped; the new speed applies when it ends.
+    if (this.photo) this.photo.paused = hoursPerSec === 0;
+    else this.dayNight.paused = hoursPerSec === 0;
+  }
+
+  // ---- Photo mode -----------------------------------------------------------------------------
+
+  /** The real clock and weather while photo mode shows a pretend time and season; null outside it. */
+  private photo: { hour: number; day: number; paused: boolean; weather: WeatherSave } | null = null;
+
+  get inPhotoMode() {
+    return this.photo !== null;
+  }
+
+  /**
+   * Photo mode: the clock stops, the camera turns, tilts and zooms freely, and the time of day and
+   * season can be changed for the picture only. Nothing grows, arrives or is recorded meanwhile, and
+   * saves keep the real clock. Clicks on the world do nothing.
+   */
+  enterPhoto() {
+    if (this.photo) return;
+    const dn = this.dayNight;
+    this.photo = { hour: dn.hour, day: dn.day, paused: dn.paused, weather: this.weather.snapshot() };
+    dn.paused = true;
+    this.stopTask();
+    this.character.stop();
+    this.pending = null;
+    this.iso.setFree(true);
+  }
+
+  /** Back to the real time, season and weather, and the usual camera. */
+  exitPhoto() {
+    const p = this.photo;
+    if (!p) return;
+    const dn = this.dayNight;
+    dn.day = p.day;
+    dn.setHour(p.hour);
+    this.weather.restore(p.weather, dn.elapsed, p.day);
+    dn.paused = p.paused;
+    this.photo = null;
+    this.iso.setFree(false);
+  }
+
+  /** The pretend time of day and season (or the real ones, before any change). */
+  get photoMoment() {
+    return { hour: this.dayNight.hour, season: seasonOf(this.dayNight.day) };
+  }
+
+  /** The real time of day and season while in photo mode (to go back to them). */
+  get photoReal() {
+    return this.photo ? { hour: this.photo.hour, season: seasonOf(this.photo.day) } : null;
+  }
+
+  setPhotoHour(h: number) {
+    if (this.photo) this.dayNight.setHour(h);
+  }
+
+  /**
+   * Shows another season: its third day, so its colours have fully blended in, with its likeliest
+   * weather settled at once. The real season comes back with the real day and weather.
+   */
+  setPhotoSeason(season: Season) {
+    const p = this.photo;
+    if (!p) return;
+    const dn = this.dayNight;
+    if (season === seasonOf(p.day)) {
+      dn.day = p.day;
+      this.weather.restore(p.weather, dn.elapsed, dn.day);
+      return;
+    }
+    dn.day = firstDayOf(season, p.day) + 2;
+    const kind = (Object.entries(SEASONS[season].weather) as [WeatherKind, number][]).reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+    const winter = season === 'Winter';
+    this.weather.restore(
+      { kind, from: kind, since: dn.elapsed - 2, until: dn.elapsed + 48, snow: winter ? 0.6 : 0, wet: WEATHER[kind].rain },
+      dn.elapsed,
+      dn.day,
+    );
+  }
+
+  /**
+   * Renders the view at up to `longEdge` pixels on its longer side (4K by default, less if the GPU
+   * can't), and returns it as a PNG. The HUD is HTML, so the picture is only the scene.
+   */
+  capturePhoto(longEdge = 3840): Promise<Blob | null> {
+    const el = this.renderer.domElement;
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    const edge = Math.min(longEdge, this.renderer.capabilities.maxTextureSize);
+    const before = this.renderer.getPixelRatio();
+    this.renderer.setPixelRatio(edge / Math.max(1, w, h));
+    this.resize();
+    this.renderer.info.reset();
+    this.composer.render(0);
+    return new Promise((resolve) => {
+      // The canvas is copied at once (before it's resized back); only the encoding is async.
+      el.toBlob((blob) => resolve(blob), 'image/png');
+      this.renderer.setPixelRatio(before);
+      this.resize();
+    });
   }
 
   /** Simple scene stats for the perf budget check. */

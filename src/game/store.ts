@@ -119,6 +119,8 @@ interface GameState extends Progress {
   settingsOpen: boolean;
   /** UI hidden for screenshots (H). */
   uiHidden: boolean;
+  /** Photo mode: the clock stops and the camera, time of day and season are free for a picture. */
+  photo: boolean;
 
   screen: Screen;
   account: Account | null;
@@ -206,6 +208,7 @@ export const useGame = create<GameState>(() => ({
   quarter: 0,
   settingsOpen: false,
   uiHidden: false,
+  photo: false,
   screen: 'loading',
   account: null,
   playerName: '',

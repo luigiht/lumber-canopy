@@ -30,6 +30,7 @@ A cozy, eco-friendly voxel game that runs in the browser. Arrive by taxi in a mi
 | I / J / P | Inventory / naturalist's journal / plants |
 | Space | Reel in while fishing |
 | H, or the eye button on touch screens | Hide the UI for screenshots |
+| Camera button (left of the gear; on touch screens, left of the eye once the UI is hidden) | Photo mode: free camera, time of day and season, save a 4K picture. H hides its panel, Esc leaves |
 | Esc | Close a panel or stop fishing |
 
 ## Tech

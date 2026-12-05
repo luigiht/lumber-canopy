@@ -51,6 +51,7 @@ export const SITE = {
     'Build a copper-and-glass greenhouse where plants grow at summer speed all year',
     'Fill every plant spot to add a new wing: a living room, a garden room and a guest bedroom',
     'Make a canoe from driftwood and rope at the workbench',
+    'Photo mode: frame the valley at any time of day and season and save a 4K picture',
     'Feed the ducks, heron, fox and deer that visit the valley with the seasons',
     'Fill a naturalist’s journal with every plant, bird gift, otter find, seasonal animal and kind of weather you discover',
     'Four seasons with changing weather, a day and night cycle and drifting valley mist; sleep until sunrise',

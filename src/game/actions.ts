@@ -176,6 +176,25 @@ export function pickCanoe() {
   toast(t('Your canoe is ready. Launching it on the river is coming soon.'));
 }
 
+// ---- Photo mode -------------------------------------------------------------------------------
+
+/** Photo mode on: panels close, fishing stops, the clock stands still and the camera is free. */
+export function enterPhotoMode() {
+  const s = get();
+  if (!s.engine || s.photo) return;
+  if (s.fishing) stopFishing();
+  s.engine.enterPhoto();
+  set({ photo: true, panel: null, uiHidden: false });
+}
+
+/** Back to the game: the real time, season and weather, and the usual camera. */
+export function exitPhotoMode() {
+  const s = get();
+  if (!s.photo) return;
+  s.engine?.exitPhoto();
+  set({ photo: false, uiHidden: false });
+}
+
 // ---- Panels and the tutorial ------------------------------------------------------------------
 
 export function openPanel(panel: Panel) {

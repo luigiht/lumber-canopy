@@ -4,10 +4,17 @@ const PITCH = THREE.MathUtils.degToRad(35);
 const BASE_YAW = Math.PI / 4;
 const QUARTER = Math.PI / 2;
 const DIST = 80;
+/** Photo mode: how far the view can tilt, how far it zooms, and how far Q/E turn it. */
+export const FREE_PITCH = { min: 22, max: 75 };
+export const FREE_ZOOM = { min: 0.6, max: 6 };
+const FREE_STEP = THREE.MathUtils.degToRad(15);
+const deg = THREE.MathUtils.radToDeg;
+const rad = THREE.MathUtils.degToRad;
 
 /**
  * Orthographic isometric camera. Yaw snaps to 90° steps (drag rotates freely, release snaps),
- * scroll/pinch zooms, WASD / right-drag / two-finger drag pans.
+ * scroll/pinch zooms, WASD / right-drag / two-finger drag pans. In free mode (photo mode) nothing
+ * snaps: dragging turns and tilts the view, and it zooms further in and out.
  */
 export class IsoCamera {
   readonly camera: THREE.OrthographicCamera;
@@ -15,6 +22,10 @@ export class IsoCamera {
   private readonly targetGoal = this.target.clone();
   private yaw = BASE_YAW;
   private yawGoal = BASE_YAW;
+  private pitch = PITCH;
+  private pitchGoal = PITCH;
+  /** Photo mode: free turning and tilting, wider zoom. */
+  private free = false;
   private zoom = 1;
   private zoomGoal = 1;
   private aspect = 1;
@@ -56,6 +67,10 @@ export class IsoCamera {
   }
 
   rotate(dir: 1 | -1) {
+    if (this.free) {
+      this.yawGoal += dir * FREE_STEP;
+      return;
+    }
     this.yawGoal = BASE_YAW + (Math.round((this.yawGoal - BASE_YAW) / QUARTER) + dir) * QUARTER;
     this.onRotate?.(this.quarter);
   }
@@ -66,11 +81,55 @@ export class IsoCamera {
   }
 
   setZoom(zoom: number) {
-    this.zoomGoal = THREE.MathUtils.clamp(zoom, this.minZoom, this.maxZoom);
+    this.zoomGoal = this.clampZoom(zoom);
   }
 
   zoomBy(factor: number) {
-    this.zoomGoal = THREE.MathUtils.clamp(this.zoomGoal * factor, this.minZoom, this.maxZoom);
+    this.zoomGoal = this.clampZoom(this.zoomGoal * factor);
+  }
+
+  private clampZoom(zoom: number) {
+    return this.free ? THREE.MathUtils.clamp(zoom, FREE_ZOOM.min, FREE_ZOOM.max) : THREE.MathUtils.clamp(zoom, this.minZoom, this.maxZoom);
+  }
+
+  /**
+   * Photo mode on: turning and tilting are free, and zoom reaches further. Off: back to the usual
+   * angle, snapped to the nearest quarter turn, within the usual zoom.
+   */
+  setFree(on: boolean) {
+    if (this.free === on) return;
+    this.free = on;
+    if (on) return;
+    this.pitchGoal = PITCH;
+    this.zoomGoal = this.clampZoom(this.zoomGoal);
+    this.snapYaw();
+  }
+
+  /** The view's turn in degrees, 0..360 (0 = the default view). */
+  get yawDegrees() {
+    return (((deg(this.yawGoal - BASE_YAW) % 360) + 360) % 360);
+  }
+
+  setYawDegrees(d: number) {
+    // The shortest way round from where it is now, so it never spins the long way.
+    const delta = ((((d - this.yawDegrees) % 360) + 540) % 360) - 180;
+    this.yawGoal += rad(delta);
+  }
+
+  /** How steeply the view looks down, in degrees. */
+  get pitchDegrees() {
+    return deg(this.pitchGoal);
+  }
+
+  setPitchDegrees(d: number) {
+    this.pitchGoal = rad(THREE.MathUtils.clamp(d, FREE_PITCH.min, FREE_PITCH.max));
+  }
+
+  /** Back to the default angle and zoom (keeping where it looks). */
+  resetView() {
+    this.yawGoal = BASE_YAW + Math.round((this.yawGoal - BASE_YAW) / (Math.PI * 2)) * Math.PI * 2;
+    this.pitchGoal = PITCH;
+    this.zoomGoal = 1;
   }
 
   /** Pan in screen-aligned ground directions (right, forward) measured in tiles. */
@@ -118,14 +177,17 @@ export class IsoCamera {
     if (r || f) this.pan(r * speed, f * speed);
 
     const k = 1 - Math.exp(-dt * 10);
-    if (this.dragMode !== 'rotate') this.yaw += (this.yawGoal - this.yaw) * k;
+    if (this.dragMode !== 'rotate') {
+      this.yaw += (this.yawGoal - this.yaw) * k;
+      this.pitch += (this.pitchGoal - this.pitch) * k;
+    }
     this.zoom += (this.zoomGoal - this.zoom) * k;
     this.target.lerp(this.targetGoal, k);
 
-    const cp = Math.cos(PITCH);
+    const cp = Math.cos(this.pitch);
     this.camera.position.set(
       this.target.x + DIST * cp * Math.sin(this.yaw),
-      this.target.y + DIST * Math.sin(PITCH),
+      this.target.y + DIST * Math.sin(this.pitch),
       this.target.z + DIST * cp * Math.cos(this.yaw),
     );
     this.camera.lookAt(this.target);
@@ -148,7 +210,7 @@ export class IsoCamera {
       if (this.pointers.size === 2) {
         this.dragMode = 'pan';
         this.pinchDist = this.pointerSpread();
-        this.snapYaw();
+        if (!this.free) this.snapYaw();
       } else {
         this.dragMode = e.button === 2 || e.button === 1 || e.shiftKey ? 'pan' : 'rotate';
       }
@@ -174,6 +236,11 @@ export class IsoCamera {
       if (this.dragMode === 'rotate') {
         this.yaw -= dx * 0.006;
         this.yawGoal = this.yaw;
+        // Photo mode: dragging up and down tilts the view too.
+        if (this.free) {
+          this.pitch = rad(THREE.MathUtils.clamp(deg(this.pitch + dy * 0.004), FREE_PITCH.min, FREE_PITCH.max));
+          this.pitchGoal = this.pitch;
+        }
       } else this.panByPixels(dx, dy, el);
     });
 
@@ -191,7 +258,7 @@ export class IsoCamera {
         this.onTap?.(e.clientX, e.clientY);
       this.pointers.delete(e.pointerId);
       if (this.pointers.size === 0) this.multiTouch = false;
-      if (this.dragMode === 'rotate') this.snapYaw();
+      if (this.dragMode === 'rotate' && !this.free) this.snapYaw();
       this.dragMode = this.pointers.size === 1 ? 'pan' : null;
       if (this.pointers.size === 0) this.dragMode = null;
     };
@@ -228,7 +295,7 @@ export class IsoCamera {
   private panByPixels(dx: number, dy: number, el: HTMLElement) {
     const unitsPerPx = this.viewHeight() / el.clientHeight;
     // Screen-vertical drag maps to ground distance stretched by the pitch.
-    this.pan(-dx * unitsPerPx, (dy * unitsPerPx) / Math.sin(PITCH));
+    this.pan(-dx * unitsPerPx, (dy * unitsPerPx) / Math.sin(this.pitch));
   }
 
   dispose() {

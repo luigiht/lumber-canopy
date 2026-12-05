@@ -90,6 +90,110 @@
   }
 }
 
+/*
+ * Photo mode's camera button: left of the gear, the same size and 8px away. On touch screens it sits
+ * left of the eye, and only shows once the eye has hidden the UI (or in photo mode).
+ */
+.photoButton {
+  position: absolute;
+  top: 16px;
+  right: 72px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.photoButton:hover,
+.photoButton[aria-pressed='true'] {
+  color: var(--amber);
+}
+
+.photoButton:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .photoButton {
+    display: none;
+    right: 128px;
+  }
+
+  .photoButton.photoButtonShown {
+    display: grid;
+  }
+}
+
+/* Photo mode's controls: under the buttons on the right; a sheet along the bottom on phones. */
+.photoPanel {
+  position: absolute;
+  top: 76px;
+  right: 16px;
+  width: 300px;
+  max-height: calc(100% - 92px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 12px;
+}
+
+.photoHint {
+  margin: 0;
+  font-size: calc(14px * var(--text-scale, 1));
+  opacity: 0.85;
+}
+
+.photoHint:empty {
+  display: none;
+}
+
+.photoActions {
+  display: flex;
+  gap: 8px;
+}
+
+.photoActions button:last-child {
+  flex: 1;
+}
+
+/* Phones: a compact sheet, each label beside its slider, so Save fits without scrolling. */
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .photoPanel {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 60dvh;
+    gap: 4px;
+    padding: 8px 12px 10px;
+  }
+
+  .photoPanel .settingRow {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .photoPanel .settingLabel {
+    flex: 0 0 40%;
+    font-size: calc(14px * var(--text-scale, 1));
+  }
+
+  .photoPanel .settingControl {
+    flex: 1;
+  }
+
+  .photoIntro {
+    display: none;
+  }
+}
+
 .gear:focus-visible,
 .panel button:focus-visible,
 .slider:focus-visible {
@@ -663,7 +767,8 @@
     gap: 6px;
   }
   .gear,
-  .eye {
+  .eye,
+  .photoButton {
     top: 12px;
     width: 44px;
     height: 44px;
@@ -673,6 +778,10 @@
   }
   .eye {
     right: 64px;
+  }
+  /* The camera: the eye's size, 8px to its left. */
+  .photoButton {
+    right: 116px;
   }
   .bottomRight {
     flex-direction: row;

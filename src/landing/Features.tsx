@@ -7,8 +7,8 @@ import { COMPOST_LEVELS } from '@/config/compost';
 import { COUNTS, OTTER_NAMES, listOf } from './data';
 import s from './landing.module.css';
 
-/** English text with {placeholders}, filled in when shown (see vars below). */
-const FEATURES = [
+/** English text with {placeholders}, filled in when shown (see vars below). `wide` spans the whole row. */
+const FEATURES: { icon: string; title: string; text: string; wide?: true }[] = [
   {
     icon: 'otter',
     title: 'A shy otter',
@@ -69,6 +69,12 @@ const FEATURES = [
     title: 'Changing weather',
     text: '{weatherKinds} kinds of weather roll through with the seasons: morning mist, showers, thunderstorms, thick fog, windy days and snow. Rain waters your garden beds, and snow settles on the roofs.',
   },
+  {
+    icon: 'camera',
+    title: 'Photo mode',
+    text: 'Stop the clock and frame your valley: turn and tilt the camera freely, zoom in close, pick any time of day and season, and save a {photoSize} picture, without the interface, to share.',
+    wide: true,
+  },
 ];
 
 export function Features() {
@@ -83,6 +89,7 @@ export function Features() {
       t('and'),
     ),
     compostUpgrades: COMPOST_LEVELS.length - 1,
+    photoSize: '4K',
   };
   return (
     <section className={`${s.section} ${s.alt}`} id="features" aria-labelledby="features-title">
@@ -96,7 +103,7 @@ export function Features() {
         </div>
         <ul className={s.features}>
           {FEATURES.map((f) => (
-            <li key={f.title} className={`${s.panel} ${s.feature}`}>
+            <li key={f.title} className={`${s.panel} ${s.feature} ${f.wide ? s.featureWide : ''}`}>
               <span className={s.stepIcon} aria-hidden="true">
                 <ItemIcon icon={f.icon} />
               </span>

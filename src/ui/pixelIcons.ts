@@ -625,6 +625,28 @@ export const PIXEL_ICONS = {
       '.......OO.......',
     ],
   },
+  // Photo mode: an old camera, silver top, blue lens.
+  camera: {
+    palette: { O: '#1c1812', D: '#3a3430', M: '#5c534a', S: '#c9ccd2', L: '#5b7fa6', l: '#a9c8e8', R: '#d0402f' },
+    rows: [
+      '................',
+      '................',
+      '...OOOOO........',
+      '..OSSSSSO...OOO.',
+      'OOOOOOOOOOOORRO.',
+      'OSSSSSOOOOSSSSSO',
+      'ODDDDOLLLLODDDDO',
+      'ODDDOLllLLLODDDO',
+      'ODDDOLlLLLLODDDO',
+      'OMMMOLLLLLLOMMMO',
+      'OMMMMOLLLLOMMMMO',
+      'OMMMMMOOOOMMMMMO',
+      '.OOOOOOOOOOOOOO.',
+      '................',
+      '................',
+      '................',
+    ],
+  },
   eye: {
     palette: { O: '#3a2414', P: '#f6e7c8', g: '#5d8a4a', k: '#1c120a' },
     rows: [
