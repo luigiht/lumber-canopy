@@ -232,8 +232,10 @@ export class NavGrid {
     let prev = this.cell(a[0], a[1]);
     for (let s = 1; s <= steps; s++) {
       const t = s / steps;
-      const c = this.cell(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
-      if (c < 0 || (c !== prev && !this.canStep(prev, c))) return false;
+      const x = a[0] + (b[0] - a[0]) * t;
+      const z = a[1] + (b[1] - a[1]) * t;
+      const c = this.cell(x, z);
+      if (c < 0 || !this.surface.walkable(x, z) || (c !== prev && !this.canStep(prev, c))) return false;
       prev = c;
     }
     return true;

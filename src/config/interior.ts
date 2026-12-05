@@ -233,7 +233,9 @@ export const OPEN_PLAN_BLOCKS: Block[] = [
 ];
 
 const { corridor: CORRIDOR } = INTERIOR.wing;
-const CORRIDOR_WALL = { minZ: CORRIDOR.z - INTERIOR.wallThickness / 2, maxZ: CORRIDOR.z + INTERIOR.wallThickness / 2 };
+const WALL_PAD = 0.15;
+// Include body clearance so thin walls cannot fall between navigation-grid rows.
+const CORRIDOR_WALL = { minZ: CORRIDOR.z - INTERIOR.wallThickness / 2 - WALL_PAD, maxZ: CORRIDOR.z + INTERIOR.wallThickness / 2 + WALL_PAD };
 
 /** Furniture once the cabin upgrade is done: the garden room, the corridor wall, and the whole wing. */
 export const UPGRADED_BLOCKS: Block[] = [
@@ -246,8 +248,8 @@ export const UPGRADED_BLOCKS: Block[] = [
   ...KITCHEN_UPGRADED.chairs.flatMap((dx) => [-0.8, 0.8].map((dz) => around({ x: KITCHEN_UPGRADED.table.x + dx, z: KITCHEN_UPGRADED.table.z + dz }, 0.3))), // chairs
   { floor: 0, minX: KITCHEN_UPGRADED.divider.x - 0.3, maxX: KITCHEN_UPGRADED.divider.x + 0.3, minZ: KITCHEN_UPGRADED.divider.z - 1.05, maxZ: KITCHEN_UPGRADED.divider.z + 1.05 }, // shelving unit
   // Loft: the corridor wall, either side of the bedroom door, and the reading chair moved off it
-  { floor: 1, minX: INTERIOR.minX, maxX: CORRIDOR.door.x0, ...CORRIDOR_WALL },
-  { floor: 1, minX: CORRIDOR.door.x1, maxX: INTERIOR.maxX, ...CORRIDOR_WALL },
+  { floor: 1, minX: INTERIOR.minX, maxX: CORRIDOR.door.x0 + WALL_PAD, ...CORRIDOR_WALL },
+  { floor: 1, minX: CORRIDOR.door.x1 - WALL_PAD, maxX: INTERIOR.maxX, ...CORRIDOR_WALL },
   around(READING_CHAIR.corridor, 0.45, 1),
   // Living room (the wing)
   { floor: 0, minX: INTERIOR.wing.minX, maxX: WING_FIRE.x + 0.55, minZ: WING_FIRE.z - 1.0, maxZ: WING_FIRE.z + 1.0 }, // stone fireplace
@@ -261,7 +263,7 @@ export const UPGRADED_BLOCKS: Block[] = [
   { floor: 0, minX: -9, maxX: -8.5, minZ: WING_LIVING.frontBookcase.z - 0.75, maxZ: WING_LIVING.frontBookcase.z + 0.75 }, // low bookcase under the front window
   { floor: 0, minX: WING_LIVING.backBookcase.x - 1.0, maxX: WING_LIVING.backBookcase.x + 1.0, minZ: -4, maxZ: -3.5 }, // low bookcase under the back window
   // Guest bedroom: the wall along the loft's edge (instead of a railing)
-  { floor: 1, minX: INTERIOR.wing.minX, maxX: INTERIOR.minX - INTERIOR.wallThickness, minZ: INTERIOR.loftEdgeZ - INTERIOR.wallThickness, maxZ: INTERIOR.loftEdgeZ },
+  { floor: 1, minX: INTERIOR.wing.minX, maxX: INTERIOR.minX - INTERIOR.wallThickness, minZ: INTERIOR.loftEdgeZ - INTERIOR.wallThickness - WALL_PAD, maxZ: INTERIOR.loftEdgeZ },
   { floor: 1, minX: GUEST_BED.x - 0.95, maxX: GUEST_BED.x + 0.95, minZ: -4, maxZ: -1.85 }, // bed
   { floor: 1, minX: GUEST_BED.nightstandX - 0.35, maxX: GUEST_BED.nightstandX + 0.35, minZ: -4, maxZ: -3.35 }, // bedside table
   { floor: 1, minX: GUEST_BED.chestX - 0.5, maxX: GUEST_BED.chestX + 0.5, minZ: -4, maxZ: -3.4 }, // low chest by the partition
@@ -373,12 +375,12 @@ export const INTERIOR_SLOTS: InteriorSlot[] = [
  */
 export function interiorWalkable(floor: Floor, x: number, z: number, expanded = false) {
   const { minX, maxX, minZ, maxZ, loftEdgeZ, wallThickness, wing } = INTERIOR;
-  const pad = 0.15;
+  const pad = WALL_PAD;
   const left = expanded ? wing.minX : minX;
   if (x < left + pad || x > maxX - pad || z < minZ + pad) return false;
   if (z > (floor === 0 ? maxZ - pad : loftEdgeZ - pad)) return false;
   if (expanded && floor === 1 && x > minX - wallThickness - pad && x < minX + pad) {
-    if (z < wing.loftDoor.z0 || z > wing.loftDoor.z1) return false;
+    if (z < wing.loftDoor.z0 + pad || z > wing.loftDoor.z1 - pad) return false;
   }
   const blocks = [...FURNITURE_BLOCKS, ...(expanded ? UPGRADED_BLOCKS : OPEN_PLAN_BLOCKS)];
   return !blocks.some((b) => b.floor === floor && x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ);

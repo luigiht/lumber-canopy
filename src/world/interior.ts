@@ -352,20 +352,20 @@ export class Interior {
     // corridor's end; its loft window is walled up, as it would look from one bedroom into the other.
     // While cut away for the camera (or the player is in the wing, behind it), a half-wall stays.
     const partLen = Math.round((loftEdgeZ - minZ) * T);
-    const partH = Math.round((wallHeight - l + V * 4) * T);
+    const partH = Math.round((wallHeight - l) * T);
     const guestDoor = {
       from: Math.round((loftEdgeZ - WING.loftDoor.z1) * T),
       to: Math.round((loftEdgeZ - WING.loftDoor.z0) * T),
-      bottom: 4,
-      top: 4 + Math.round(WING.doorHeight * T),
+      bottom: 0,
+      top: Math.round(WING.doorHeight * T),
       door: true,
     };
     const old = this.leftWall.mesh as THREE.Mesh;
     old.geometry.dispose();
     old.geometry = meshModel(wall(partLen, partH, [guestDoor]), undefined, (c) => (GLASS_COLORS.includes(c) ? Surf.Glass : -1));
-    old.position.set(minX - WT / 2, l - 4 * V, (minZ + loftEdgeZ) / 2);
+    old.position.set(minX - WT / 2, l, (minZ + loftEdgeZ) / 2);
     this.leftWall.partition = true;
-    this.leftWall.stub = this.add(wall(partLen, 4 + 26, [guestDoor]), minX - WT / 2, l - 4 * V, (minZ + loftEdgeZ) / 2, Math.PI / 2);
+    this.leftWall.stub = this.add(wall(partLen, 26, [guestDoor]), minX - WT / 2, l, (minZ + loftEdgeZ) / 2, Math.PI / 2);
     this.leftWall.stub.castShadow = false;
     this.leftWall.stub.visible = false;
 
@@ -383,10 +383,13 @@ export class Interior {
     const loft = this.add(loftFloor(ww, Math.round((loftEdgeZ - minZ) * T)), wx, l - 4 * V, (minZ + loftEdgeZ) / 2);
     loft.userData.floor = 1;
     this.pickables.push(loft as THREE.Mesh);
+    const loftSeam = this.add(loftFloor(Math.round(WT * T), partLen), minX - WT / 2, l - 4 * V, (minZ + loftEdgeZ) / 2);
+    loftSeam.userData.floor = 1;
+    this.pickables.push(loftSeam);
     // The guest bedroom gets a wall along the loft's edge rather than a railing, for some privacy from
     // the living room below. Like the corridor wall, it drops to a half-wall while cut away for the camera.
-    const edgeWall = this.addWall(wall(ww, Math.round((wallHeight - l + V * 4) * T), []), wx, loftEdgeZ - WT / 2, 0, 0, 1, l - 4 * V);
-    edgeWall.stub = this.add(wall(ww, 4 + 26, []), wx, l - 4 * V, loftEdgeZ - WT / 2);
+    const edgeWall = this.addWall(wall(ww, Math.round((wallHeight - l) * T), []), wx, loftEdgeZ - WT / 2, 0, 0, 1, l);
+    edgeWall.stub = this.add(wall(ww, 26, []), wx, l, loftEdgeZ - WT / 2);
     edgeWall.stub.castShadow = false;
     edgeWall.stub.visible = false;
 
@@ -453,18 +456,18 @@ export class Interior {
     // bedroom's door near the stairs. It stands on the loft floor, up to the top of the outer walls.
     const C = WING.corridor;
     const wallLen = Math.round((maxX - minX) * T);
-    const wallH = Math.round((wallHeight - l + V * 4) * T);
+    const wallH = Math.round((wallHeight - l) * T);
     const bedroomDoor = {
       from: Math.round((C.door.x0 - minX) * T),
       to: Math.round((C.door.x1 - minX) * T),
-      bottom: 4,
-      top: 4 + Math.round(WING.doorHeight * T),
+      bottom: 0,
+      top: Math.round(WING.doorHeight * T),
       door: true,
     };
-    const corridor = this.addWall(wall(wallLen, wallH, [bedroomDoor]), (minX + maxX) / 2, C.z, 0, 0, 1, l - 4 * V);
+    const corridor = this.addWall(wall(wallLen, wallH, [bedroomDoor]), (minX + maxX) / 2, C.z, 0, 0, 1, l);
     // The stub is a half-wall, tall enough to stand out behind the railing (the doorway a notch in it)
     // while the bedroom stays in view over it.
-    corridor.stub = this.add(wall(wallLen, 4 + 26, [bedroomDoor]), (minX + maxX) / 2, l - 4 * V, C.z);
+    corridor.stub = this.add(wall(wallLen, 26, [bedroomDoor]), (minX + maxX) / 2, l, C.z);
     corridor.stub.castShadow = false;
     corridor.stub.visible = false;
     this.add(armchair(), READING_CHAIR.corridor.x, l, READING_CHAIR.corridor.z, Math.PI);

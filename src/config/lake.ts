@@ -61,6 +61,8 @@ export const TRIP = {
   arriveSeconds: 4.5,
   /** Where the canoe enters the lake area, upstream on its river. */
   lakeEntryZ: -19,
+  /** Follow the river this far before turning across open water to the market jetty. */
+  lakeDockApproachZ: -3,
   /** How far down the valley's river it drifts before the fade. */
   valleyExitZ: 19,
 };

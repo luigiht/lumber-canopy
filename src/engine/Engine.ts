@@ -1328,7 +1328,7 @@ export class Engine {
     if (to === 'lake') {
       const t = this.lake!.terrain;
       const pts: [number, number][] = [];
-      for (let z = TRIP.lakeEntryZ; z <= RIVER_MOUTH.z + 1.5; z += 1) pts.push([t.streamXAt(z), z]);
+      for (let z = TRIP.lakeEntryZ; z <= TRIP.lakeDockApproachZ; z += 1) pts.push([t.streamXAt(z), z]);
       pts.push(berthOf(LAKE_JETTIES[0]));
       return route(pts, TRIP.arriveSeconds + 2.5);
     }
