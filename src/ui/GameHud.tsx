@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useGame } from '@/game/store';
 import { MATERIALS, MATERIAL_IDS, parsePlantItem } from '@/game/items';
 import { TOOLS, TOOL_IDS } from '@/game/tools';
+import { WILDLIFE_DEFS } from '@/config/wildlife';
 import { DECOR_SLOTS, STATIONS } from '@/config/stations';
 import { SPECIES, potStage } from '@/game/plants';
 import { isFriend, otterDisplayName } from '@/game/otter';
@@ -222,6 +223,7 @@ export function WorldMarkers() {
   const otterBusy = useGame((s) => s.otterBusy);
   const otterName = useGame((s) => s.otter.name);
   const birdHere = useGame((s) => s.birdHere && !s.birdBusy);
+  const visitor = useGame((s) => (s.wildlifeBusy ? null : s.wildlifeHere));
   const wingOpen = useGame((s) => s.cabinUpgrade.done);
   const shown = STATIONS.filter((s) => {
     // The wing's plant spots are there once the cabin upgrade is done.
@@ -240,7 +242,14 @@ export function WorldMarkers() {
     let raf = 0;
     const tick = () => {
       for (const [id, el] of refs.current) {
-        const p = id === 'otter' ? engine.otterAnchor() : id === 'bird' ? engine.birdAnchor() : engine.stationAnchor(id);
+        const p =
+          id === 'otter'
+            ? engine.otterAnchor()
+            : id === 'bird'
+              ? engine.birdAnchor()
+              : id === 'wildlife'
+                ? engine.wildlifeAnchor()
+                : engine.stationAnchor(id);
         el.style.visibility = p ? 'visible' : 'hidden';
         if (p) el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
       }
@@ -324,6 +333,24 @@ export function WorldMarkers() {
             <ItemIcon icon="bird" />
           </span>
           <span className={ui.markerName}>{t('Feed the bird')}</span>
+        </button>
+      )}
+      {!inside && visitor && (
+        <button
+          ref={(el) => {
+            if (el) refs.current.set('wildlife', el);
+            else refs.current.delete('wildlife');
+          }}
+          className={`${hud.worldButton} ${ui.marker}`}
+          style={{ animation: 'none' }}
+          title={t('{name}: feed it a seed', { name: t(WILDLIFE_DEFS[visitor].name) })}
+          aria-label={t('{name}: feed it a seed', { name: t(WILDLIFE_DEFS[visitor].name) })}
+          onClick={() => engine?.goToWildlife()}
+        >
+          <span className={ui.icon} aria-hidden="true">
+            <ItemIcon icon={WILDLIFE_DEFS[visitor].icon} />
+          </span>
+          <span className={ui.markerName}>{t(WILDLIFE_DEFS[visitor].feedLabel)}</span>
         </button>
       )}
     </div>

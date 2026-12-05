@@ -29,6 +29,8 @@ import { Interior } from '@/world/interior';
 import { Otter } from '@/world/otter';
 import { Bird } from '@/world/bird';
 import { BIRD_PERCHES } from '@/config/birds';
+import { Wildlife, type WildPlace } from '@/world/wildlife';
+import { WILDLIFE_DEFS, WILDLIFE_IDS, type WildlifeId } from '@/config/wildlife';
 import { INTERIOR, INTERIOR_SPOTS, type Floor } from '@/config/interior';
 import { CABIN } from '@/config/cabin';
 import { ARRIVAL, GATE_X, GROUND_LANTERNS, TAXI_LANE, stationById } from '@/config/stations';
@@ -122,6 +124,7 @@ export class Engine {
   private gate = false;
   readonly otter: Otter;
   readonly bird: Bird;
+  readonly wildlife: Wildlife;
   /** Everything outdoors; hidden while inside the cabin. */
   private readonly outside = new THREE.Group();
   /**
@@ -250,6 +253,8 @@ export class Engine {
       BIRD_PERCHES.map((p) => ({ x: p.x, y: this.nav.heightAt(p.x, p.z) + p.lift, z: p.z })),
     );
     this.settled.add(this.bird.group);
+    this.wildlife = this.createWildlife(voxelMaterial);
+    this.settled.add(this.wildlife.group);
     this.settled.add(this.stations.group);
     const [sx, sz] = this.nav.snap(ARRIVAL.spawn.x, ARRIVAL.spawn.z);
     this.character = new Character(this.nav, sx, sz, voxelMaterial);
@@ -334,6 +339,7 @@ export class Engine {
     // Indoors the otter waits on the porch; its own state machine handles walking there.
     this.otter.update(dt, this.time, this.inside ? { x: CABIN_DOOR_SPOT[0], z: CABIN_DOOR_SPOT[1] } : this.character);
     this.bird.update(dt, this.time);
+    this.wildlife.update(dt, this.time);
     this.updateFishingLine();
     this.marker.update(dt, !this.character.walking);
     if (this.inside) {
@@ -688,6 +694,15 @@ export class Engine {
       }
       return;
     }
+    if (id === 'wildlife') {
+      this.pending = null;
+      const v = this.wildlife.waiting;
+      if (v && Math.hypot(this.character.x - v.group.position.x, this.character.z - v.group.position.z) < 2.8) {
+        this.character.face(v.group.position.x, v.group.position.z);
+        this.events.onArrive?.('wildlife');
+      }
+      return;
+    }
     if (id === 'otter') {
       this.pending = null;
       const o = this.otter;
@@ -925,6 +940,75 @@ export class Engine {
     return this.toScreen(b.x, b.y + 0.6, b.z);
   }
 
+  // ---- Seasonal wildlife ----------------------------------------------------------------------
+
+  /**
+   * Resolves each visitor's spots from config: on the stream (across from its centre line, with the
+   * player's spot on the bank) or on land. Spots the player can't walk up to from the cabin are dropped.
+   */
+  private createWildlife(material: THREE.Material) {
+    const { stream } = WORLD;
+    const start = this.nav.snap(CABIN_DOOR_SPOT[0], CABIN_DOOR_SPOT[1]);
+    const places = {} as Record<WildlifeId, WildPlace[]>;
+    for (const id of WILDLIFE_IDS) {
+      places[id] = WILDLIFE_DEFS[id].spots.flatMap((s): WildPlace[] => {
+        let place: WildPlace;
+        if (s.on === 'stream') {
+          const cx = this.terrain.streamXAt(s.z);
+          const x = cx + s.offset;
+          const y = id === 'ducks' ? this.terrain.waterHeightAt(x, s.z) : this.terrain.heightAt(x, s.z);
+          const stand = this.nav.snap(cx + s.bank * (stream.halfWidth + 0.55), s.z);
+          // Side-on to the default camera, so their outlines read: ducks face left; the heron either way.
+          const yaw = id === 'ducks' || Math.random() < 0.5 ? -Math.PI / 4 : (Math.PI * 3) / 4;
+          place = { x, y, z: s.z, stand, yaw };
+        } else {
+          const stand = this.nav.snap(s.stand[0], s.stand[1]);
+          place = { x: s.x, y: this.terrain.heightAt(s.x, s.z), z: s.z, stand, from: s.from, yaw: Math.atan2(stand[0] - s.x, stand[1] - s.z) };
+        }
+        return this.nav.findPath(start, place.stand) ? [place] : [];
+      });
+    }
+    return new Wildlife(material, this.terrain, places);
+  }
+
+  wildlifeArrive(id: WildlifeId) {
+    return this.wildlife.arrive(id);
+  }
+
+  wildlifeLeave() {
+    this.wildlife.leave();
+  }
+
+  /** The visitor eats the seed; `onFed` fires when it's done, then it leaves on its own. */
+  wildlifeFeed(onFed: () => void) {
+    return this.wildlife.feed(onFed);
+  }
+
+  /** Walks the player over to the waiting visitor; `onArrive('wildlife')` fires there. */
+  goToWildlife() {
+    const v = this.wildlife.waiting;
+    if (this.inputLocked || this.inside || !v?.place) return false;
+    this.stopTask();
+    const { x, z } = v.group.position;
+    if (Math.hypot(this.character.x - x, this.character.z - z) < 2.2) {
+      this.pending = 'wildlife';
+      return true;
+    }
+    const [sx, sz] = v.place.stand;
+    if (this.blockedByGate(sx) || !this.walkPath([sx, sz])) return false;
+    this.pending = 'wildlife';
+    this.notHeading();
+    return true;
+  }
+
+  /** Where the visitor's marker floats, or null while none is waiting. */
+  wildlifeAnchor() {
+    const v = this.wildlife.waiting;
+    if (this.inside || !v) return null;
+    const p = v.group.position;
+    return this.toScreen(p.x, p.y + v.markerHeight, p.z);
+  }
+
   playerAnchor() {
     const c = this.character;
     return c.group.visible ? this.toScreen(c.x, c.group.position.y + 1.75, c.z) : null;
@@ -957,7 +1041,7 @@ export class Engine {
     this.raycaster.setFromCamera(ndc, this.iso.camera);
     if (this.inside) return this.onTapInside();
     const hit = this.raycaster.intersectObjects(
-      [...this.bird.pickables, ...this.otter.pickables, ...this.stations.pickables, ...this.greenhouse.pickables, ...this.pickables],
+      [...this.bird.pickables, ...this.wildlife.pickables, ...this.otter.pickables, ...this.stations.pickables, ...this.greenhouse.pickables, ...this.pickables],
       true,
     ).find((h) => h.object.visible);
     if (!hit) return;
@@ -970,6 +1054,10 @@ export class Engine {
     }
     if (hit.object.userData.bird) {
       if (this.goToBird()) this.events.onWalk?.();
+      return;
+    }
+    if (hit.object.userData.wildlife) {
+      if (this.goToWildlife()) this.events.onWalk?.();
       return;
     }
     if (hit.object.userData.otter) {

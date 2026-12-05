@@ -4,14 +4,15 @@ import { CABIN } from '@/config/cabin';
 import { BASE_DECOR_COUNT, DECOR_SLOTS, TABLE_SLOTS, activeSlotIndices, slotPlace, stationById } from '@/config/stations';
 import { CABIN_UPGRADE, CABIN_UPGRADE_HOURS } from '@/config/cabinUpgrade';
 import { formatCost, itemDef, parsePlantItem, type Cost, type ItemId } from './items';
-import { rollBirdGift, rollCatch, rollOtterFind, rollTreeSeed } from './loot';
+import { rollBirdGift, rollCatch, rollOtterFind, rollTreeSeed, rollWildlifeGift } from './loot';
 import { BIRDS } from '@/config/birds';
+import { WILDLIFE, WILDLIFE_BY_SEASON, WILDLIFE_DEFS, type WildlifeId } from '@/config/wildlife';
 import { FIELD, fieldBeds } from '@/config/field';
 import { GREENHOUSE, GREENHOUSE_CAPACITY } from '@/config/greenhouse';
 import { FRIEND_FEEDS, OTTER_DEFAULT_NAME, OTTER_LEVELS, checkOtterName, isBestFriend, isFriend, otterLevel } from './otter';
 import { SEED_FACTOR, SPECIES, potStage, seedPrice, type Bed, type Pot, type SpeciesId } from './plants';
 import { ROCK_MAX, ROCK_REFILL_HOURS, TREE_REGROW_HOURS, type NodeState } from './save';
-import { daylight, growthRate } from '@/config/seasons';
+import { daylight, growthRate, seasonOf } from '@/config/seasons';
 import { MAX_TOOL_LEVEL, TOOLS, TOOL_STATS, levelIndex, type ToolId } from './tools';
 import { requestSave } from './session';
 import { MAX_COMPOST_LEVEL, compostStats, COMPOST_LEVELS } from '@/config/compost';
@@ -162,6 +163,10 @@ export function interact(stationId: string) {
   }
   if (stationId === 'bird') {
     if (get().birdHere) openPanel('bird');
+    return;
+  }
+  if (stationId === 'wildlife') {
+    if (get().wildlifeHere && !get().wildlifeBusy) openPanel('wildlife');
     return;
   }
   const def = stationById(stationId);
@@ -317,6 +322,7 @@ export function tickWorld(elapsed: number) {
   if (s.rocks.some(due)) set({ rocks: s.rocks.map((n) => (due(n) ? { left: ROCK_MAX, refillAt: 0 } : n)) });
   if (due(s.compost)) set({ compost: { left: compostStats(s.compostLevel).max, refillAt: 0 } });
   tickBird(elapsed);
+  tickWildlife(elapsed);
   maybeCelebrateOtter();
   journalGrown();
   if (s.screen === 'playing' && greenhouseUnlocked() && !s.greenhouse.seen)
@@ -392,6 +398,98 @@ function onBirdGift() {
   );
   const now = get();
   set({ birdBusy: false, birdHere: false, bird: { nextAt: now.elapsed + randIn(BIRDS.afterFed), leaveAt: 0 } });
+  requestSave(2000);
+}
+
+// ---- Seasonal wildlife ------------------------------------------------------------------------
+
+/** The game is in a state where a visitor can come: playing, arrived, past the tutorial, outdoors and awake. */
+function wildlifeCanCome() {
+  const s = get();
+  return s.screen === 'playing' && s.arrived && s.tutorial.done && !s.inside && !s.sleep && !s.wildlifeHere && !s.wildlifeBusy;
+}
+
+/**
+ * Brings the season's visitor when one is due (in its hours, in daylight, with the player outdoors),
+ * and sends it off once it's waited long enough. A visit cut short by a reload carries on with the
+ * same animal, even if the season has turned since.
+ */
+function tickWildlife(elapsed: number) {
+  const s = get();
+  const engine = s.engine;
+  if (!engine) return;
+  if (s.wildlifeHere) {
+    if (!s.wildlifeBusy && elapsed >= s.wildlife.leaveAt) {
+      engine.wildlifeLeave();
+      set({
+        wildlifeHere: null,
+        wildlife: { nextAt: elapsed + randIn(WILDLIFE.afterMissed), leaveAt: 0, id: null },
+        panel: s.panel === 'wildlife' ? null : s.panel,
+      });
+    }
+    return;
+  }
+  if (!wildlifeCanCome()) return;
+  const visiting = s.wildlife.id !== null && s.wildlife.leaveAt > elapsed;
+  if (visiting) {
+    bringWildlife(s.wildlife.id!, s.wildlife.leaveAt, false);
+    return;
+  }
+  if (elapsed < s.wildlife.nextAt) return;
+  const id = WILDLIFE_BY_SEASON[seasonOf(s.day)];
+  const [from, to] = WILDLIFE_DEFS[id].hours;
+  const sun = daylight(s.day, s.hour);
+  if (s.hour < Math.max(from, sun.sunrise + 0.5) || s.hour >= Math.min(to, sun.sunset - 0.5)) return;
+  bringWildlife(id, elapsed + WILDLIFE.stayHours, true);
+}
+
+function bringWildlife(id: WildlifeId, leaveAt: number, announce: boolean) {
+  if (!get().engine?.wildlifeArrive(id)) return;
+  set({ wildlifeHere: id, wildlife: { nextAt: get().wildlife.nextAt, leaveAt, id } });
+  if (announce) {
+    toast(t(WILDLIFE_DEFS[id].arrive));
+    requestSave(2000);
+  }
+}
+
+/** Development only: brings this season's visitor now, whatever the hour. */
+export function debugCallWildlife() {
+  if (!wildlifeCanCome()) return;
+  const s = get();
+  bringWildlife(WILDLIFE_BY_SEASON[seasonOf(s.day)], s.elapsed + WILDLIFE.stayHours, true);
+}
+
+/** How much the last seed fed raises the chance of a rare gift. */
+let wildlifeBoost = 0;
+
+/** Feeds the waiting visitor a seed: it eats, leaves a small gift, and goes (rarer seeds tempt rarer gifts). */
+export function feedWildlife(seedId: ItemId) {
+  const s = get();
+  const engine = s.engine;
+  const id = s.wildlifeHere;
+  if (!engine || !id || s.wildlifeBusy) return;
+  const plant = parsePlantItem(seedId);
+  if (plant?.kind !== 'seed' || !spend({ [seedId]: 1 })) return;
+  wildlifeBoost = Math.min(1, SPECIES[plant.species].price / 30);
+  if (!engine.wildlifeFeed(onWildlifeFed)) {
+    give({ [seedId]: 1 });
+    return;
+  }
+  set({ wildlifeBusy: true, panel: null });
+  toast(t(WILDLIFE_DEFS[id].takes));
+  requestSave();
+}
+
+/** The visitor has eaten: its gift, its journal page, and the next one takes a while. */
+function onWildlifeFed() {
+  const id = get().wildlifeHere;
+  if (!id) return;
+  const c = rollWildlifeGift(id, wildlifeBoost);
+  give({ [c.item]: c.amount });
+  toast(t(WILDLIFE_DEFS[id].gift, { n: c.amount, name: itemDef(c.item).name }), c.rarity === 'rare' ? 'rare' : 'good');
+  const now = get();
+  set({ wildlifeBusy: false, wildlifeHere: null, wildlife: { nextAt: now.elapsed + randIn(WILDLIFE.afterFed), leaveAt: 0, id: null } });
+  journalDiscover('wildlife', id);
   requestSave(2000);
 }
 

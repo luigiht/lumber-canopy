@@ -26,6 +26,7 @@ import { OTTER_LEVELS, isBestFriend, otterDisplayName, otterLevel } from '@/game
 import { SPECIES, type SpeciesId } from '@/game/plants';
 import { itemDef, type ItemId } from '@/game/items';
 import { SEASONS, SEASON_IDS, WEATHER, type WeatherKind } from '@/config/seasons';
+import { WILDLIFE_BY_SEASON, WILDLIFE_DEFS, type WildlifeId } from '@/config/wildlife';
 import { CloseIcon, Dialog } from '../Dialog';
 import { ItemIcon } from '../ItemIcon';
 import hud from '../hud.module.css';
@@ -38,14 +39,15 @@ const TAB_COLOR: Record<Tab, string> = {
   plants: '#5f8a3f',
   gifts: '#b8432a',
   finds: '#3f6a7a',
+  wildlife: '#7a6a3a',
   weather: '#5b6f9e',
   otter: '#a8743f',
 };
-const CHAPTER_ICON: Record<Chapter, string> = { plants: 'potted', gifts: 'bird', finds: 'otter', weather: 'cloud' };
+const CHAPTER_ICON: Record<Chapter, string> = { plants: 'potted', gifts: 'bird', finds: 'otter', wildlife: 'fox', weather: 'cloud' };
 
 /**
  * The naturalist's journal, drawn as an open book: index tabs for each chapter (plants grown, bird
- * gifts, otter finds, weather seen) and the otter's own; the left page lists the chapter's entries,
+ * gifts, otter finds, animals fed, weather seen) and the otter's own; the left page lists the chapter's entries,
  * the right page shows the open one. Entries unlock as they're discovered.
  */
 export function JournalPanel() {
@@ -240,7 +242,9 @@ function EntryPage({
               <h3 className={book.heading}>{pageName(chapter, entry)}</h3>
               <span className={book.date}>
                 {dateLabel(journal[chapter][entry])
-                  ? t('First found: {date}', { date: dateLabel(journal[chapter][entry])! })
+                  ? chapter === 'wildlife'
+                    ? t('First fed: {date}', { date: dateLabel(journal[chapter][entry])! })
+                    : t('First found: {date}', { date: dateLabel(journal[chapter][entry])! })
                   : t('Found before you started this journal.')}
               </span>
             </span>
@@ -304,6 +308,17 @@ function EntryText({ chapter, entry, journal, otterName }: { chapter: Chapter; e
       <>
         <p className={book.ink}>{t(WEATHER[w].note)}</p>
         <p className={book.inkSoft}>{t('Seen in: {seasons}', { seasons: seasons.join(', ') })}</p>
+      </>
+    );
+  }
+  if (chapter === 'wildlife') {
+    const def = WILDLIFE_DEFS[entry as WildlifeId];
+    const season = SEASON_IDS.find((s) => WILDLIFE_BY_SEASON[s] === entry) ?? 'Spring';
+    return (
+      <>
+        <p className={book.ink}>{t(def.blurb)}</p>
+        <p className={book.inkSoft}>{t('Visits in {season}, {place}.', { season: t(season).toLowerCase(), place: t(def.place) })}</p>
+        <p className={book.inkSoft}>{t(def.gifts)}</p>
       </>
     );
   }

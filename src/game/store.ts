@@ -3,7 +3,8 @@ import type { Engine } from '@/engine/Engine';
 import type { Account } from '@/services/account';
 import type { SpeciesId, Pot } from './plants';
 import type { ToolId } from './tools';
-import { newGameState, type BirdSave, type CabinUpgradeSave, type FieldSave, type GreenhouseSave, type GrowthClocks, type NodeState, type Stats, type SaveState } from './save';
+import { newGameState, type BirdSave, type CabinUpgradeSave, type FieldSave, type GreenhouseSave, type GrowthClocks, type NodeState, type Stats, type SaveState, type WildlifeSave } from './save';
+import type { WildlifeId } from '@/config/wildlife';
 import type { WeatherKind } from '@/config/seasons';
 import type { OtterSave } from './otter';
 import type { JournalSave } from './journal';
@@ -52,6 +53,7 @@ export type Panel =
   | 'bed'
   | 'field'
   | 'greenhouse'
+  | 'wildlife'
   | null;
 
 export interface Toast {
@@ -92,6 +94,7 @@ export interface Progress {
   stats: Stats;
   otter: OtterSave;
   bird: BirdSave;
+  wildlife: WildlifeSave;
   journal: JournalSave;
 }
 
@@ -148,6 +151,10 @@ interface GameState extends Progress {
   birdHere: boolean;
   /** The bird has been fed and is off fetching a gift. */
   birdBusy: boolean;
+  /** The seasonal visitor waiting to be fed, if any. */
+  wildlifeHere: WildlifeId | null;
+  /** The visitor has been fed and is eating (its gift is on the way). */
+  wildlifeBusy: boolean;
   /** Sleeping: fading to black, or waking up (fading back in). */
   sleep: 'falling' | 'waking' | null;
   toasts: Toast[];
@@ -165,9 +172,9 @@ export const SPEEDS = [
 ] as const;
 
 export function progressOf(save: SaveState): Progress {
-  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, journal } =
+  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, wildlife, journal } =
     save;
-  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, journal };
+  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, wildlife, journal };
 }
 
 /** A build before the engine's first report. */
@@ -216,6 +223,8 @@ export const useGame = create<GameState>(() => ({
   nameReturn: 'otter',
   birdHere: false,
   birdBusy: false,
+  wildlifeHere: null,
+  wildlifeBusy: false,
   sleep: null,
   toasts: [],
   fishing: null,

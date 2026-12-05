@@ -18,6 +18,7 @@ import { OtterPanel } from './panels/OtterPanel';
 import { OtterNamePanel } from './panels/OtterNamePanel';
 import { JournalPanel } from './panels/JournalPanel';
 import { BirdPanel } from './panels/BirdPanel';
+import { WildlifePanel } from './panels/WildlifePanel';
 import { BedPanel, SleepOverlay } from './panels/BedPanel';
 import { FieldPanel } from './panels/FieldPanel';
 import { Onboarding } from './onboarding/Onboarding';
@@ -84,6 +85,8 @@ function Panels() {
       return <JournalPanel />;
     case 'bird':
       return <BirdPanel />;
+    case 'wildlife':
+      return <WildlifePanel />;
     case 'bed':
       return <BedPanel />;
     case 'field':

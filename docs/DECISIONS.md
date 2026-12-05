@@ -197,6 +197,24 @@ The character carries a hammer, rod or pickaxe; the original axe was removed.
 
 **Known trade-off:** seeds are scarce, so after befriending, feeding slows down. A common "seed mix" item is the planned fix if it feels too slow.
 
+### Seasonal wildlife: fed with seeds, one visitor at a time
+
+**Decision:**
+
+- **Who:** one kind of animal per season: ducks (spring), a grey heron (summer), a red fox (autumn) and a roe deer (winter), at most one about at a time, alongside the birds.
+- **Food:** any seed, as for the birds and the otter. No watching or photographing: feeding is the only interaction.
+- **Gifts:** existing materials, each with a reason to be where that animal is (driftwood at the bank, glass from the shallows, a fox's cache, browsed twigs). No new items, and nothing is taken from the animals, in line with "Nothing is harvested by force".
+- **Journal:** a counted **Wildlife** chapter with one page per animal, dated the first time it's fed.
+- **Saved visit:** the visit stores which animal it is, so a reload or a change of season mid-visit keeps the same animal until it leaves.
+
+**Why:** the user's choices when the feature was planned (any seed, a small gift, fed only, one entry per animal).
+
+**Implication:**
+
+- A journal finished before this chapter loses its Naturalist stamp until the four animals are fed. Its curio cabinet stays, because that follows the saved `'all'` reward, not the page count.
+- Seeds now feed five kinds of visitor, which sharpens the otter's known trade-off: the "seed mix" item is still the planned fix.
+- A new visitor needs an entry in `WILDLIFE_DEFS` (`src/config/wildlife.ts`), a gift table in `src/game/loot.ts`, a rig in `src/world/wildlife.ts`, a model, a pixel icon and translations.
+
 ## Platform and repo
 
 ### SEO and GEO text in one place

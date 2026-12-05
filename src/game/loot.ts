@@ -4,6 +4,7 @@ import { BIRD_ONLY, SPECIES_IDS } from './plants';
 /** Species the river and the otter can turn up (the birds keep a few to themselves). */
 const WILD = SPECIES_IDS.filter((s) => !BIRD_ONLY.includes(s));
 import { TOOL_STATS, levelIndex } from './tools';
+import type { WildlifeId } from '@/config/wildlife';
 
 /**
  * What the river brings down to the bridge. Only non-living debris: wood, scrap and the odd bottle
@@ -126,4 +127,22 @@ export function rollBirdGift(rareBoost = 0, rnd: () => number = Math.random): Ca
 
 export function rollOtterFind(level: { rare: number; extra: number }, rnd: () => number = Math.random): Catch {
   return rollLoot({ rare: level.rare, extra: level.extra, rareTable: OTTER_RARE }, rnd);
+}
+
+/**
+ * What a fed visitor leaves: existing materials, each with a reason to be where that animal is (no
+ * animal is ever harmed for them). Seeds and cuttings are of the kinds that grow wild in the valley.
+ */
+const WILDLIFE_GIFTS: Record<WildlifeId, { common: [ItemId, number][]; rare: [ItemId, number][] }> = {
+  ducks: { common: [['driftwood', 3], ['rope', 2]], rare: WILD.map((s): [ItemId, number] => [`seed:${s}`, 1]) },
+  heron: { common: [['glass', 3], ['metal', 2]], rare: [['copper', 1]] },
+  fox: { common: [['nails', 3], ['metal', 2]], rare: WILD.map((s): [ItemId, number] => [`seed:${s}`, 1]) },
+  deer: { common: [['scrapWood', 1]], rare: WILD.map((s): [ItemId, number] => [`cutting:${s}`, 1]) },
+};
+
+/** A fed visitor's gift. `rareBoost` (0..1) raises the chance of a rare one, as for the birds. */
+export function rollWildlifeGift(id: WildlifeId, rareBoost = 0, rnd: () => number = Math.random): Catch {
+  const table = WILDLIFE_GIFTS[id];
+  if (rnd() < 0.12 + rareBoost * 0.25) return { item: weighted(table.rare, rnd()), amount: 1, rarity: 'rare' };
+  return { item: weighted(table.common, rnd()), amount: 1 + Math.floor(rnd() * 2), rarity: 'common' };
 }

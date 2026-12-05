@@ -5,6 +5,7 @@ import { SPECIES_IDS, type Bed, type Pot, type SpeciesId } from './plants';
 import type { ToolId } from './tools';
 import { MAX_COMPOST_LEVEL, compostStats } from '@/config/compost';
 import { CABIN_UPGRADE_HOURS } from '@/config/cabinUpgrade';
+import { WILDLIFE, WILDLIFE_IDS, type WildlifeId } from '@/config/wildlife';
 import type { WeatherSave } from '@/engine/Weather';
 import { OTTER_DEFAULT_NAME, validOtterName, type OtterSave } from './otter';
 import { newJournal, normalizeJournal, type JournalSave } from './journal';
@@ -41,6 +42,16 @@ export interface BirdSave {
 
 /** The first bird of a new game comes this many in-game hours in. */
 export const FIRST_BIRD_HOURS = 4;
+
+/**
+ * Seasonal wildlife: when (elapsed in-game hours) the next visitor comes, when the current one leaves
+ * (0 = none here), and which animal it is, so a visit carries on after a reload or a change of season.
+ */
+export interface WildlifeSave {
+  nextAt: number;
+  leaveAt: number;
+  id: WildlifeId | null;
+}
 
 /** The garden field: how far it's built (0 = an empty plot) and what grows in each bed. */
 export interface FieldSave {
@@ -134,6 +145,8 @@ export interface SaveState {
   /** The river otter: seeds fed (friendship comes from this), its name, and whether the best-friend celebration has played (see game/otter.ts). */
   otter: OtterSave;
   bird: BirdSave;
+  /** Seasonal wildlife (older saves have none: the first visitor comes a few hours in). */
+  wildlife: WildlifeSave;
   /** The naturalist's journal: what's been discovered and when (see game/journal.ts). */
   journal: JournalSave;
   savedAt: string;
@@ -172,6 +185,7 @@ export function newGameState(): SaveState {
     stats: { fished: 0, gathered: 0, planted: 0, propagated: 0, sold: 0, harvested: 0 },
     otter: { feeds: 0, name: OTTER_DEFAULT_NAME, celebrated: false },
     bird: { nextAt: FIRST_BIRD_HOURS, leaveAt: 0 },
+    wildlife: { nextAt: WILDLIFE.firstHours, leaveAt: 0, id: null },
     journal: newJournal(),
     savedAt: new Date().toISOString(),
   };
@@ -240,6 +254,7 @@ export function normalizeSave(raw: unknown): SaveState | null {
         : Math.max(0, Number(s.clock?.elapsed) || 0) + FIRST_BIRD_HOURS,
       leaveAt: Math.max(0, Number(s.bird?.leaveAt) || 0),
     },
+    wildlife: normalizeWildlife(s.wildlife, Math.max(0, Number(s.clock?.elapsed) || 0)),
     playSeconds: Math.max(0, Number(s.playSeconds) || 0),
   };
   // Older saves have no journal: start one, filled in with what the save already shows.
@@ -252,6 +267,14 @@ export function normalizeSave(raw: unknown): SaveState | null {
     otterFeeds: out.otter.feeds,
   });
   return out;
+}
+
+/** Older saves get their first visitor a few hours after they next play. */
+function normalizeWildlife(raw: Partial<WildlifeSave> | undefined, elapsed: number): WildlifeSave {
+  const num = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null);
+  const id = WILDLIFE_IDS.includes(raw?.id as WildlifeId) ? (raw!.id as WildlifeId) : null;
+  const leaveAt = id ? (num(raw?.leaveAt) ?? 0) : 0;
+  return { nextAt: num(raw?.nextAt) ?? elapsed + WILDLIFE.firstHours, leaveAt, id: leaveAt > 0 ? id : null };
 }
 
 /**

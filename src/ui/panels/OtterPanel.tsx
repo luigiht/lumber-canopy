@@ -3,11 +3,11 @@
 import { t } from '@/i18n';
 
 import { useGame } from '@/game/store';
-import { itemDef, parsePlantItem, type ItemId } from '@/game/items';
 import { FRIEND_FEEDS, OTTER_LEVELS, isBestFriend, isFriend, nextLevelAt, otterDisplayName, otterLevel } from '@/game/otter';
 import { feedOtter, openOtterName } from '@/game/actions';
 import { Dialog } from '../Dialog';
 import { ItemIcon } from '../ItemIcon';
+import { SeedFeedList } from './SeedFeedList';
 import ui from '../ui.module.css';
 
 /** Friendship hearts, the seeds you can feed, and what the otter is up to. */
@@ -16,11 +16,9 @@ export function OtterPanel() {
   const name = useGame((s) => s.otter.name);
   const best = isBestFriend(feeds);
   const busy = useGame((s) => s.otterBusy);
-  const inventory = useGame((s) => s.inventory);
   const friend = isFriend(feeds);
   const level = otterLevel(feeds);
   const next = nextLevelAt(feeds);
-  const seeds = Object.keys(inventory).filter((id) => parsePlantItem(id)?.kind === 'seed' && inventory[id] > 0) as ItemId[];
   const hearts = friend ? OTTER_LEVELS.length : FRIEND_FEEDS;
   const filled = friend ? level : feeds;
 
@@ -49,21 +47,8 @@ export function OtterPanel() {
         <p className={`${ui.p} ${ui.good}`} role="status">
           {t('Diving for treasure…')}
         </p>
-      ) : seeds.length === 0 ? (
-        <p className={ui.p}>{t('You have no seeds. Seeds turn up in bottles while fishing, and {name} finds them too.', { name })}</p>
       ) : (
-        <ul className={ui.list}>
-          {seeds.map((id) => (
-            <li key={id} className={ui.spread}>
-              <span>
-                <ItemIcon icon={itemDef(id).icon} /> {itemDef(id).name} × {inventory[id]}
-              </span>
-              <button className={`${ui.text} ${ui.primary}`} onClick={() => feedOtter(id)}>
-                {t('Feed')}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <SeedFeedList onFeed={feedOtter} empty={t('You have no seeds. Seeds turn up in bottles while fishing, and {name} finds them too.', { name })} />
       )}
       <div className={ui.spread}>
         <span className={ui.note}>{best ? t('You’re best friends: rename them any time.') : t('Become best friends to rename.')}</span>

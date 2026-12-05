@@ -316,6 +316,31 @@ Now and then a robin-like bird lands near the cabin: on a garden-field fence pos
   - 30% are rare, plus up to 30% more the pricier the seed fed. Rare gifts are one of: moth orchid seeds (bird-only), bird of paradise, fiddle-leaf fig, string of pearls, wax plant or monstera seeds, or copper.
   - Otherwise: rope, nails or glass, or 2 peperomia or aloe vera seeds.
 
+## Seasonal wildlife
+
+Each season one kind of animal visits the valley (`src/config/wildlife.ts`, `src/world/wildlife.ts`):
+
+| Season | Visitor | Where | Hours |
+| --- | --- | --- | --- |
+| Spring | A pair of mallard ducks | on the river below the bridge | 7:00–18:00 |
+| Summer | A grey heron | in the shallows, by the falls' pool or downstream | 6:00–19:00 |
+| Autumn | A red fox | at the forest edge on the left | 13:00–19:00 |
+| Winter | A roe deer | at the meadow's edge, left or behind the workbench | 8:00–15:00 |
+
+- **When:** one visitor at a time, separate from the birds. The first comes about 6 in-game hours into a new game (or into an older save). Visitors only come in daylight within their hours, once the tutorial is done, while the player is outdoors. The ducks and heron fly in; the fox and deer walk in from the trees.
+- **Waiting:** a "Feed the ducks/heron/fox/deer" marker floats over it. It waits 4 in-game hours, then leaves; the next comes 14–24 hours later. A visit cut short by a reload carries on with the same animal, even if the season has turned.
+- **Feeding:** any seed. It eats where it is, leaves a small gift, and goes. The next visitor takes 24–40 in-game hours. The first feed of each kind fills its page in the journal's **Wildlife** chapter.
+- **Gifts** (`rollWildlifeGift` in `src/game/loot.ts`): 12% are rare, plus up to 25% more the pricier the seed fed. Otherwise 1–2 of a common find.
+
+| Visitor | Common | Rare |
+| --- | --- | --- |
+| Ducks | driftwood or rope, nudged to the bank | a seed of a wild-growing kind |
+| Heron | glass or metal scraps, stirred up from the shallows | copper |
+| Fox | old nails or metal scraps, dug up from its cache | a seed of a wild-growing kind |
+| Deer | scrap wood (twigs it browsed) | a cutting of a wild-growing kind |
+
+- **Testing:** in development builds, Settings → Debug → Wildlife brings the season's visitor at once, whatever the hour.
+
 ## Accounts and saving
 
 - **New game:** name (1–24 characters), email, and password (at least 8 characters). The form states: "We'll only use your email to save your game."
@@ -332,13 +357,14 @@ Now and then a robin-like bird lands near the cabin: on a garden-field fence pos
 
 ## Naturalist's journal
 
-A book of everything discovered in the valley (`src/game/journal.ts`), opened with the book button left of Plants, or **J**. 49 pages in four chapters, plus the otter's page:
+A book of everything discovered in the valley (`src/game/journal.ts`), opened with the book button left of Plants, or **J**. 53 pages in five chapters, plus the otter's page:
 
 | Chapter | Pages | A page unlocks when |
 | --- | --- | --- |
 | Plants | 17, one per species | a pot or garden bed of it first reaches full size |
 | Bird gifts | 12, one per possible gift | a bird first brings it |
 | Otter finds | 9: driftwood, scrap wood, metal, nails, glass, rope, copper, seeds, cuttings | the otter first brings it; the seeds and cuttings pages list each species it has found |
+| Wildlife | 4: ducks, grey heron, red fox, roe deer | that animal is first fed (the page says when, where and in which season it visits, and what it leaves) |
 | Weather | 11, one per kind | that weather first comes while playing |
 
 - **Pages:** a discovered page shows its icon, the date it was first found ("Autumn · Day 45", counted the same way as the HUD), and a description; a locked one shows "?" and a hint. New pages are marked until opened, and each discovery shows a notification.
@@ -350,10 +376,12 @@ A book of everything discovered in the valley (`src/game/journal.ts`), opened wi
 | Plants | 30 coins, 1 moth orchid seed |
 | Bird gifts | 20 coins, 2 bird of paradise seeds |
 | Otter finds | 15 coins, 2 copper |
+| Wildlife | 25 coins |
 | Weather | 20 coins |
-| All 49 pages | a Naturalist stamp in the journal, and a curio cabinet (pressed leaves, a feather, river stones and a jar of seeds) in the bedroom loft |
+| All 53 pages | a Naturalist stamp in the journal, and a curio cabinet (pressed leaves, a feather, river stones and a jar of seeds) in the bedroom loft |
 
 - **Older saves** start the journal with what they already show: plants on display, in the bag or already grown, and the otter's friendship levels. Those pages carry no date.
+- **Journals finished before the Wildlife chapter** keep their curio cabinet, but the Naturalist stamp waits until the four animals are fed too.
 
 ## HUD and controls
 

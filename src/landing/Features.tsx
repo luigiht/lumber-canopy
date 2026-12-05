@@ -32,7 +32,7 @@ const FEATURES = [
   {
     icon: 'book',
     title: 'A naturalist’s journal',
-    text: '{journalPages} pages to discover across {journalChapters} chapters: every plant you grow, bird gift, otter find and kind of weather, each dated when you first found it.',
+    text: '{journalPages} pages to discover across {journalChapters} chapters: every plant you grow, bird gift, otter find, seasonal animal fed and kind of weather, each dated when you first found it.',
   },
   {
     icon: 'soil',
