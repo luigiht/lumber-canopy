@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { DM_Sans } from 'next/font/google';
+import { Analytics } from '@vercel/analytics/next';
 import { SITE, SITE_URL } from '@/config/site';
 import { UpdateOverlay } from '@/ui/UpdateOverlay';
 import './globals.css';
@@ -65,6 +66,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <UpdateOverlay />
+        <Analytics />
       </body>
     </html>
   );
