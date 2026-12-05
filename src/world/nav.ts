@@ -158,6 +158,21 @@ export class NavGrid {
     );
   }
 
+  /**
+   * Open water for the canoe: the stream (and a lake) at least `margin` in from the banks, at the
+   * water's surface. Jetties are blocked by the caller.
+   */
+  static forWater(terrain: Terrain, margin = 0.45) {
+    const half = terrain.cfg.size / 2;
+    const hw = terrain.cfg.stream.halfWidth;
+    return new NavGrid({
+      size: terrain.cfg.size,
+      heightAt: (x, z) => terrain.waterHeightAt(x, z) - 0.03,
+      walkable: (x, z) =>
+        Math.max(Math.abs(x), Math.abs(z)) <= half - EDGE && terrain.matAt(x, z) === Mat.Bed && terrain.streamDistAt(x, z) < hw - margin,
+    });
+  }
+
   /** Height of the surface the player stands on at (x,z). */
   heightAt(x: number, z: number) {
     return this.surface.heightAt(x, z);

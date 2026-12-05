@@ -1022,6 +1022,81 @@ function plantModel(species: SpeciesId, stage: 1 | 2 | 3, style: PotStyle | null
       }
       break;
     }
+    case 'jade': {
+      // Jade plant: a stout, branching succulent trunk, and clusters of thick, round, glossy leaves
+      // (two voxels deep) at the branch tips, edged red in the sun.
+      const h = Math.round(jit(3 + 7 * s, 0.12));
+      for (let k = 0; k <= h; k++) set(m, C, top + k, C, k < h * 0.7 ? P.bark : P.jadeDark);
+      const branches = stage + 2;
+      for (const a of angles(branches)) {
+        const from = top + Math.round(h * (0.35 + rnd() * 0.5));
+        const end = stem(m, C, from, C, a, Math.round(jit(1 + 2 * s)), jit(1.5 + 3 * s, 0.2), P.bark);
+        // A rosette of fat paired leaves at the tip.
+        for (const b of angles(4 + stage)) {
+          const r = jit(1.2, 0.3);
+          const x = end.x + Math.cos(b) * r;
+          const z = end.z + Math.sin(b) * r;
+          const y = end.y + (rnd() < 0.5 ? 1 : 0);
+          set(m, x, y, z, rnd() < 0.5 ? P.jade : P.jadeLight);
+          set(m, x + Math.cos(b) * 0.9, y, z + Math.sin(b) * 0.9, rnd() < 0.3 ? P.flowerRed : P.jade);
+          set(m, x, y - 1, z, P.jadeDark);
+        }
+        set(m, end.x, end.y + 1, end.z, P.jadeLight);
+      }
+      break;
+    }
+    case 'anthurium': {
+      // Anthurium: long-stalked, heart-shaped dark leaves, and glossy red flowers (a flat heart-shaped
+      // spathe with a pale spike) standing above them on their own stalks.
+      for (const a of angles(stage * 2 + 3)) {
+        const tip = stem(m, C, top, C, a, Math.round(jit(2 + 4 * s)), jit(1 + 1.5 * s), P.leafDark);
+        organicLeaf(m, {
+          x: tip.x,
+          y: tip.y,
+          z: tip.z,
+          angle: a,
+          len: Math.round(jit(2 + 3 * s, 0.15)),
+          width: jit(1.2 + 1.3 * s, 0.15),
+          rise: 0,
+          droop: 2,
+          tones: { edge: P.leafDeep, body: P.leafDark, lit: P.leaf, rib: P.leafLight },
+          hole: (i, j, w) => i === 0 && Math.abs(j) < w && w >= 2, // the notch of the heart
+        }, rnd);
+      }
+      if (stage >= 2)
+        for (const a of angles(stage === 3 ? 3 : 1)) {
+          const top2 = stem(m, C, top, C, a, Math.round(jit(5 + 6 * s)), jit(1.5 + s), P.leafDark);
+          const dx = Math.cos(a);
+          const dz = Math.sin(a);
+          // The spathe: a little red heart, facing out, with a cream spike rising from it.
+          for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [1, 1], [-1, 1], [0, -1]])
+            set(m, top2.x - dz * ox, top2.y + oy, top2.z + dx * ox, ox === 1 && oy === 1 ? P.anthuriumDark : P.anthurium);
+          set(m, top2.x + dx, top2.y + 1, top2.z + dz, P.lilyWhite);
+          set(m, top2.x + dx, top2.y + 2, top2.z + dz, P.flowerYellow);
+        }
+      break;
+    }
+    case 'calamondin': {
+      // Calamondin orange: a little tree, a straight woody trunk under a round head of small dark
+      // leaves, with white blossom and little orange fruit tucked in it.
+      const h = Math.round(jit(4 + 9 * s, 0.1));
+      for (let k = 0; k <= h; k++) set(m, C, top + k, C, P.bark);
+      const r = 1.5 + 3.5 * s;
+      const cy = top + h + r * 0.4;
+      for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++)
+        for (let z = Math.floor(C - r); z <= Math.ceil(C + r); z++)
+          for (let x = Math.floor(C - r); x <= Math.ceil(C + r); x++) {
+            const d = ((x - C) / r) ** 2 + ((y - cy) / (r * 0.85)) ** 2 + ((z - C) / r) ** 2;
+            if (d > 1 + (rnd() - 0.5) * 0.35) continue;
+            if (d < 0.55 && rnd() < 0.6) continue; // hollow-ish, so it reads as leaves, not a ball
+            const lit = x - C + (z - C) > 0;
+            const k = rnd();
+            let col: number = k < 0.12 ? P.leafDeep : lit ? (k < 0.6 ? P.leaf : P.leafLight) : k < 0.6 ? P.leafDark : P.leaf;
+            if (stage >= 2 && d > 0.6 && k > 0.93) col = stage === 3 && k > 0.965 ? P.citrus : P.lilyWhite;
+            set(m, x, y, z, col);
+          }
+      break;
+    }
     case 'orchid': {
       // Moth orchid: a few broad, leathery leaves low over the pot, silvery aerial roots, and arching
       // spikes with a bud, then a row of flat two-tone flowers. Each look has its own flower colours.

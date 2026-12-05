@@ -102,6 +102,13 @@ export const PALETTE = {
   spine: 0xe9e3c9,
   calatheaPink: 0xd98aa0,
   calatheaPurple: 0x5b2f47,
+  // The market's plants: jade, anthurium and calamondin orange.
+  jade: 0x4f8a5a,
+  jadeLight: 0x76ab73,
+  jadeDark: 0x35634a,
+  anthurium: 0xc8283a,
+  anthuriumDark: 0x8f1d2c,
+  citrus: 0xf0902a,
   // Deeper and paler stone, for bevelled rock blocks.
   stoneDeep: 0x55554f,
   stonePale: 0xaeaca4,

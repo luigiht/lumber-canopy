@@ -50,6 +50,9 @@ const MARKER_LIFT: Partial<Record<StationDef['kind'], number>> = {
   field: 0.7,
   greenhouse: 2.7,
   slot: 0.9,
+  jetty: 0.9,
+  berth: 0.9,
+  market: 2.4,
 };
 
 /** Plants in the field are a little smaller than potted ones, to fit their beds. */
@@ -90,7 +93,7 @@ export class Stations {
   ) {
     let rockIndex = 0;
     for (const def of STATIONS) {
-      if (def.area === 'inside') continue; // see Interior
+      if (def.area) continue; // see Interior and LakeArea
       const onRail = def.kind === 'slot' && !!DECOR_SLOTS[def.slot ?? -1]?.porch;
       const y = def.kind === 'door' ? cabinGroundY + PORCH_DECK : onRail ? cabinGroundY + RAIL_Y : nav.heightAt(def.x, def.z);
       this.positions.set(def.id, new THREE.Vector3(def.x, y, onRail ? RAIL_Z : def.z));

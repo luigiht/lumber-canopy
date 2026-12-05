@@ -114,7 +114,7 @@ When the heap is empty, a one-time tip points to the upgrade.
 The four broadleaf trees (every `broadleaf` placement in `src/config/world.ts`) now and then have seeds the wind blew into their branches. Three stand on the cabin side and one east of the river, near the drop-off.
 
 - **Picking** takes 1.8 s with empty hands and gives 1 seed, or 2 (35% chance) (`rollTreeSeed` in `src/game/loot.ts`).
-- **Species odds:** spider plant 4, pothos 4, peperomia 3, Boston fern 2, lavender 2, aloe vera 2, ruby begonia 1.5, snake plant 1, peace lily 1, wax plant 1, painted calathea 0.6, desert cactus 0.6, string of pearls 0.6, monstera 0.5, fiddle-leaf fig 0.4, bird of paradise 0.3. Moth orchid seeds only come from birds.
+- **Species odds:** spider plant 4, pothos 4, peperomia 3, Boston fern 2, lavender 2, aloe vera 2, ruby begonia 1.5, snake plant 1, peace lily 1, wax plant 1, painted calathea 0.6, desert cactus 0.6, string of pearls 0.6, monstera 0.5, fiddle-leaf fig 0.4, bird of paradise 0.3. Moth orchid seeds also come from birds and the market; jade, anthurium and calamondin start at the market.
 - **Regrowth:** a picked tree has seeds again after 10–16 growth-hours (`TREE_REGROW_HOURS` in `src/game/save.ts`): faster in spring, and not at all in winter (see [Seasons and weather](#seasons-and-weather)). Its marker is dimmed until then.
 
 ## The cabin
@@ -191,7 +191,7 @@ Once built, its marker leads in through the door to the aisle between the benche
 
 ## Plants
 
-Seventeen species (`src/game/plants.ts`). Seeds take 1.5× longer than cuttings.
+Twenty species (`src/game/plants.ts`). Seeds take 1.5× longer than cuttings.
 
 | Species | Hours (cutting) | Sells for | Trades for | Cuttings when propagated |
 | --- | --- | --- | --- | --- |
@@ -212,6 +212,9 @@ Seventeen species (`src/game/plants.ts`). Seeds take 1.5× longer than cuttings.
 | String of pearls | 12 | 18 coins | 2 glass, 1 copper | 3 |
 | Fiddle-leaf fig | 15 | 24 coins | 2 copper, 1 nails | 1 |
 | Moth orchid | 18 | 32 coins | 3 copper | 1 |
+| Jade plant | 11 | 16 coins | 1 metal, 4 stones | 3 |
+| Anthurium | 12 | 20 coins | 2 glass, 1 rope | 2 |
+| Calamondin orange | 16 | 28 coins | 2 copper, 1 glass | 1 |
 
 **Every plant looks a little different.** Each species has four looks (`plantVariant` in `src/voxel/models/stations.ts`): its own leaf layout and size, and one of: the usual greens; deeper greens with pink blooms; brighter greens with warm blooms; or cream-variegated leaves with pastel blooms. Moth orchids also come in white, pink, lilac or yellow. A plant's look comes from its pot on the table, its display spot or its bed, so nothing extra is saved.
 
@@ -243,7 +246,7 @@ A rope-fenced patch of bare ground in front of the cabin, with raised beds where
 | --- | --- |
 | Lavender | 4 |
 | Spider plant, pothos, Boston fern, peace lily, desert cactus, ruby begonia, peperomia, aloe vera | 3 |
-| Snake plant, monstera, painted calathea, bird of paradise, wax plant, string of pearls, fiddle-leaf fig | 2 |
+| Snake plant, monstera, painted calathea, bird of paradise, wax plant, string of pearls, fiddle-leaf fig, jade, anthurium, calamondin | 2 |
 | Moth orchid | 1 |
 
 The field marker reads "Seeds ready!" when a bed can be harvested.
@@ -286,7 +289,8 @@ Made once, at the workbench's **Make** tab (`src/config/canoe.ts`), from **12 dr
 
 - **Building:** **Build canoe** pays and closes the panel, and the player hammers at the bench for 10 seconds (7.4 with a level 2 hammer, 5.7 at level 3).
 - **Interrupted:** walking off leaves it half built and already paid for. The card then says so, and **Finish canoe** carries on with no further cost.
-- **Finished:** its card is stamped "Ready", and the canoe takes **slot 4** of the toolbar (key **4**). For now, using it only says that launching it on the river is coming soon: putting it in the water and floating downstream comes later.
+- **Finished:** its card is stamped "Ready", and the canoe takes **slot 4** of the toolbar (key **4**). Use it to reach the valley jetty and travel to the lake; at the lake, use it to board or land at a jetty. While in the canoe, slot 4 is selected and the other tools cannot be selected; the previous tool returns on landing.
+- **At the lake:** paddle between the market and west shore jetties, or into the river mouth to return to the valley. The farmers market sells plants, seeds and supplies and buys some materials; jade, anthurium and calamondin start at its plant stall.
 - **Saved** as `canoe` (`'none'`, `'paid'` or `'built'`). Older saves have no canoe.
 
 ## The otter
@@ -322,7 +326,7 @@ Now and then a robin-like bird lands near the cabin: on a garden-field fence pos
 - **Waiting:** a "Feed the bird" marker floats over it. It waits 3 in-game hours, then flies off; the next comes 12–20 hours later.
 - **Feeding:** any seed. The bird flies off, comes back about 5 seconds later with a gift, then leaves. The next bird takes 20–32 in-game hours.
 - **Gifts** (`rollBirdGift` in `src/game/loot.ts`):
-  - 30% are rare, plus up to 30% more the pricier the seed fed. Rare gifts are one of: moth orchid seeds (bird-only), bird of paradise, fiddle-leaf fig, string of pearls, wax plant or monstera seeds, or copper.
+  - 30% are rare, plus up to 30% more the pricier the seed fed. Rare gifts are one of: moth orchid seeds, bird of paradise, fiddle-leaf fig, string of pearls, wax plant or monstera seeds, or copper.
   - Otherwise: rope, nails or glass, or 2 peperomia or aloe vera seeds.
 
 ## Seasonal wildlife
@@ -370,7 +374,7 @@ A book of everything discovered in the valley (`src/game/journal.ts`), opened wi
 
 | Chapter | Pages | A page unlocks when |
 | --- | --- | --- |
-| Plants | 17, one per species | a pot or garden bed of it first reaches full size |
+| Plants | 20, one per species | a pot or garden bed of it first reaches full size |
 | Bird gifts | 12, one per possible gift | a bird first brings it |
 | Otter finds | 9: driftwood, scrap wood, metal, nails, glass, rope, copper, seeds, cuttings | the otter first brings it; the seeds and cuttings pages list each species it has found |
 | Wildlife | 4: ducks, grey heron, red fox, roe deer | that animal is first fed (the page says when, where and in which season it visits, and what it leaves) |

@@ -30,6 +30,10 @@ import { Otter } from '@/world/otter';
 import { Bird } from '@/world/bird';
 import { BIRD_PERCHES } from '@/config/birds';
 import { Wildlife, type WildPlace } from '@/world/wildlife';
+import { LakeArea, jettyDeck, jettyMesh } from '@/world/lake';
+import { JETTY, LAKE_JETTIES, RIVER_MOUTH, TRIP, VALLEY_JETTY, berthOf } from '@/config/lake';
+import { canoe as canoeModel } from '@/voxel/models/lake';
+import { meshModel } from '@/voxel/greedyMesh';
 import { WILDLIFE_DEFS, WILDLIFE_IDS, type WildlifeId } from '@/config/wildlife';
 import { INTERIOR, INTERIOR_SPOTS, type Floor } from '@/config/interior';
 import { CABIN } from '@/config/cabin';
@@ -63,8 +67,12 @@ export interface EngineEvents {
   onArrivalDone?: () => void;
   /** The weather turned (a new spell began). */
   onWeather?: (kind: WeatherKind) => void;
-  /** The player went inside or outside the cabin, or changed floor. */
-  onArea?: (inside: boolean, floor: Floor) => void;
+  /** The player went inside or outside the cabin, changed floor, or arrived in the valley or at the lake. */
+  onArea?: (inside: boolean, floor: Floor, area: 'valley' | 'lake') => void;
+  /** The canoe trip: the screen should fade out, clear again, or the trip is over. */
+  onTrip?: (phase: 'fade' | 'clear' | 'done', to: 'lake' | 'valley') => void;
+  /** The player got into the canoe at the lake, or out of it (and where it's tied up now). */
+  onRiding?: (on: boolean, jetty: string | null) => void;
   /** A timed task stopped early because the player walked away. */
   onTaskCancel?: () => void;
 }
@@ -81,6 +89,45 @@ interface Task {
 interface Arrival {
   phase: 'in' | 'stop' | 'out';
   t: number;
+}
+
+/**
+ * The canoe trip between the valley and the lake: drift along `leave` (in the area being left) while
+ * the screen fades, swap areas, then float in along `arrive` and step out.
+ */
+interface Trip {
+  to: 'lake' | 'valley';
+  phase: 'leave' | 'arrive';
+  t: number;
+  leave: Route;
+  arrive: Route | null;
+  faded: boolean;
+}
+
+/** A path for the canoe: points along the water, their running lengths, and how long to take. */
+interface Route {
+  pts: [number, number][];
+  len: number[];
+  seconds: number;
+}
+
+function route(pts: [number, number][], seconds: number): Route {
+  const len = [0];
+  for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, len, seconds };
+}
+
+/** Where along a route the canoe is at `u` (0..1 of its length), and which way it points. */
+function along(r: Route, u: number): { x: number; z: number; yaw: number } {
+  const total = r.len[r.len.length - 1] || 1;
+  const d = Math.max(0, Math.min(1, u)) * total;
+  let i = 1;
+  while (i < r.len.length - 1 && r.len[i] < d) i++;
+  const [ax, az] = r.pts[i - 1];
+  const [bx, bz] = r.pts[i];
+  const seg = r.len[i] - r.len[i - 1] || 1;
+  const t = Math.max(0, Math.min(1, (d - r.len[i - 1]) / seg));
+  return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, yaw: Math.atan2(bx - ax, bz - az) };
 }
 
 /** Where the player stands outside the front door (bottom of the porch steps). */
@@ -135,6 +182,15 @@ export class Engine {
   readonly interior: Interior;
   private navOutside!: NavGrid;
   private inside = false;
+  /** At the lake (the valley is hidden), and the lake itself once it's been built. */
+  private atLake = false;
+  private lake: LakeArea | null = null;
+  private trip: Trip | null = null;
+  /** Materials the lake is built with, kept for when it's first needed. */
+  private readonly lakeMaterials: ConstructorParameters<typeof LakeArea>[0];
+  /** The canoe tied up at the valley's jetty, once built (while the player's in the valley). */
+  private readonly valleyCanoe: THREE.Mesh;
+  private canoeBuilt = false;
   private floor: Floor = 0;
   private outsideView: { x: number; z: number; zoom: number } | null = null;
   /** No clicks or keys move the player (during the taxi intro, or before the game starts). */
@@ -195,11 +251,9 @@ export class Engine {
     this.water = new Water(this.terrain);
     this.outside.add(this.water.group);
     this.pickables.push(this.water.group);
-    this.props = new Props(new Ground(this.terrain, far), {
-      scenery,
-      canopy: toonMaterial({}, { canopy: true }),
-      canopyDepth: canopyDepthMaterial(),
-    });
+    const propMaterials = { scenery, canopy: toonMaterial({}, { canopy: true }), canopyDepth: canopyDepthMaterial() };
+    this.props = new Props(new Ground(this.terrain, far), propMaterials);
+    this.lakeMaterials = { ...propMaterials, voxel: voxelMaterial };
     this.outside.add(this.props.group);
 
     // The player walks on the ground and across bridge decks.
@@ -221,6 +275,9 @@ export class Engine {
           fence: BRIDGE.width / 32 + BODY,
         };
       });
+    // The canoe jetty: a short deck off the cabin-side bank, downstream of the bridge.
+    const jettyY = Math.max(0, this.terrain.heightAt(VALLEY_JETTY.shore, VALLEY_JETTY.z)) + JETTY.deckY;
+    decks.push(jettyDeck(VALLEY_JETTY, jettyY));
     for (const [key, mesh] of this.props.meshes) if (key.startsWith('bridge')) this.pickables.push(mesh);
     this.nav = NavGrid.forWorld(this.terrain, this.props.instances, decks);
     const cabinY = this.terrain.heightAt(CABIN.x, CABIN.z);
@@ -256,6 +313,19 @@ export class Engine {
     this.wildlife = this.createWildlife(voxelMaterial);
     this.settled.add(this.wildlife.group);
     this.settled.add(this.stations.group);
+    const jetty = jettyMesh(VALLEY_JETTY, jettyY, scenery);
+    this.settled.add(jetty);
+    this.pickables.push(jetty);
+    this.valleyCanoe = new THREE.Mesh(meshModel(canoeModel()), voxelMaterial);
+    const [bx, bz] = berthOf(VALLEY_JETTY);
+    this.valleyCanoe.position.set(bx, this.terrain.waterHeightAt(bx, bz) - 0.03, bz);
+    // Across the end of the jetty, at right angles to the deck, pointing downstream.
+    this.valleyCanoe.rotation.y = 0;
+    this.valleyCanoe.castShadow = true;
+    this.valleyCanoe.visible = false;
+    this.valleyCanoe.userData.stationId = VALLEY_JETTY.id;
+    this.settled.add(this.valleyCanoe);
+    this.pickables.push(this.valleyCanoe);
     const [sx, sz] = this.nav.snap(ARRIVAL.spawn.x, ARRIVAL.spawn.z);
     this.character = new Character(this.nav, sx, sz, voxelMaterial);
     this.character.group.visible = false;
@@ -333,14 +403,23 @@ export class Engine {
     this.dayNight.update(dt);
     this.iso.update(dt);
     this.updateSeason(dt);
-    this.water.update(dt, this.time, this.dayNight.nightFactor);
+    if (this.atLake) this.lake?.update(dt, this.time, this.dayNight.nightFactor);
+    else this.water.update(dt, this.time, this.dayNight.nightFactor);
     this.updateArrival(dt);
+    this.updateTrip(dt);
     this.updatePending();
     this.updateBuild(dt);
     this.updateTask(dt);
     this.character.update(dt, this.time);
-    // Indoors the otter waits on the porch; its own state machine handles walking there.
-    this.otter.update(dt, this.time, this.inside ? { x: CABIN_DOOR_SPOT[0], z: CABIN_DOOR_SPOT[1] } : this.character);
+    // Indoors the otter waits on the porch, and by the canoe jetty while the player's at the lake.
+    const jettySpot = stationById(VALLEY_JETTY.id)!.spot;
+    this.otter.update(
+      dt,
+      this.time,
+      this.atLake || this.trip ? { x: jettySpot[0], z: jettySpot[1] } : this.inside ? { x: CABIN_DOOR_SPOT[0], z: CABIN_DOOR_SPOT[1] } : this.character,
+    );
+    if (this.atLake && this.character.inCanoe && !this.trip && Math.hypot(this.character.x - RIVER_MOUTH.x, this.character.z - RIVER_MOUTH.z) < RIVER_MOUTH.r)
+      this.startTrip('valley');
     this.bird.update(dt, this.time);
     this.wildlife.update(dt, this.time);
     this.updateFishingLine();
@@ -349,7 +428,14 @@ export class Engine {
       this.interior.update(this.iso.yawAngle, this.dayNight.nightFactor, this.cozy, this.character.x);
       this.followIntoWing();
     }
-    this.mist.update(dt, this.time, this.dayNight.hour, this.dayNight.background, this.dayNight.nightFactor, this.iso.yawAngle);
+    (this.atLake && this.lake ? this.lake.mist : this.mist).update(
+      dt,
+      this.time,
+      this.dayNight.hour,
+      this.dayNight.background,
+      this.dayNight.nightFactor,
+      this.iso.yawAngle,
+    );
     this.outline.uniforms.fogColor.value.copy(this.dayNight.background);
     this.outline.uniforms.fogNear.value = this.dayNight.fog.near;
     this.outline.uniforms.fogFar.value = this.dayNight.fog.far;
@@ -394,19 +480,21 @@ export class Engine {
     updateSeasonLook({ moment, snow: this.weather.snowCover, wet: this.weather.wet, rain: w.rain, time: this.time });
     lookColor(this.waterTint, moment, (l) => l.water.tint);
     const ref = this.waterRef;
-    this.water.setSeason(
-      this.waterTint.setRGB(this.waterTint.r / ref.r, this.waterTint.g / ref.g, this.waterTint.b / ref.b),
-      lookValue(moment, (l) => l.water.flow) * (1 + w.rain * 0.15),
-      lookValue(moment, (l) => l.water.ice),
-    );
-    this.mist.densityOverride = w.fog > 0.02 ? Math.max(mistDensity(dn.hour), w.fog) : null;
+    this.waterTint.setRGB(this.waterTint.r / ref.r, this.waterTint.g / ref.g, this.waterTint.b / ref.b);
+    const flow = lookValue(moment, (l) => l.water.flow) * (1 + w.rain * 0.15);
+    const ice = lookValue(moment, (l) => l.water.ice);
+    this.water.setSeason(this.waterTint, flow, ice);
+    this.lake?.water.setSeason(this.waterTint, flow, ice);
+    const mistOverride = w.fog > 0.02 ? Math.max(mistDensity(dn.hour), w.fog) : null;
+    this.mist.densityOverride = mistOverride;
+    if (this.lake) this.lake.mist.densityOverride = mistOverride;
     this.cozy = lookValue(moment, (l) => l.cozy);
 
     // Falling leaves in autumn (more in the wind), petals in spring.
     const leafFall = lookValue(moment, (l) => l.leafFall);
     const petals = lookValue(moment, (l) => l.petals);
     this.precip.setLeafColors(petals > leafFall ? [0xf0c4cf, 0xf6e9ec, 0xe8a8b8] : SEASONS.Autumn.look.leaves);
-    this.precip.update(this.time, this.iso.target, {
+    (this.atLake && this.lake ? this.lake.precip : this.precip).update(this.time, this.iso.target, {
       rain: w.rain,
       snow: w.snow,
       wind: w.wind,
@@ -543,6 +631,11 @@ export class Engine {
     this.greenhouseSite.resync();
     this.updatePlot();
     this.updateRoof();
+    // A game always starts in the valley, on foot.
+    this.trip = null;
+    this.character.setRiding(false);
+    this.events.onRiding?.(false, null);
+    if (this.atLake) this.swapArea(false);
     const p = save.player ?? ARRIVAL.spawn;
     const [x, z] = this.nav.snap(p.x, p.z);
     this.character.place(x, z);
@@ -569,8 +662,11 @@ export class Engine {
         paidStage: this.greenhouseSite.paidStage,
       } satisfies CabinSave,
       weather: p ? p.weather : this.weather.snapshot(),
-      // Saved games always resume outdoors: just outside the door if you were inside.
-      player: this.inside
+      // Saved games always resume in the valley outdoors: just outside the door if you were inside,
+      // on the canoe jetty if you were at the lake or on the way.
+      player: this.atLake || this.trip
+        ? { x: stationById(VALLEY_JETTY.id)!.spot[0], z: stationById(VALLEY_JETTY.id)!.spot[1] }
+        : this.inside
         ? { x: CABIN_DOOR_SPOT[0], z: CABIN_DOOR_SPOT[1] }
         : this.character.group.visible
           ? { x: this.character.x, z: this.character.z }
@@ -605,7 +701,7 @@ export class Engine {
   }
 
   private blockedByGate(x: number) {
-    if (this.gate && !this.inside && x < GATE_X) {
+    if (this.gate && !this.away && x < GATE_X) {
       this.events.onGate?.();
       return true;
     }
@@ -625,8 +721,10 @@ export class Engine {
   goTo(stationId: string) {
     const def = stationById(stationId);
     if (!def || this.inputLocked || this.blockedByGate(def.spot[0])) return false;
-    // Stations belong to one place: outdoors, or one floor of the cabin.
-    if ((def.area === 'inside') !== this.inside || (this.inside && (def.floor ?? 0) !== this.floor)) return false;
+    // Stations belong to one place: the valley, one floor of the cabin, or the lake.
+    if ((def.area ?? 'valley') !== this.areaHere || (this.inside && (def.floor ?? 0) !== this.floor)) return false;
+    // Paddling: only the jetties can be reached, by water.
+    if (this.character.inCanoe) return def.kind === 'berth' ? this.paddleToBerth(def.id) : false;
     this.stopTask();
     if (!this.walkPath(def.spot)) return false;
     this.pending = stationId;
@@ -645,7 +743,7 @@ export class Engine {
   }
 
   private goToSite(site: BuildSite) {
-    if (this.inputLocked || this.inside || this.blockedByGate(site.spot.x)) return;
+    if (this.inputLocked || this.away || this.blockedByGate(site.spot.x)) return;
     this.stopTask();
     this.pending = null;
     this.notHeading();
@@ -690,6 +788,11 @@ export class Engine {
   private updatePending() {
     if (!this.pending || this.character.walking) return;
     const id = this.pending;
+    if (id.startsWith('land:')) {
+      this.pending = null;
+      this.land(id.slice(5));
+      return;
+    }
     if (id === 'bird') {
       this.pending = null;
       const b = this.bird;
@@ -765,7 +868,7 @@ export class Engine {
 
   /** Pays for, advances and reports both builds; being at a site's work spot is what builds it. */
   private updateBuild(dt: number) {
-    const free = !this.inside && !this.task && this.character.group.visible;
+    const free = !this.away && !this.task && this.character.group.visible;
     const walking = this.character.walking;
     const night = this.dayNight.nightFactor;
     const cabinWork = this.cabinSite.update(this.time, free && this.atSpot(CABIN.workSpot), walking);
@@ -775,7 +878,7 @@ export class Engine {
     gh.update(dt, ghWork, this.buildSpeed, {
       night,
       snow: this.weather.snowCover,
-      cutaway: !this.inside && gh.contains(this.character.x, this.character.z),
+      cutaway: !this.away && gh.contains(this.character.x, this.character.z),
       yaw: this.iso.yawAngle,
       age: gh.builtDay === null ? 0 : this.dayNight.day + this.dayNight.hour / 24 - gh.builtDay,
     });
@@ -838,7 +941,11 @@ export class Engine {
 
   /** Where a station's marker floats on screen. */
   stationAnchor(id: string) {
-    const p = this.inside ? this.interior.markerPoint(id, this.tmp) : this.stations.markerPoint(id, this.tmp);
+    const p = this.inside
+      ? this.interior.markerPoint(id, this.tmp)
+      : this.atLake
+        ? (this.lake?.markerPoint(id, this.tmp) ?? null)
+        : this.stations.markerPoint(id, this.tmp);
     return p ? this.toScreen(p.x, p.y, p.z) : null;
   }
 
@@ -876,7 +983,7 @@ export class Engine {
 
   /** Walks the player over to the otter; `onArrive('otter')` fires there. */
   goToOtter() {
-    if (this.inputLocked || this.inside || this.otter.busy) return false;
+    if (this.inputLocked || this.away || this.otter.busy) return false;
     this.stopTask();
     const o = this.otter;
     if (Math.hypot(this.character.x - o.x, this.character.z - o.z) < 1.8) {
@@ -893,7 +1000,7 @@ export class Engine {
   otterNearPlayer() {
     const o = this.otter;
     const c = this.character;
-    return !this.inside && !o.busy && o.group.visible && c.group.visible && Math.hypot(c.x - o.x, c.z - o.z) < 4;
+    return !this.away && !o.busy && o.group.visible && c.group.visible && Math.hypot(c.x - o.x, c.z - o.z) < 4;
   }
 
   /** A happy hop and wiggle (best friends, or a new name). */
@@ -904,7 +1011,7 @@ export class Engine {
   /** Where the otter's marker floats, or null while it's out of sight. */
   otterAnchor() {
     const o = this.otter;
-    if (this.inside || !o.group.visible) return null;
+    if (this.away || !o.group.visible) return null;
     return this.toScreen(o.x, o.group.position.y + 0.85, o.z);
   }
 
@@ -925,7 +1032,7 @@ export class Engine {
   /** Walks the player over to the waiting bird; `onArrive('bird')` fires there. */
   goToBird() {
     const b = this.bird;
-    if (this.inputLocked || this.inside || !b.here) return false;
+    if (this.inputLocked || this.away || !b.here) return false;
     this.stopTask();
     if (Math.hypot(this.character.x - b.x, this.character.z - b.z) < 2.2) {
       this.pending = 'bird';
@@ -941,7 +1048,7 @@ export class Engine {
   /** Where the bird's marker floats, or null while none is waiting. */
   birdAnchor() {
     const b = this.bird;
-    if (this.inside || !b.here) return null;
+    if (this.away || !b.here) return null;
     return this.toScreen(b.x, b.y + 0.6, b.z);
   }
 
@@ -992,7 +1099,7 @@ export class Engine {
   /** Walks the player over to the waiting visitor; `onArrive('wildlife')` fires there. */
   goToWildlife() {
     const v = this.wildlife.waiting;
-    if (this.inputLocked || this.inside || !v?.place) return false;
+    if (this.inputLocked || this.away || !v?.place) return false;
     this.stopTask();
     const { x, z } = v.group.position;
     if (Math.hypot(this.character.x - x, this.character.z - z) < 2.2) {
@@ -1009,7 +1116,7 @@ export class Engine {
   /** Where the visitor's marker floats, or null while none is waiting. */
   wildlifeAnchor() {
     const v = this.wildlife.waiting;
-    if (this.inside || !v) return null;
+    if (this.away || !v) return null;
     const p = v.group.position;
     return this.toScreen(p.x, p.y + v.markerHeight, p.z);
   }
@@ -1045,6 +1152,7 @@ export class Engine {
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.iso.camera);
     if (this.inside) return this.onTapInside();
+    if (this.atLake) return this.onTapLake();
     const hit = this.raycaster.intersectObjects(
       [...this.bird.pickables, ...this.wildlife.pickables, ...this.otter.pickables, ...this.stations.pickables, ...this.greenhouse.pickables, ...this.pickables],
       true,
@@ -1101,6 +1209,245 @@ export class Engine {
     return this.inside;
   }
 
+  // ---- The canoe and the lake -----------------------------------------------------------------
+
+  /** In the cabin or at the lake: anywhere but out in the valley. */
+  private get away() {
+    return this.inside || this.atLake;
+  }
+
+  /** Which place the player is in, as stations name it. */
+  private get areaHere(): 'valley' | 'inside' | 'lake' {
+    return this.inside ? 'inside' : this.atLake ? 'lake' : 'valley';
+  }
+
+  get isAtLake() {
+    return this.atLake;
+  }
+
+  /** The canoe is built: it's tied up at the valley's jetty (shown while the player's in the valley). */
+  setCanoeBuilt(on: boolean) {
+    this.canoeBuilt = on;
+    this.valleyCanoe.visible = on && !this.trip;
+  }
+
+  /** The lake area, built the first time it's needed (behind the trip's fade). */
+  private ensureLake() {
+    if (!this.lake) {
+      const t0 = performance.now();
+      this.lake = new LakeArea(this.lakeMaterials);
+      this.scene.add(this.lake.group);
+      console.info(`[lake] built in ${Math.round(performance.now() - t0)} ms`);
+    }
+    return this.lake;
+  }
+
+  /**
+   * Paddles off to the other area: from the valley's jetty down the river to the lake, or from the
+   * river mouth at the lake back up to the valley. Input is locked until the canoe lands.
+   */
+  startTrip(to: 'lake' | 'valley') {
+    if (this.trip || this.inside || (to === 'lake') === this.atLake) return false;
+    if (to === 'lake' && !this.canoeBuilt) return false;
+    this.stopTask();
+    this.pending = null;
+    this.character.stop();
+    this.inputLocked = true;
+    this.marker.group.visible = false;
+    let leave: Route;
+    if (to === 'lake') {
+      // Down the valley's river from the jetty, past the edge of the woods.
+      this.otter.park(stationById(VALLEY_JETTY.id)!.spot);
+      this.valleyCanoe.visible = false;
+      const [bx, bz] = berthOf(VALLEY_JETTY);
+      const pts: [number, number][] = [[bx, bz]];
+      for (let z = bz + 1; z <= TRIP.valleyExitZ; z += 1) pts.push([this.terrain.streamXAt(z), z]);
+      leave = route(pts, TRIP.floatSeconds);
+    } else {
+      // Up the lake's river from wherever the canoe is, into the trees.
+      const t = this.ensureLake().terrain;
+      const pts: [number, number][] = [[this.character.x, this.character.z]];
+      for (let z = Math.floor(this.character.z); z >= TRIP.lakeEntryZ; z -= 1) pts.push([t.streamXAt(z), z]);
+      leave = route(pts, TRIP.floatSeconds * 0.75);
+    }
+    this.character.setRiding(true);
+    this.trip = { to, phase: 'leave', t: 0, leave, arrive: null, faded: false };
+    this.events.onRiding?.(true, null);
+    return true;
+  }
+
+  private updateTrip(dt: number) {
+    const trip = this.trip;
+    if (!trip) return;
+    trip.t += dt;
+    const r = trip.phase === 'leave' ? trip.leave : trip.arrive!;
+    const u = trip.t / r.seconds;
+    // Drift gently: ease in as the canoe pushes off, and out as it comes in to land.
+    const eased = trip.phase === 'leave' ? u * u * (1.6 - 0.6 * u) : 1 - (1 - u) * (1 - u);
+    const p = along(r, eased);
+    const t = this.atLake && this.lake ? this.lake.terrain : this.terrain;
+    this.character.pose(p.x, t.waterHeightAt(p.x, p.z) - 0.03, p.z, p.yaw, u < 1);
+    this.iso.focus(p.x, p.z);
+    if (trip.phase === 'leave') {
+      if (!trip.faded && trip.t >= r.seconds - TRIP.fadeMs / 1000) {
+        trip.faded = true;
+        this.events.onTrip?.('fade', trip.to);
+      }
+      if (u < 1) return;
+      this.swapArea(trip.to === 'lake');
+      trip.arrive = this.arrivalRoute(trip.to);
+      trip.phase = 'arrive';
+      trip.t = 0;
+      const start = along(trip.arrive, 0);
+      this.iso.focus(start.x, start.z);
+      this.events.onTrip?.('clear', trip.to);
+      return;
+    }
+    if (u < 1) return;
+    // Landed: step out onto the jetty.
+    this.trip = null;
+    this.character.setRiding(false);
+    const jettyId = trip.to === 'lake' ? LAKE_JETTIES[0].id : VALLEY_JETTY.id;
+    const spot = stationById(jettyId)!.spot;
+    this.character.place(...this.nav.snap(spot[0], spot[1]));
+    this.character.face(spot[0] - (trip.to === 'lake' ? 1 : 0), spot[1] + (trip.to === 'lake' ? 0 : -1));
+    if (trip.to === 'lake') {
+      this.lake?.moor(jettyId);
+      this.events.onRiding?.(false, jettyId);
+    } else {
+      this.valleyCanoe.visible = this.canoeBuilt;
+      this.otter.resume();
+      this.events.onRiding?.(false, null);
+    }
+    this.inputLocked = false;
+    this.events.onTrip?.('done', trip.to);
+  }
+
+  /** The way in at the other end: down the lake's river to the market jetty, or up the valley's river to its jetty. */
+  private arrivalRoute(to: 'lake' | 'valley'): Route {
+    if (to === 'lake') {
+      const t = this.lake!.terrain;
+      const pts: [number, number][] = [];
+      for (let z = TRIP.lakeEntryZ; z <= RIVER_MOUTH.z + 1.5; z += 1) pts.push([t.streamXAt(z), z]);
+      pts.push(berthOf(LAKE_JETTIES[0]));
+      return route(pts, TRIP.arriveSeconds + 2.5);
+    }
+    const pts: [number, number][] = [];
+    for (let z = TRIP.valleyExitZ; z > VALLEY_JETTY.z + 1; z -= 1) pts.push([this.terrain.streamXAt(z), z]);
+    pts.push(berthOf(VALLEY_JETTY));
+    return route(pts, TRIP.arriveSeconds);
+  }
+
+  /** Shows the lake in place of the valley (or back), with its ground to walk on and the camera on it. */
+  private swapArea(toLake: boolean) {
+    const lake = toLake ? this.ensureLake() : this.lake;
+    this.atLake = toLake;
+    this.outside.visible = !toLake;
+    if (lake) lake.group.visible = toLake;
+    this.nav = toLake ? lake!.nav : this.navOutside;
+    this.character.setNav(this.nav);
+    this.dayNight.setShadowExtent(19);
+    this.events.onArea?.(false, 0, toLake ? 'lake' : 'valley');
+  }
+
+  /** Gets into the canoe tied up at this lake jetty: the player now paddles on the open water. */
+  board(jettyId: string) {
+    const lake = this.lake;
+    if (!this.atLake || !lake || this.character.inCanoe || lake.canoeAt !== jettyId) return false;
+    const berth = lake.berth(jettyId);
+    if (!berth) return false;
+    this.stopTask();
+    lake.moor(null);
+    this.character.setRiding(true);
+    this.nav = lake.waterNav;
+    this.character.setNav(this.nav);
+    this.character.place(berth[0], berth[1]);
+    this.events.onRiding?.(true, null);
+    return true;
+  }
+
+  /** Steps out of the canoe onto this lake jetty, and ties it up there. */
+  land(jettyId: string) {
+    const lake = this.lake;
+    const def = stationById(jettyId);
+    if (!this.atLake || !lake || !this.character.inCanoe || !def) return false;
+    this.character.setRiding(false);
+    this.nav = lake.nav;
+    this.character.setNav(this.nav);
+    this.character.place(...this.nav.snap(def.spot[0], def.spot[1]));
+    lake.moor(jettyId);
+    this.events.onRiding?.(false, jettyId);
+    return true;
+  }
+
+  /** Paddles to a jetty, to land there. */
+  private paddleToBerth(jettyId: string) {
+    const berth = this.lake?.berth(jettyId);
+    if (!berth || !this.walkPath(berth)) return false;
+    this.pending = `land:${jettyId}`;
+    return true;
+  }
+
+  /** Where the canoe is tied up at the lake (or null while paddling or away from the lake). */
+  get canoeJetty() {
+    return this.atLake && !this.character.inCanoe ? (this.lake?.canoeAt ?? null) : null;
+  }
+
+  /** The nearest lake jetty to the player (for slot 4 while paddling). */
+  nearestJetty() {
+    let best: string | null = null;
+    let d = Infinity;
+    for (const j of LAKE_JETTIES) {
+      const [x, z] = berthOf(j);
+      const dd = Math.hypot(this.character.x - x, this.character.z - z);
+      if (dd < d) {
+        d = dd;
+        best = j.id;
+      }
+    }
+    return best;
+  }
+
+  /** Paddles to the nearest jetty and lands there (slot 4 while in the canoe). */
+  paddleToNearestJetty() {
+    const id = this.nearestJetty();
+    return !!id && this.goTo(id);
+  }
+
+  /** Where the "paddle home" marker floats over the river mouth, while paddling at the lake. */
+  mouthAnchor() {
+    if (!this.atLake || !this.lake || !this.character.inCanoe || this.trip) return null;
+    return this.toScreen(RIVER_MOUTH.x, this.lake.terrain.waterHeightAt(RIVER_MOUTH.x, RIVER_MOUTH.z) + 0.8, RIVER_MOUTH.z);
+  }
+
+  /** Paddles into the river mouth, which starts the trip home. */
+  paddleHome() {
+    if (!this.atLake || !this.lake || !this.character.inCanoe || this.inputLocked) return false;
+    this.pending = null;
+    return this.walkPath(this.lake.waterNav.snap(RIVER_MOUTH.x, RIVER_MOUTH.z));
+  }
+
+  /** Clicks at the lake: on foot, walk (or go to a stall, a jetty or the canoe); in the canoe, paddle there. */
+  private onTapLake() {
+    const lake = this.lake;
+    if (!lake) return;
+    const hit = this.raycaster.intersectObjects(lake.pickables, true).find((h) => h.object.visible);
+    if (!hit) return;
+    const stationId = hit.object.userData.stationId as string | undefined;
+    if (hit.object.userData.canoe) {
+      if (this.goTo(lake.canoeAt)) this.events.onWalk?.();
+      return;
+    }
+    if (stationId) {
+      if (this.goTo(stationId)) this.events.onWalk?.();
+      return;
+    }
+    this.stopTask();
+    if (!this.walkPath(this.nav.snap(hit.point.x, hit.point.z))) return;
+    this.pending = null;
+    this.events.onWalk?.();
+  }
+
   /** Steps through the front door into the cabin's cutaway interior. */
   enterInterior() {
     if (this.inside || this.cabin.phase !== 'done') return;
@@ -1138,7 +1485,7 @@ export class Engine {
     const v = this.outsideView;
     this.iso.focus(v?.x ?? x - 2, v?.z ?? z);
     this.iso.setZoom(v?.zoom ?? 1);
-    this.events.onArea?.(false, 0);
+    this.events.onArea?.(false, 0, 'valley');
   }
 
   /** Puts the player on a cabin floor (via the stairs, or coming in the door). */
@@ -1151,7 +1498,7 @@ export class Engine {
     this.character.place(x, z);
     this.inWing = false;
     this.focusRoom();
-    this.events.onArea?.(true, floor);
+    this.events.onArea?.(true, floor, 'valley');
   }
 
   /** The player is in the wing the cabin upgrade adds (the camera looks at it instead of the main room). */

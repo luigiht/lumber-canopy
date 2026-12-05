@@ -17,7 +17,7 @@ const FEATURES: { icon: string; title: string; text: string; wide?: true }[] = [
   {
     icon: 'bird',
     title: 'Visiting birds',
-    text: 'Now and then a bird lands by the cabin. Feed it a seed and it flies off and brings back a gift. Only birds know where to find {birdOnly} seeds.',
+    text: 'Now and then a bird lands by the cabin. Feed it a seed and it flies off and brings back a gift, sometimes {birdOnly} seeds.',
   },
   {
     icon: 'fox',
@@ -52,7 +52,7 @@ const FEATURES: { icon: string; title: string; text: string; wide?: true }[] = [
   {
     icon: 'canoe',
     title: 'A canoe',
-    text: 'Lash driftwood together with rope at the workbench to make a canoe of your own. Soon it will carry you down the river.',
+    text: 'Build a canoe at the workbench and paddle down the river to a lake. Land at the jetties and visit the farmers market for plants, seeds and supplies.',
   },
   {
     icon: 'potted',

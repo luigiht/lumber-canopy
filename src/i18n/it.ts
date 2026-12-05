@@ -1,5 +1,16 @@
 /** Italian. Keyed by the English text used in t(); anything missing shows in English. */
 export const IT: Record<string, string> = {
+  "Land the canoe before switching tools.": "Scendi dalla canoa prima di cambiare attrezzo.",
+  "Canoe button": "Pulsante della canoa",
+  "Jade plant": "Pianta di giada",
+  "Anthurium": "Anthurium",
+  "Calamondin orange": "Calamondino",
+  "A little succulent tree with thick, glossy leaves on stout branches. The market says it brings luck.": "Un piccolo albero succulento dalle foglie spesse e lucide su rami robusti. Al mercato dicono che porti fortuna.",
+  "Heart-shaped leaves and glossy red flowers that last for weeks.": "Foglie a forma di cuore e lucidi fiori rossi che durano settimane.",
+  "A dwarf citrus tree, fragrant white blossom and little orange fruit at the same time.": "Un agrume nano con profumati fiori bianchi e piccoli frutti arancioni allo stesso tempo.",
+  "Arching sprays of two-tone flowers. Find its seeds from visiting birds or at the farmers market.": "Steli arcuati di fiori bicolori. Trova i semi dagli uccelli in visita o al mercato contadino.",
+  "Now and then a bird lands by the cabin. Feed it a seed and it flies off and brings back a gift, sometimes {birdOnly} seeds.": "Ogni tanto un uccellino si posa vicino alla baita. Dagli un seme e tornerà con un regalo, a volte semi di {birdOnly}.",
+  "Build a canoe at the workbench and paddle down the river to a lake. Land at the jetties and visit the farmers market for plants, seeds and supplies.": "Costruisci una canoa al banco da lavoro e pagaia lungo il fiume fino a un lago. Attracca ai pontili e visita il mercato contadino per piante, semi e materiali.",
   "Time speed": "Velocità del tempo",
   "Pause time": "Metti in pausa il tempo",
   "Speed {speed}": "Velocità {speed}",

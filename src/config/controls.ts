@@ -26,6 +26,7 @@ export const TOUCH_CONTROLS: { keys: string[]; action: string }[] = [
   { keys: ['Tap'], action: 'Walk there' },
   { keys: ['Tap a marker'], action: 'Walk to it and use it' },
   { keys: ['Tool buttons'], action: 'Hammer, fishing rod, pickaxe' },
+  { keys: ['Canoe button'], action: 'Canoe (once you’ve built it)' },
   { keys: ['Bag'], action: 'Inventory' },
   { keys: ['Book'], action: 'Naturalist’s journal' },
   { keys: ['Plant'], action: 'Plants' },

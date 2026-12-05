@@ -73,6 +73,9 @@ export function ToolBar() {
   const selected = useGame((s) => s.selectedTool);
   const tools = useGame((s) => s.tools);
   const canoe = useGame((s) => s.canoe === 'built');
+  const riding = useGame((s) => s.riding);
+  const atLake = useGame((s) => s.area === 'lake');
+  const canoeAction = riding ? t('land at the nearest jetty') : atLake ? t('get in the canoe') : t('paddle down the river to the lake');
   // New journal pages not opened yet: a dot on the journal button.
   const fresh = useGame((s) => s.journal.unseen.length > 0);
   return (
@@ -85,8 +88,8 @@ export function ToolBar() {
         return (
           <button
             key={id}
-            className={selected === id ? hud.active : undefined}
-            aria-pressed={selected === id}
+            className={!riding && selected === id ? hud.active : undefined}
+            aria-pressed={!riding && selected === id}
             aria-label={t('{name}, level {level} ({key}): {effect}', { name, level, key: tool.key, effect })}
             title={t('{name} L{level}: {effect}', { name, level, effect })}
             onClick={() => selectTool(id)}
@@ -102,8 +105,10 @@ export function ToolBar() {
       })}
       {canoe && (
         <button
-          aria-label={t('Canoe ({key}): launching it on the river is coming soon', { key: CANOE.key })}
-          title={t('Canoe: launching it on the river is coming soon')}
+          className={riding ? hud.active : undefined}
+          aria-pressed={riding}
+          aria-label={t('Canoe ({key}): {action}', { key: CANOE.key, action: canoeAction })}
+          title={t('Canoe: {action}', { action: canoeAction })}
           onClick={pickCanoe}
         >
           <span className={ui.toolKey} aria-hidden="true">
@@ -180,6 +185,9 @@ const MARKER_ICON: Record<string, string> = {
   tree: 'seed',
   field: 'sprout',
   greenhouse: 'greenhouse',
+  jetty: 'canoe',
+  berth: 'canoe',
+  market: 'market',
 };
 
 const CHEER_MS = 2600;
@@ -242,7 +250,16 @@ export function WorldMarkers() {
   const birdHere = useGame((s) => s.birdHere && !s.birdBusy);
   const visitor = useGame((s) => (s.wildlifeBusy ? null : s.wildlifeHere));
   const wingOpen = useGame((s) => s.cabinUpgrade.done);
+  const area = useGame((s) => s.area);
+  const riding = useGame((s) => s.riding);
+  const canoeAt = useGame((s) => s.canoeAt);
+  const canoeBuilt = useGame((s) => s.canoe === 'built');
   const shown = STATIONS.filter((s) => {
+    // At the lake: on foot, the stalls and the jetty the canoe is at; paddling, every jetty to land at.
+    if (s.area === 'lake') return area === 'lake' && (s.kind === 'berth' ? riding || s.id === canoeAt : !riding);
+    if (area === 'lake') return false;
+    // The canoe jetty once there's a canoe tied up at it.
+    if (s.kind === 'jetty') return canoeBuilt && !inside;
     // The wing's plant spots are there once the cabin upgrade is done.
     if (s.area === 'inside') return inside && (s.floor ?? 0) === floor && (!s.expansion || wingOpen);
     if (inside) return false;
@@ -266,7 +283,9 @@ export function WorldMarkers() {
               ? engine.birdAnchor()
               : id === 'wildlife'
                 ? engine.wildlifeAnchor()
-                : engine.stationAnchor(id);
+                : id === 'mouth'
+                  ? engine.mouthAnchor()
+                  : engine.stationAnchor(id);
         el.style.visibility = p ? 'visible' : 'hidden';
         if (p) el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
       }
@@ -284,7 +303,14 @@ export function WorldMarkers() {
           (s.kind === 'rocks' && rocks[index]?.left <= 0) || (s.kind === 'tree' && treeClock < (seedTrees[index]?.readyAt ?? 0));
         const planted = s.kind === 'slot' && s.slot !== undefined ? decor[s.slot] : null;
         // The garden field says when its seeds are ready, and the greenhouse when a plant is.
-        const hint = s.kind === 'field' && fieldReady ? t('Seeds ready!') : s.kind === 'greenhouse' && greenhouseReady ? t('A plant is ready!') : t(s.hint);
+        const hint =
+          s.kind === 'field' && fieldReady
+            ? t('Seeds ready!')
+            : s.kind === 'greenhouse' && greenhouseReady
+              ? t('A plant is ready!')
+              : s.kind === 'berth' && riding
+                ? t('Land here')
+                : t(s.hint);
         // The workbench, the potting table, the garden field and the greenhouse are labelled with just their names.
         const label = planted ? t('{name}: pick up or swap', { name: t(SPECIES[planted].name) }) : s.hint === s.name ? hint : `${t(s.name)}: ${hint}`;
         const emptyText = s.kind === 'tree' ? t('no seeds right now, more later') : t('empty, refills over time');
@@ -368,6 +394,24 @@ export function WorldMarkers() {
             <ItemIcon icon={WILDLIFE_DEFS[visitor].icon} />
           </span>
           <span className={ui.markerName}>{t(WILDLIFE_DEFS[visitor].feedLabel)}</span>
+        </button>
+      )}
+      {area === 'lake' && riding && (
+        <button
+          ref={(el) => {
+            if (el) refs.current.set('mouth', el);
+            else refs.current.delete('mouth');
+          }}
+          className={`${hud.worldButton} ${ui.marker}`}
+          style={{ animation: 'none' }}
+          title={t('River mouth: paddle home')}
+          aria-label={t('River mouth: paddle home')}
+          onClick={() => engine?.paddleHome()}
+        >
+          <span className={ui.icon} aria-hidden="true">
+            <ItemIcon icon="door" />
+          </span>
+          <span className={ui.markerName}>{t('Paddle home')}</span>
         </button>
       )}
     </div>

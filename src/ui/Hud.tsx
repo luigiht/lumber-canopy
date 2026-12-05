@@ -21,6 +21,8 @@ import { OtterNamePanel } from './panels/OtterNamePanel';
 import { JournalPanel } from './panels/JournalPanel';
 import { BirdPanel } from './panels/BirdPanel';
 import { WildlifePanel } from './panels/WildlifePanel';
+import { MarketPanel } from './panels/MarketPanel';
+import { TripOverlay } from './TripOverlay';
 import { BedPanel, SleepOverlay } from './panels/BedPanel';
 import { FieldPanel } from './panels/FieldPanel';
 import { Onboarding } from './onboarding/Onboarding';
@@ -96,6 +98,8 @@ function Panels() {
       return <BirdPanel />;
     case 'wildlife':
       return <WildlifePanel />;
+    case 'market':
+      return <MarketPanel />;
     case 'bed':
       return <BedPanel />;
     case 'field':
@@ -175,6 +179,7 @@ export function Hud() {
   const playing = screen === 'playing';
   const uiHidden = useGame((s) => s.uiHidden);
   const photo = useGame((s) => s.photo);
+  const area = useGame((s) => s.area);
   useHotkeys(playing);
   // Once the world is built, the loading screen lingers over the live valley for a moment (so it's
   // seen), then stays while it fades out.
@@ -252,8 +257,8 @@ export function Hud() {
 
       {playing && arrived && (
         <>
-          {!inside && <BuildPrompt />}
-          {!inside && <BuildPrompt site="greenhouse" />}
+          {!inside && area === 'valley' && <BuildPrompt />}
+          {!inside && area === 'valley' && <BuildPrompt site="greenhouse" />}
           <Coach />
           <ToolBar />
           <FishingGame />
@@ -283,6 +288,7 @@ export function Hud() {
 
       {playing && <Panels />}
       {playing && <SleepOverlay />}
+      {playing && <TripOverlay />}
       {/* The start and welcome cards wait until the loading screen starts fading out. */}
       {!loading && <Onboarding />}
       {/* Privacy and the language, along the bottom of the start, account and welcome screens. */}

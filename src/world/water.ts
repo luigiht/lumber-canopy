@@ -15,7 +15,7 @@ export class Water {
     uFoam: { value: new THREE.Color(P.foam) },
     uSky: { value: new THREE.Color(P.waterSky) },
     /** Where each fall lands (x, y, z) and its half width (w), for churning foam on the pool. */
-    uFalls: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+    uFalls: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] },
     /** Flow time: advances faster in spring and slower in winter, so ripples and falls change pace smoothly. */
     uFlowT: { value: 0 },
     /** Season colour multiplier (1 = the palette's own blue). */
@@ -27,6 +27,8 @@ export class Water {
     uStreamMap: { value: new THREE.Vector3() },
   };
   private flow = 1;
+  /** How fast this water drifts compared with the river (a lake barely moves). */
+  flowScale = 1;
   private ice = 0;
   private readonly splash: Splash;
   private readonly mist: FallMist;
@@ -128,13 +130,15 @@ float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); 
 
     this.splash = new Splash(falls);
     this.mist = new FallMist(falls);
+    // Water without falls (the lake) has no spray, which would otherwise sit unused at the origin.
+    this.splash.mesh.visible = this.mist.mesh.visible = falls.length > 0;
     this.group.add(this.splash.mesh, this.mist.mesh);
   }
 
   /** `night` is 0 in full day, 1 at deep night: the spray and mist fade into the dark. */
   update(dt: number, time: number, night = 0) {
     this.uniforms.uTime.value = time;
-    this.uniforms.uFlowT.value += dt * this.flow;
+    this.uniforms.uFlowT.value += dt * this.flow * this.flowScale;
     // Fewer droplets and less spray as the falls ice over.
     this.splash.update(dt * this.flow, night);
     this.splash.mesh.count = Math.round(this.splash.capacity * (1 - this.ice * 0.6));

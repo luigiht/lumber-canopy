@@ -1,8 +1,8 @@
 import type { ItemId } from './items';
-import { BIRD_ONLY, SPECIES_IDS } from './plants';
+import { BIRD_ONLY, MARKET_ONLY, SPECIES_IDS } from './plants';
 
-/** Species the river and the otter can turn up (the birds keep a few to themselves). */
-const WILD = SPECIES_IDS.filter((s) => !BIRD_ONLY.includes(s));
+/** Species the river and the otter can turn up (the birds and the market keep a few to themselves). */
+const WILD = SPECIES_IDS.filter((s) => !BIRD_ONLY.includes(s) && !MARKET_ONLY.includes(s));
 import { TOOL_STATS, levelIndex } from './tools';
 import type { WildlifeId } from '@/config/wildlife';
 

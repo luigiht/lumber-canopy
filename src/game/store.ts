@@ -54,6 +54,7 @@ export type Panel =
   | 'field'
   | 'greenhouse'
   | 'wildlife'
+  | 'market'
   | null;
 
 export interface Toast {
@@ -139,6 +140,16 @@ interface GameState extends Progress {
   panel: Panel;
   /** Inside the cabin, and on which floor (0 ground, 1 bedroom loft). */
   inside: boolean;
+  /** Where the player is: the valley (with the cabin), or the lake down the river. */
+  area: 'valley' | 'lake';
+  /** In the canoe, including trips between the valley and lake. */
+  riding: boolean;
+  /** The canoe trip's fade: going dark, coming back, or none. */
+  trip: { phase: 'fading' | 'clearing'; to: 'lake' | 'valley' } | null;
+  /** Which lake jetty the canoe is tied up at (while the player's ashore there). */
+  canoeAt: string;
+  /** Which stall the market panel opens on. */
+  marketStall: 'plants' | 'goods';
   floor: 0 | 1;
   /** The plant spot the 'place' panel is for. */
   placeSlot: number | null;
@@ -218,6 +229,11 @@ export const useGame = create<GameState>(() => ({
   lastSave: null,
   newerSave: null,
   panel: null,
+  area: 'valley',
+  riding: false,
+  trip: null,
+  marketStall: 'plants',
+  canoeAt: 'berth:market',
   inside: false,
   floor: 0,
   placeSlot: null,

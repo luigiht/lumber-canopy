@@ -60,6 +60,20 @@ export function roadDist(cfg: WorldConfig, x: number, z: number) {
   return Math.min(roadOffset(x, z, road) - road.halfWidth, pathDist(x, z, road) - road.pathHalfWidth);
 }
 
+/**
+ * How far (x,z) is from open lake water, measured like the stream distance: under the stream's half
+ * width means water. Islands are land. Infinity when the layout has no lake.
+ */
+export function lakeDist(cfg: WorldConfig, x: number, z: number) {
+  const lake = cfg.lake;
+  if (!lake) return Infinity;
+  const ragged = (valueNoise2(x * 0.35, z * 0.35, cfg.seed + 31) - 0.5) * lake.noise;
+  const e = Math.hypot((x - lake.x) / lake.rx, (z - lake.z) / lake.rz);
+  let d = (e - 1) * Math.min(lake.rx, lake.rz) + ragged;
+  for (const isl of lake.islands) d = Math.max(d, isl.r - Math.hypot(x - isl.x, z - isl.z) + ragged * 0.5);
+  return d + cfg.stream.halfWidth;
+}
+
 export function landHeight(cfg: WorldConfig, x: number, z: number, streamDist: number) {
   const { hills, playSize, stream } = cfg;
   const edge = Math.max(Math.abs(x), Math.abs(z)) - playSize / 2;
@@ -197,13 +211,15 @@ export class Terrain {
       const dz = z - (az + vz * t);
       best = Math.min(best, Math.hypot(dx, dz));
     }
-    return best;
+    return this.cfg.lake ? Math.min(best, lakeDist(this.cfg, x, z)) : best;
   }
 
   private layout() {
     const { cfg, res, ground } = this;
     const { stream, clearing, ledge, seed } = cfg;
     const toVox = (tiles: number) => Math.round(tiles * res);
+    // The garden field and the greenhouse path are the valley's alone.
+    const valley = cfg.valley !== false;
 
     for (let k = 0; k < this.cols; k++) {
       for (let i = 0; i < this.cols; i++) {
@@ -267,12 +283,12 @@ export class Terrain {
           else if (onRoad) this.mat[c] = Mat.Road;
           else if (onPath) this.mat[c] = Mat.Dirt;
           // The garden field's patch is bare ground, like around the cabin.
-          else if (this.isFieldDirt(i, k)) this.mat[c] = Mat.Dirt;
+          else if (valley && this.isFieldDirt(i, k)) this.mat[c] = Mat.Dirt;
           else if (this.isDirt(i, k, e)) this.mat[c] = Mat.Dirt;
           else {
             this.mat[c] = Mat.Grass;
             // Grass that the greenhouse path will cover once the greenhouse is finished.
-            if (this.isGreenhousePathDirt(i, k)) this.ghPathCols.push(c);
+            if (valley && this.isGreenhousePathDirt(i, k)) this.ghPathCols.push(c);
           }
         }
       }
@@ -284,6 +300,7 @@ export class Terrain {
    * keeping scattered plants off it.
    */
   onGreenhousePath(x: number, z: number, margin = 0) {
+    if (this.cfg.valley === false) return false;
     return polylineDist(x, z, [GREENHOUSE.path]) - GREENHOUSE.pathHalfWidth < margin;
   }
 

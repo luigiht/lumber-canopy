@@ -4,6 +4,8 @@ import { CABIN } from '@/config/cabin';
 import { BASE_DECOR_COUNT, DECOR_SLOTS, TABLE_SLOTS, activeSlotIndices, slotPlace, stationById } from '@/config/stations';
 import { CABIN_UPGRADE, CABIN_UPGRADE_HOURS } from '@/config/cabinUpgrade';
 import { CANOE } from '@/config/canoe';
+import { VALLEY_JETTY } from '@/config/lake';
+import { marketOffer, type MarketStall } from '@/config/market';
 import { formatCost, itemDef, parsePlantItem, type Cost, type ItemId } from './items';
 import { rollBirdGift, rollCatch, rollOtterFind, rollTreeSeed, rollWildlifeGift } from './loot';
 import { BIRDS } from '@/config/birds';
@@ -85,17 +87,27 @@ function spend(cost: Cost) {
   return true;
 }
 
+/** Adds items to the bag; `coins` go to the purse. */
 function give(items: Partial<Record<string, number>>) {
   set((s) => {
     const inventory = { ...s.inventory };
-    for (const [id, n] of Object.entries(items)) if (n) inventory[id] = (inventory[id] ?? 0) + n;
-    return { inventory };
+    let coins = s.coins;
+    for (const [id, n] of Object.entries(items)) {
+      if (!n) continue;
+      if (id === 'coins') coins += n;
+      else inventory[id] = (inventory[id] ?? 0) + n;
+    }
+    return { inventory, coins };
   });
 }
 
 // ---- Tools ------------------------------------------------------------------------------------
 
 export function selectTool(id: ToolId) {
+  if (get().riding) {
+    toast(t('Land the canoe before switching tools.'), 'info');
+    return;
+  }
   if (id !== 'rod' && get().fishing) stopFishing();
   if (get().selectedTool !== id) set({ selectedTool: id });
   get().engine?.setTool(id);
@@ -170,11 +182,54 @@ export function canoeWorkCancelled() {
   toast(t('The canoe waits half built at the workbench. Come back to finish it.'));
 }
 
-/** Slot 4: the canoe. Launching it on the river comes later. */
+/**
+ * Slot 4: the canoe. In the valley, walk to the jetty below the bridge and paddle down to the lake.
+ * At the lake, walk to the canoe and get in, or (paddling) head for the nearest jetty and land.
+ */
 export function pickCanoe() {
-  if (get().canoe !== 'built') return;
-  toast(t('Your canoe is ready. Launching it on the river is coming soon.'));
+  const s = get();
+  const engine = s.engine;
+  if (s.canoe !== 'built' || !engine) return;
+  if (s.area === 'lake') {
+    if (s.riding) engine.paddleToNearestJetty();
+    else if (engine.canoeJetty) engine.goTo(engine.canoeJetty);
+    return;
+  }
+  if (s.inside) {
+    toast(t('Your canoe is tied up at the jetty below the bridge.'));
+    return;
+  }
+  if (!engine.goTo(VALLEY_JETTY.id)) toast(t('Your canoe is tied up at the jetty below the bridge.'));
 }
+
+/** The canoe trip's screen fade, and a word on arrival. */
+export function onTripPhase(phase: 'fade' | 'clear' | 'done', to: 'lake' | 'valley') {
+  if (phase === 'fade') set({ trip: { phase: 'fading', to }, panel: null });
+  else if (phase === 'clear') set({ trip: { phase: 'clearing', to } });
+  else {
+    set({ trip: null });
+    if (to === 'lake') once('lake', t('Welcome to the lake! The farmers market is up the path from the jetty.'), 'good');
+    else toast(t('Home again. Your canoe is tied up at the jetty.'));
+    requestSave();
+  }
+}
+
+// ---- The farmers market -----------------------------------------------------------------------
+
+/** Buys (or sells) one of the market's offers: pays its price, then gets what it gives. */
+export function buyOffer(id: string) {
+  const offer = marketOffer(id);
+  if (!offer) return;
+  if (!spend(offer.cost)) {
+    toast(t('Not enough yet. You still need {cost}.', { cost: formatCost(missingFor(offer.cost)) }), 'warn');
+    return;
+  }
+  give(offer.gives);
+  toast(offer.stall === 'buys' ? t('Sold for {cost}.', { cost: formatCost(offer.gives) }) : t('Bought {items}.', { items: formatCost(offer.gives) }), 'good');
+  requestSave();
+}
+
+export type { MarketStall };
 
 // ---- Photo mode -------------------------------------------------------------------------------
 
@@ -279,6 +334,27 @@ export function interact(stationId: string) {
       break;
     case 'greenhouse':
       if (get().greenhouseBuild.phase === 'done') openPanel('greenhouse');
+      break;
+    case 'jetty':
+      if (get().canoe !== 'built') toast(t('Build a canoe at the workbench to paddle down the river.'));
+      else get().engine?.startTrip('lake');
+      break;
+    case 'berth': {
+      const engine = get().engine;
+      if (!engine || get().riding) break;
+      if (engine.canoeJetty !== stationId) {
+        const at = stationById(engine.canoeJetty ?? '');
+        if (at) toast(t('Your canoe is tied up at the {jetty}.', { jetty: t(at.name).toLowerCase() }));
+        break;
+      }
+      if (engine.board(stationId))
+        once('paddle', t('Click the water to paddle there, or a jetty to land. Paddle into the river mouth to go home.'), 'good');
+      break;
+    }
+    case 'market':
+      set({ marketStall: stationId === 'market:goods' ? 'goods' : 'plants' });
+      openPanel('market');
+      once('market', t('The farmers market takes coins and goods for its plants and materials, and buys driftwood, scrap wood and stones.'));
       break;
     default:
       openPanel(def.kind);
@@ -424,7 +500,7 @@ function tickBird(elapsed: number) {
     }
     return;
   }
-  if (s.birdBusy || s.screen !== 'playing' || !s.arrived || !s.tutorial.done || s.inside || s.sleep) return;
+  if (s.birdBusy || s.screen !== 'playing' || !s.arrived || !s.tutorial.done || s.inside || s.area !== 'valley' || s.sleep) return;
   // A visit cut short by a reload carries on; otherwise a new bird comes once it's due, in daylight.
   const visiting = s.bird.leaveAt > elapsed;
   // Daylight follows the season's day length, within the birds' usual hours.
@@ -476,7 +552,7 @@ function onBirdGift() {
 /** The game is in a state where a visitor can come: playing, arrived, past the tutorial, outdoors and awake. */
 function wildlifeCanCome() {
   const s = get();
-  return s.screen === 'playing' && s.arrived && s.tutorial.done && !s.inside && !s.sleep && !s.wildlifeHere && !s.wildlifeBusy;
+  return s.screen === 'playing' && s.arrived && s.tutorial.done && !s.inside && s.area === 'valley' && !s.sleep && !s.wildlifeHere && !s.wildlifeBusy;
 }
 
 /**
@@ -730,7 +806,7 @@ function onOtterFind() {
 function maybeCelebrateOtter() {
   const s = get();
   const engine = s.engine;
-  if (!engine || s.screen !== 'playing' || !s.arrived || s.inside || s.otterBusy || s.sleep || s.panel || s.fishing) return;
+  if (!engine || s.screen !== 'playing' || !s.arrived || s.inside || s.area !== 'valley' || s.otterBusy || s.sleep || s.panel || s.fishing) return;
   if (s.otter.celebrated || !isBestFriend(s.otter.feeds) || !engine.otterNearPlayer()) return;
   set({ otter: { ...s.otter, celebrated: true }, otterCheer: performance.now() });
   engine.otterCelebrate();
@@ -1217,6 +1293,10 @@ export const cabinUpgradeHoursLeft = () => {
 export function currentGoal(): string | null {
   const s = get();
   if (!s.arrived || !s.tutorial.done) return null;
+  if (s.area === 'lake')
+    return s.riding
+      ? t('Paddle across the lake, land at a jetty, or paddle into the river mouth to go home.')
+      : t('Visit the farmers market, or take the canoe out on the lake.');
   if (s.build.phase !== 'done') {
     const missing = s.build.stagePaid ? {} : missingFor(stageCost(s.build.stageNumber - 1));
     const ids = Object.keys(missing);

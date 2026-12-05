@@ -36,7 +36,23 @@ export interface ScatterRule {
     | 'outerForest'
     | 'outerMeadow'
     /** Coarse far terrain, mostly swallowed by mist. */
-    | 'farForest';
+    | 'farForest'
+    /** The lake area: woods back from the shore, away from the market clearing. */
+    | 'lakeForest';
+}
+
+/**
+ * A lake the stream runs into (the lake area only): a noisy ellipse of open water, with islands
+ * of land in it. It counts as stream for everything that asks how far the water is.
+ */
+export interface LakeShape {
+  x: number;
+  z: number;
+  rx: number;
+  rz: number;
+  /** How ragged the shore is. */
+  noise: number;
+  islands: { x: number; z: number; r: number }[];
 }
 
 export interface WaterStep {
@@ -212,7 +228,16 @@ export const WORLD = {
   ] as ScatterRule[],
 };
 
-export type WorldConfig = typeof WORLD;
+/**
+ * A world layout. The valley is the default; the lake area sets `valley: false` (no cabin, garden,
+ * greenhouse or valley stations to make room for) and has a `lake`, plus spots to keep clear.
+ */
+export type WorldConfig = typeof WORLD & {
+  valley?: boolean;
+  lake?: LakeShape;
+  /** Ground the scatter keeps clear of (the valley derives its own from the stations). */
+  keepClear?: { x: number; z: number; r: number }[];
+};
 
 /** x of the road's centre line at z. */
 export function roadCenterX(z: number, road: RoadConfig = WORLD.road) {

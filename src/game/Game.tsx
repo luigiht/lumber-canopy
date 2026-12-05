@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { Engine } from '@/engine/Engine';
 import { Hud } from '@/ui/Hud';
 import { SPEEDS, useGame } from './store';
-import { canoeWorkCancelled, interact, journalWeather, onBuild, onGreenhouseBuild, payStage, stopFishing, tickWorld, toast, tutorialEvent } from './actions';
+import { canoeWorkCancelled, onTripPhase, interact, journalWeather, onBuild, onGreenhouseBuild, payStage, stopFishing, tickWorld, toast, tutorialEvent } from './actions';
 import { endPlaying, initSession, onArrivalDone } from './session';
 import { loadDisplay } from './display';
 import { SEASONS, growthRate } from '@/config/seasons';
@@ -51,7 +51,9 @@ export default function Game() {
       },
       onGate: () => toast(t('Finish the quick tutorial (or skip it) before crossing the bridge.'), 'warn'),
       onArrivalDone,
-      onArea: (inside, floor) => useGame.setState({ inside, floor, panel: null }),
+      onArea: (inside, floor, area) => useGame.setState({ inside, floor, area, panel: null }),
+      onTrip: onTripPhase,
+      onRiding: (riding, jetty) => useGame.setState(jetty ? { riding, canoeAt: jetty } : { riding }),
       onTaskCancel: () => {
         if (useGame.getState().fishing) stopFishing();
         canoeWorkCancelled();
@@ -76,6 +78,8 @@ export default function Game() {
       engine.interior.setKeepsake(s.journal.rewards.includes('all'));
       // The wing (garden room and guest bedroom) once the cabin upgrade is done.
       engine.setInteriorExpanded(s.cabinUpgrade.done);
+      // The canoe, tied up at the jetty below the bridge once it's built.
+      engine.setCanoeBuilt(s.canoe === 'built');
       engine.stations.setTablePots(s.pots.map((p) => ({ id: p.id, species: p.species, stage: potStage(p, s.growth.pots) })));
       engine.greenhouse.builtDay = s.greenhouse.builtDay;
       engine.greenhouse.setPots(s.greenhouse.pots.map((p) => ({ id: p.id, species: p.species, stage: potStage(p, s.growth.greenhouse) })));
@@ -89,7 +93,7 @@ export default function Game() {
       if (s.screen !== prev.screen) engine.setIntroMode(s.screen !== 'playing');
       // Weather seen in play goes in the journal (including what's falling when a game starts).
       if (s.screen === 'playing' && (s.weather !== prev.weather || prev.screen !== 'playing')) journalWeather(s.weather);
-      if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.compostLevel !== prev.compostLevel || s.growth !== prev.growth || s.journal.rewards !== prev.journal.rewards || s.build.phase !== prev.build.phase || s.greenhouse !== prev.greenhouse || s.greenhouseBuild.phase !== prev.greenhouseBuild.phase || s.cabinUpgrade.done !== prev.cabinUpgrade.done)
+      if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.compostLevel !== prev.compostLevel || s.growth !== prev.growth || s.journal.rewards !== prev.journal.rewards || s.build.phase !== prev.build.phase || s.greenhouse !== prev.greenhouse || s.greenhouseBuild.phase !== prev.greenhouseBuild.phase || s.cabinUpgrade.done !== prev.cabinUpgrade.done || s.canoe !== prev.canoe)
         syncWorld();
     });
 

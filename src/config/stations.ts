@@ -1,6 +1,7 @@
 import { WORLD, roadCenterX } from './world';
 import { FIELD } from './field';
 import { GREENHOUSE } from './greenhouse';
+import { LAKE_JETTIES, MARKET_STALLS, VALLEY_JETTY } from './lake';
 import { INTERIOR_SLOTS, INTERIOR_SPOTS, ROOM_NAMES, slotLayout, type Floor, type InteriorSlot } from './interior';
 
 /**
@@ -31,7 +32,13 @@ export type StationKind =
   /** The garden field in front of the cabin. */
   | 'field'
   /** The greenhouse beside the garden field, once it's built. */
-  | 'greenhouse';
+  | 'greenhouse'
+  /** The valley's canoe jetty: paddle down the river to the lake (once the canoe is built). */
+  | 'jetty'
+  /** The lake: a jetty to board the canoe from, or to land at while paddling. */
+  | 'berth'
+  /** The lake: a market stall. */
+  | 'market';
 
 export interface StationDef {
   id: string;
@@ -45,8 +52,8 @@ export interface StationDef {
   rot?: number;
   spot: [number, number];
   face: [number, number];
-  /** Inside the cabin (interior coordinates) on this floor; outdoors when absent. */
-  area?: 'inside';
+  /** Inside the cabin (interior coordinates) on this floor, or at the lake; in the valley when absent. */
+  area?: 'inside' | 'lake';
   floor?: Floor;
   /** For 'slot' stations: index into DECOR_SLOTS. */
   slot?: number;
@@ -326,6 +333,50 @@ STATIONS.push(
           },
         ]
       : [],
+  ),
+);
+
+/**
+ * The canoe: the valley's jetty (paddle down to the lake once the canoe is built), and at the lake its
+ * jetties and the market stalls. The player stands at a jetty's tip, by the moored canoe.
+ */
+const jettyTip = (j: typeof VALLEY_JETTY): [number, number] => [j.tip - Math.sign(j.tip - j.shore) * 0.25, j.z];
+STATIONS.push(
+  {
+    id: VALLEY_JETTY.id,
+    kind: 'jetty',
+    name: VALLEY_JETTY.name,
+    hint: 'Paddle down the river to the lake',
+    x: (VALLEY_JETTY.shore + VALLEY_JETTY.tip) / 2,
+    z: VALLEY_JETTY.z,
+    spot: jettyTip(VALLEY_JETTY),
+    face: [VALLEY_JETTY.tip + 1, VALLEY_JETTY.z],
+  },
+  ...LAKE_JETTIES.map(
+    (j): StationDef => ({
+      id: j.id,
+      kind: 'berth',
+      name: j.name,
+      hint: 'Get in the canoe',
+      x: (j.shore + j.tip) / 2,
+      z: j.z,
+      spot: jettyTip(j),
+      face: [j.tip + Math.sign(j.tip - j.shore), j.z],
+      area: 'lake',
+    }),
+  ),
+  ...MARKET_STALLS.map(
+    (m): StationDef => ({
+      id: m.id,
+      kind: 'market',
+      name: m.name,
+      hint: m.stall === 'plants' ? 'Plants and seeds' : 'Tools and goods',
+      x: m.x,
+      z: m.z,
+      spot: [m.x - 1.45, m.z],
+      face: [m.x, m.z],
+      area: 'lake',
+    }),
   ),
 );
 

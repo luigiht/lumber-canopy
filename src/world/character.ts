@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { meshModel, PROP_VOXEL } from '@/voxel/greedyMesh';
 import { lumberjack } from '@/voxel/models/lumberjack';
 import { hammerTool, pickaxeTool, rodTool, ROD_TIP } from '@/voxel/models/stations';
+import { canoe, paddle } from '@/voxel/models/lake';
 import type { ToolId } from '@/game/tools';
 import type { NavGrid } from './nav';
 
@@ -13,6 +14,8 @@ const V = PROP_VOXEL;
 const GRIP = -Math.PI / 2;
 const SPEED = 2.2; // tiles per second
 const STRIDE = 0.5; // tiles per full walk cycle
+/** Paddling the canoe across open water. */
+const PADDLE_SPEED = 2.6;
 
 const angleDelta = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -33,6 +36,16 @@ export class Character {
   private workTarget: [number, number] | null = null;
   private workMode: WorkMode = 'swing';
   private fishBlend = 0;
+  /** In the canoe: seated, paddling as it moves (see setRiding). */
+  private riding = false;
+  private rideBlend = 0;
+  /** The tool in hand when not paddling. */
+  private heldTool: ToolId | null = null;
+  /** Placed by the engine each frame (the canoe trip): no path, no snapping to the ground. */
+  private posed = false;
+  private posedMoving = false;
+  private readonly canoeMesh: THREE.Mesh;
+  private readonly paddleMesh: THREE.Mesh;
   private readonly tools = new Map<ToolId, THREE.Mesh>();
   private readonly body = new THREE.Group();
   private readonly head: THREE.Object3D;
@@ -82,6 +95,18 @@ export class Character {
       this.tools.set(id, tool);
     }
 
+    // The canoe sits under the character while riding, with the paddle in the right hand.
+    this.canoeMesh = new THREE.Mesh(meshModel(canoe()), material);
+    this.canoeMesh.castShadow = true;
+    this.canoeMesh.receiveShadow = true;
+    this.canoeMesh.visible = false;
+    this.group.add(this.canoeMesh);
+    this.paddleMesh = new THREE.Mesh(meshModel(paddle()), material);
+    this.paddleMesh.castShadow = true;
+    this.paddleMesh.position.set(0, -5 * V, 0.5 * V);
+    this.paddleMesh.visible = false;
+    this.armR.add(this.paddleMesh);
+
     this.group.add(this.body);
     this.group.name = 'lumberjack';
     this.sync();
@@ -101,18 +126,49 @@ export class Character {
     this.workMode = mode;
   }
 
-  /** Switches the surface the character walks on (outdoors, or a cabin floor). */
+  /** Switches the surface the character walks on (outdoors, a cabin floor, or open water in the canoe). */
   setNav(nav: NavGrid) {
     this.nav = nav;
     this.path = [];
+    this.posed = false;
   }
 
+  /** In the canoe (seated, paddle in hand, moving at paddling speed) or out of it. */
+  setRiding(on: boolean) {
+    this.riding = on;
+    this.canoeMesh.visible = on;
+    this.paddleMesh.visible = on;
+    this.setTool(this.heldTool);
+  }
+
+  get inCanoe() {
+    return this.riding;
+  }
+
+  /**
+   * Puts the character exactly here for this frame (the canoe trip drives it along the river).
+   * `moving` keeps the paddle going. Cleared by `place` or `setNav`.
+   */
+  pose(x: number, y: number, z: number, yaw: number, moving: boolean) {
+    this.posed = true;
+    this.posedMoving = moving;
+    this.path = [];
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    this.yaw = yaw;
+    this.sync();
+  }
+
+  /** Shows the held tool (none while paddling: both hands are on the paddle). */
   setTool(id: ToolId | null) {
-    for (const [key, mesh] of this.tools) mesh.visible = key === id;
+    this.heldTool = id;
+    for (const [key, mesh] of this.tools) mesh.visible = !this.riding && key === id;
   }
 
   /** Puts the character at (x,z) right away, standing still. */
   place(x: number, z: number) {
+    this.posed = false;
     this.path = [];
     this.x = x;
     this.z = z;
@@ -144,7 +200,7 @@ export class Character {
       const dx = tx - this.x;
       const dz = tz - this.z;
       const dist = Math.hypot(dx, dz);
-      const step = SPEED * dt;
+      const step = (this.riding ? PADDLE_SPEED : SPEED) * dt;
       if (dist <= step) {
         this.x = tx;
         this.z = tz;
@@ -199,8 +255,28 @@ export class Character {
     this.head.rotation.x = -0.05 * w + 0.15 * wb + 0.12 * fb;
     this.body.rotation.x = (1 - strike) * 0.12 * wb;
 
-    const targetY = this.nav.heightAt(this.x, this.z);
-    this.y += (targetY - this.y) * (1 - Math.exp(-dt * 16));
+    // In the canoe: sitting with legs out in front, and paddling (one side, then the other) while it moves.
+    this.rideBlend += ((this.riding ? 1 : 0) - this.rideBlend) * (1 - Math.exp(-dt * 10));
+    const rb = this.rideBlend;
+    if (rb > 0.001) {
+      const paddling = this.walking || (this.posed && this.posedMoving);
+      const stroke = Math.sin(time * 4.2);
+      const mix = (from: number, to: number) => from * (1 - rb) + to * rb;
+      this.legL.rotation.x = mix(this.legL.rotation.x, -1.45);
+      this.legR.rotation.x = mix(this.legR.rotation.x, -1.45);
+      this.armR.rotation.x = mix(this.armR.rotation.x, paddling ? -0.75 + stroke * 0.55 : -0.35);
+      this.armL.rotation.x = mix(this.armL.rotation.x, paddling ? -0.75 - stroke * 0.55 : -0.35);
+      // The paddle dips into the water on the right, then sweeps to the left on the way back.
+      this.paddleMesh.rotation.z = paddling ? -0.45 + Math.cos(time * 4.2) * 0.35 : -0.3;
+      this.paddleMesh.rotation.x = -0.2;
+      this.body.position.y = mix(this.body.position.y, -3.5 * V);
+      this.head.rotation.x *= 1 - rb;
+    }
+
+    if (!this.posed) {
+      const targetY = this.nav.heightAt(this.x, this.z);
+      this.y += (targetY - this.y) * (1 - Math.exp(-dt * 16));
+    }
     this.sync();
   }
 

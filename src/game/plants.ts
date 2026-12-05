@@ -17,7 +17,10 @@ export type SpeciesId =
   | 'hoya'
   | 'fiddle'
   | 'pearls'
-  | 'orchid';
+  | 'orchid'
+  | 'jade'
+  | 'anthurium'
+  | 'calamondin';
 
 export interface Species {
   id: SpeciesId;
@@ -204,12 +207,46 @@ export const SPECIES: Record<SpeciesId, Species> = {
     trade: { copper: 3 },
     cuttings: 1,
     fieldSeeds: 1,
-    blurb: 'Arching sprays of two-tone flowers. Only the birds know where its seeds are.',
+    blurb: 'Arching sprays of two-tone flowers. Find its seeds from visiting birds or at the farmers market.',
+  },
+  // Sold only at the farmers market by the lake (see MARKET_ONLY).
+  jade: {
+    id: 'jade',
+    name: 'Jade plant',
+    hours: 11,
+    price: 16,
+    trade: { metal: 1, stone: 4 },
+    cuttings: 3,
+    fieldSeeds: 2,
+    blurb: 'A little succulent tree with thick, glossy leaves on stout branches. The market says it brings luck.',
+  },
+  anthurium: {
+    id: 'anthurium',
+    name: 'Anthurium',
+    hours: 12,
+    price: 20,
+    trade: { glass: 2, rope: 1 },
+    cuttings: 2,
+    fieldSeeds: 2,
+    blurb: 'Heart-shaped leaves and glossy red flowers that last for weeks.',
+  },
+  calamondin: {
+    id: 'calamondin',
+    name: 'Calamondin orange',
+    hours: 16,
+    price: 28,
+    trade: { copper: 2, glass: 1 },
+    cuttings: 1,
+    fieldSeeds: 2,
+    blurb: 'A dwarf citrus tree, fragrant white blossom and little orange fruit at the same time.',
   },
 };
 
-/** Species whose seeds only visiting birds bring (never the river, the otter or the trees). */
+/** Species visiting birds bring, but the river, otter and trees do not. */
 export const BIRD_ONLY: SpeciesId[] = ['orchid'];
+
+/** Species sold only at the farmers market (never found in the river, by the otter or the visitors). */
+export const MARKET_ONLY: SpeciesId[] = ['jade', 'anthurium', 'calamondin'];
 
 export const SPECIES_IDS = Object.keys(SPECIES) as SpeciesId[];
 

@@ -61,33 +61,43 @@ export class Props {
   constructor(ground: Ground, materials: PropMaterials, cfg: WorldConfig = WORLD) {
     const terrain = ground.terrain;
     const rng = makeRng(cfg.seed);
+    // The valley makes room for its cabin, stations and the rest; other areas list their own spots.
+    const valley = cfg.valley !== false;
     // Structures claim their footprint first; nothing else may overlap them.
     const keepOut: { distance(x: number, z: number, model?: ModelKey): number }[] = cfg.placements
       .filter((p) => (MODELS[p.model] as ModelDef).structure)
       .map(footprint);
     // The cabin site is reserved too, so nothing grows through the floor once it's built.
     const k = CABIN.keepOut;
-    keepOut.push({
-      distance: (x: number, z: number) =>
-        Math.hypot(Math.max(0, k.minX - x, x - k.maxX), Math.max(0, k.minZ - z, z - k.maxZ)),
-    });
+    if (valley)
+      keepOut.push({
+        distance: (x: number, z: number) =>
+          Math.hypot(Math.max(0, k.minX - x, x - k.maxX), Math.max(0, k.minZ - z, z - k.maxZ)),
+      });
     // Stations, plant slots and the taxi drop-off get room to stand and walk around. (The greenhouse
-    // came later: its plot is cleared after the random layout instead, see `onPlot` below.)
-    const outdoor = STATIONS.filter((s) => s.area !== 'inside' && s.kind !== 'fishing' && s.kind !== 'door' && s.kind !== 'greenhouse');
+    // came later: its plot is cleared after the random layout instead, see `onPlot` below. The canoe
+    // jetty came later still, on the bank where nothing stood; it's left out so the layout stays as it was.)
+    const outdoor = valley
+      ? STATIONS.filter(
+          (s) => !s.area && s.kind !== 'fishing' && s.kind !== 'door' && s.kind !== 'greenhouse' && s.kind !== 'jetty',
+        )
+      : [];
     // A station's ground and the spot where the player stands beside it.
     const stationClear = (s: { kind: StationDef['kind']; x: number; z: number; spot: [number, number] }) => [
       // Seed trees are broadleaf placements themselves: only the spot beside the trunk is kept clear.
       ...(s.kind === 'tree' ? [] : [{ x: s.x, z: s.z, r: s.kind === 'field' ? 1.6 : 1.0 }]),
       { x: s.spot[0], z: s.spot[1], r: 0.5, except: s.kind === 'tree' ? ('broadleaf' as ModelKey) : undefined },
     ];
-    const spots = [
-      // Outdoor stations only (the bridge and cabin door are part of their structures). A station that
-      // moved keeps its old site clear here, so the random layout below comes out exactly as before.
-      ...outdoor.flatMap((s) => stationClear(s.laidOutAt ? { ...s, ...s.laidOutAt } : s)),
-      ...DECOR_SLOTS.filter((d) => !d.interior).map((d) => ({ x: d.x, z: d.z, r: 0.45 })),
-      ...GROUND_LANTERNS.map((l) => ({ x: l.x, z: l.z, r: 0.35 })),
-      { x: ARRIVAL.spawn.x, z: ARRIVAL.spawn.z, r: 1.2 },
-    ];
+    const spots = valley
+      ? [
+          // Outdoor stations only (the bridge and cabin door are part of their structures). A station that
+          // moved keeps its old site clear here, so the random layout below comes out exactly as before.
+          ...outdoor.flatMap((s) => stationClear(s.laidOutAt ? { ...s, ...s.laidOutAt } : s)),
+          ...DECOR_SLOTS.filter((d) => !d.interior).map((d) => ({ x: d.x, z: d.z, r: 0.45 })),
+          ...GROUND_LANTERNS.map((l) => ({ x: l.x, z: l.z, r: 0.35 })),
+          { x: ARRIVAL.spawn.x, z: ARRIVAL.spawn.z, r: 1.2 },
+        ]
+      : (cfg.keepClear ?? []);
     for (const sp of spots)
       keepOut.push({
         distance: (x: number, z: number, model?: ModelKey) =>
@@ -117,7 +127,7 @@ export class Props {
     // The same goes for the greenhouse plot (all but the log pile it replaces) and the spot the player builds it from.
     const plot = GREENHOUSE_RECT;
     const onPlot = (p: Placement) => {
-      if (p.model === 'logPile') return false;
+      if (!valley || p.model === 'logPile') return false;
       const reach = ((MODELS[p.model] as ModelDef).collide ?? 0) + 0.2;
       const d = Math.hypot(Math.max(0, plot.minX - p.x, p.x - plot.maxX), Math.max(0, plot.minZ - p.z, p.z - plot.maxZ));
       return d < reach || Math.hypot(p.x - GREENHOUSE.workSpot.x, p.z - GREENHOUSE.workSpot.z) < reach + 0.4;
@@ -316,6 +326,9 @@ function inZone(rule: ScatterRule, g: Ground, x: number, z: number): boolean {
       return cheb > playHalf + 0.6 && mat === Mat.Grass && sd > hw + 0.9 && frontSparse(x, z, 0.25);
     case 'outerMeadow':
       return cheb > playHalf + 0.3 && mat === Mat.Grass && sd > hw + 0.3;
+    case 'lakeForest':
+      // Back from the water and out of the market clearing; thin towards the camera so the lake shows.
+      return mat === Mat.Grass && sd > hw + 1.6 && e > 1.5 && frontSparse(x + 6, z + 6, 0.3);
   }
 }
 

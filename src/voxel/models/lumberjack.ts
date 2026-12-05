@@ -1,7 +1,7 @@
 import { VoxelModel } from '../VoxelModel';
 
 /** Colours for the player character, kept local so they read as one palette. */
-const C = {
+const BASE = {
   red: 0xc0392b,
   redDark: 0x7c1f19,
   black: 0x2a1715,
@@ -22,12 +22,8 @@ const C = {
   pompom: 0xf3ead2,
 };
 
-/** Buffalo check: black where both stripes cross, dark red where one does, red elsewhere. */
-function plaid(u: number, v: number) {
-  const a = (u >> 1) & 1;
-  const b = (v >> 1) & 1;
-  return a && b ? C.black : a || b ? C.redDark : C.red;
-}
+/** The colours a figure can swap (the market's stall keepers wear their own). */
+export type LumberjackLook = Partial<typeof BASE>;
 
 export interface LumberjackParts {
   torso: VoxelModel;
@@ -42,7 +38,14 @@ export interface LumberjackParts {
  * from separate voxel parts so limbs can swing. Faces +z.
  * Units are voxels (1/16 tile). Pivots sit on the joints: hips, shoulders and the neck.
  */
-export function lumberjack(): LumberjackParts {
+export function lumberjack(look: LumberjackLook = {}): LumberjackParts {
+  const C = { ...BASE, ...look };
+  /** Buffalo check: black where both stripes cross, dark red where one does, red elsewhere. */
+  const plaid = (u: number, v: number) => {
+    const a = (u >> 1) & 1;
+    const b = (v >> 1) & 1;
+    return a && b ? C.black : a || b ? C.redDark : C.red;
+  };
   // Torso: 8 wide, 6 tall, 4 deep. Origin at the hips.
   const torso = new VoxelModel(8, 6, 4, { x: 4, y: 0, z: 2 });
   for (let y = 0; y < 6; y++)

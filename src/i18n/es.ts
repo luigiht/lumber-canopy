@@ -1,5 +1,16 @@
 /** Spanish. Keyed by the English text used in t(); anything missing shows in English. */
 export const ES: Record<string, string> = {
+  "Land the canoe before switching tools.": "Desembarca de la canoa antes de cambiar de herramienta.",
+  "Canoe button": "Botón de la canoa",
+  "Jade plant": "Planta de jade",
+  "Anthurium": "Anturio",
+  "Calamondin orange": "Naranjo calamondín",
+  "A little succulent tree with thick, glossy leaves on stout branches. The market says it brings luck.": "Un pequeño árbol suculento con hojas gruesas y brillantes en ramas robustas. En el mercado dicen que trae suerte.",
+  "Heart-shaped leaves and glossy red flowers that last for weeks.": "Hojas en forma de corazón y brillantes flores rojas que duran semanas.",
+  "A dwarf citrus tree, fragrant white blossom and little orange fruit at the same time.": "Un cítrico enano con fragantes flores blancas y pequeños frutos naranjas a la vez.",
+  "Arching sprays of two-tone flowers. Find its seeds from visiting birds or at the farmers market.": "Varas arqueadas de flores bicolores. Sus semillas llegan con los pájaros visitantes o se encuentran en el mercado.",
+  "Now and then a bird lands by the cabin. Feed it a seed and it flies off and brings back a gift, sometimes {birdOnly} seeds.": "De vez en cuando un pájaro se posa junto a la cabaña. Dale una semilla y volverá con un regalo, a veces semillas de {birdOnly}.",
+  "Build a canoe at the workbench and paddle down the river to a lake. Land at the jetties and visit the farmers market for plants, seeds and supplies.": "Construye una canoa en el banco de trabajo y rema río abajo hasta un lago. Desembarca en los embarcaderos y visita el mercado para conseguir plantas, semillas y materiales.",
   "Time speed": "Velocidad del tiempo",
   "Pause time": "Pausar el tiempo",
   "Speed {speed}": "Velocidad {speed}",
