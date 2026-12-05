@@ -241,6 +241,28 @@ export const PIXEL_ICONS = {
       '.......OO.......',
     ],
   },
+  // Canoe: a driftwood hull lashed with rope, a paddle across it.
+  canoe: {
+    palette: { O: '#2b1a10', L: '#d39a5e', M: '#b07a45', D: '#8a5a31', R: '#e0cf98', P: '#c49a5c' },
+    rows: [
+      '................',
+      '................',
+      '.............OO.',
+      '............OPPO',
+      '...........OPPO.',
+      '..........OPO...',
+      'OO.......OPO..OO',
+      'OLO.....OPO..OLO',
+      'OLLOOOOOPOOOOLLO',
+      '.OLLRLLLLLLRLLO.',
+      '.OMMRMMMMMMRMMO.',
+      '..ODDDDDDDDDDO..',
+      '...OOOOOOOOOO...',
+      '................',
+      '................',
+      '................',
+    ],
+  },
   rod: {
     palette: { O: '#22252b', L: '#c9ccd2', M: '#9a9ea6', h: '#b07a45', c: '#d9b07a', C: '#a8834f', l: '#ece6d4', r: '#d0402f', w: '#f6f1e6' },
     rows: [

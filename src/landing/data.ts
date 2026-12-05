@@ -10,6 +10,7 @@ import { CONTROLS, TOUCH_CONTROLS } from '@/config/controls';
 import { GREENHOUSE, GREENHOUSE_CAPACITY } from '@/config/greenhouse';
 import { CHAPTER_IDS, TOTAL_PAGES } from '@/game/journal';
 import { WEATHER_KINDS } from '@/config/seasons';
+import { CABIN_UPGRADE } from '@/config/cabinUpgrade';
 
 /*
  * Everything the landing page counts or lists, read straight from the game's own config, so every
@@ -33,6 +34,8 @@ export const COUNTS = {
   daysPerSeason: CALENDAR.daysPerSeason,
   greenhouseStages: GREENHOUSE.stages.length,
   greenhousePots: GREENHOUSE_CAPACITY,
+  wingSpots: DECOR_SLOTS.length - BASE_DECOR_COUNT,
+  upgradeDays: CABIN_UPGRADE.days,
   journalPages: TOTAL_PAGES,
   journalChapters: CHAPTER_IDS.length,
   weatherKinds: WEATHER_KINDS.length,

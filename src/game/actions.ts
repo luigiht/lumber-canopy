@@ -3,6 +3,7 @@ import { useGame, type BuildState, type Panel } from './store';
 import { CABIN } from '@/config/cabin';
 import { BASE_DECOR_COUNT, DECOR_SLOTS, TABLE_SLOTS, activeSlotIndices, slotPlace, stationById } from '@/config/stations';
 import { CABIN_UPGRADE, CABIN_UPGRADE_HOURS } from '@/config/cabinUpgrade';
+import { CANOE } from '@/config/canoe';
 import { formatCost, itemDef, parsePlantItem, type Cost, type ItemId } from './items';
 import { rollBirdGift, rollCatch, rollOtterFind, rollTreeSeed, rollWildlifeGift } from './loot';
 import { BIRDS } from '@/config/birds';
@@ -125,6 +126,54 @@ export function craftPot() {
   give({ pot: 1 });
   toast(t('Made a planter pot from scrap wood.'), 'good');
   requestSave();
+}
+
+// ---- The canoe --------------------------------------------------------------------------------
+
+/** Hammering away at the canoe right now (cancelled if the player walks off). */
+let canoeWorking = false;
+
+/**
+ * Builds the canoe at the workbench: pays the first time, then hammers for a few seconds (quicker with
+ * a better hammer). Walking off leaves it half built, already paid for; building again finishes it.
+ */
+export function buildCanoe() {
+  const s = get();
+  const engine = s.engine;
+  if (!engine || s.canoe === 'built') return;
+  if (s.canoe === 'none') {
+    if (!spend(CANOE.cost)) {
+      toast(t('Not enough yet. You still need {cost}.', { cost: formatCost(missingFor(CANOE.cost)) }), 'warn');
+      return;
+    }
+    set({ canoe: 'paid' });
+    requestSave();
+  }
+  set({ panel: null });
+  canoeWorking = true;
+  engine.setTool('hammer');
+  toast(t('You start building the canoe.'));
+  engine.work('workbench', CANOE.seconds / TOOL_STATS.hammer.buildSpeed[levelIndex(s.tools.hammer)], () => {
+    canoeWorking = false;
+    set({ canoe: 'built' });
+    engine.setTool(get().selectedTool);
+    toast(t('Your canoe is finished! It’s in slot {key} of your toolbar.', { key: CANOE.key }), 'rare');
+    requestSave();
+  });
+}
+
+/** The player walked off mid-build: the canoe waits, half built, at the workbench. */
+export function canoeWorkCancelled() {
+  if (!canoeWorking) return;
+  canoeWorking = false;
+  get().engine?.setTool(get().selectedTool);
+  toast(t('The canoe waits half built at the workbench. Come back to finish it.'));
+}
+
+/** Slot 4: the canoe. Launching it on the river comes later. */
+export function pickCanoe() {
+  if (get().canoe !== 'built') return;
+  toast(t('Your canoe is ready. Launching it on the river is coming soon.'));
 }
 
 // ---- Panels and the tutorial ------------------------------------------------------------------
@@ -323,6 +372,8 @@ export function tickWorld(elapsed: number) {
   if (due(s.compost)) set({ compost: { left: compostStats(s.compostLevel).max, refillAt: 0 } });
   tickBird(elapsed);
   tickWildlife(elapsed);
+  // Clicking somewhere else ends the canoe's work without a cancel event.
+  if (canoeWorking && s.engine?.taskState?.stationId !== 'workbench') canoeWorkCancelled();
   maybeCelebrateOtter();
   journalGrown();
   if (s.screen === 'playing' && greenhouseUnlocked() && !s.greenhouse.seen)

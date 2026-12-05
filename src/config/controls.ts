@@ -5,6 +5,7 @@ export const CONTROLS: { keys: string[]; action: string }[] = [
   { keys: ['Click', 'Tap'], action: 'Walk there' },
   { keys: ['Click a marker'], action: 'Walk to it and use it' },
   { keys: ['1', '2', '3'], action: 'Hammer, fishing rod, pickaxe' },
+  { keys: ['4'], action: 'Canoe (once you’ve built it)' },
   { keys: ['I'], action: 'Inventory' },
   { keys: ['J'], action: 'Naturalist’s journal' },
   { keys: ['P'], action: 'Plants' },

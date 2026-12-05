@@ -26,6 +26,7 @@ A cozy, eco-friendly voxel game that runs in the browser. Arrive by taxi in a mi
 | Scroll, pinch, or + / − | Zoom |
 | W A S D, arrows, right-drag | Pan |
 | 1 / 2 / 3 | Hammer, fishing rod, pickaxe |
+| 4 | Canoe (once you've built it) |
 | I / J / P | Inventory / naturalist's journal / plants |
 | Space | Reel in while fishing |
 | H, or the eye button on touch screens | Hide the UI for screenshots |

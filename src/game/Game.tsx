@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { Engine } from '@/engine/Engine';
 import { Hud } from '@/ui/Hud';
 import { SPEEDS, useGame } from './store';
-import { interact, journalWeather, onBuild, onGreenhouseBuild, payStage, stopFishing, tickWorld, toast, tutorialEvent } from './actions';
+import { canoeWorkCancelled, interact, journalWeather, onBuild, onGreenhouseBuild, payStage, stopFishing, tickWorld, toast, tutorialEvent } from './actions';
 import { endPlaying, initSession, onArrivalDone } from './session';
 import { loadDisplay } from './display';
 import { SEASONS, growthRate } from '@/config/seasons';
@@ -54,6 +54,7 @@ export default function Game() {
       onArea: (inside, floor) => useGame.setState({ inside, floor, panel: null }),
       onTaskCancel: () => {
         if (useGame.getState().fishing) stopFishing();
+        canoeWorkCancelled();
       },
     });
     engine.setSpeed(SPEEDS[useGame.getState().speedIndex].hoursPerSec);

@@ -53,6 +53,9 @@ export interface WildlifeSave {
   id: WildlifeId | null;
 }
 
+/** The canoe: not made yet, paid for and half built at the workbench, or built (it's slot 4 of the toolbar). */
+export type CanoeState = 'none' | 'paid' | 'built';
+
 /** The garden field: how far it's built (0 = an empty plot) and what grows in each bed. */
 export interface FieldSave {
   level: number;
@@ -145,6 +148,8 @@ export interface SaveState {
   /** The river otter: seeds fed (friendship comes from this), its name, and whether the best-friend celebration has played (see game/otter.ts). */
   otter: OtterSave;
   bird: BirdSave;
+  /** The canoe (older saves have none: not made). */
+  canoe: CanoeState;
   /** Seasonal wildlife (older saves have none: the first visitor comes a few hours in). */
   wildlife: WildlifeSave;
   /** The naturalist's journal: what's been discovered and when (see game/journal.ts). */
@@ -186,6 +191,7 @@ export function newGameState(): SaveState {
     otter: { feeds: 0, name: OTTER_DEFAULT_NAME, celebrated: false },
     bird: { nextAt: FIRST_BIRD_HOURS, leaveAt: 0 },
     wildlife: { nextAt: WILDLIFE.firstHours, leaveAt: 0, id: null },
+    canoe: 'none',
     journal: newJournal(),
     savedAt: new Date().toISOString(),
   };
@@ -254,6 +260,7 @@ export function normalizeSave(raw: unknown): SaveState | null {
         : Math.max(0, Number(s.clock?.elapsed) || 0) + FIRST_BIRD_HOURS,
       leaveAt: Math.max(0, Number(s.bird?.leaveAt) || 0),
     },
+    canoe: s.canoe === 'paid' || s.canoe === 'built' ? s.canoe : 'none',
     wildlife: normalizeWildlife(s.wildlife, Math.max(0, Number(s.clock?.elapsed) || 0)),
     playSeconds: Math.max(0, Number(s.playSeconds) || 0),
   };

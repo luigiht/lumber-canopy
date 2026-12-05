@@ -5,6 +5,7 @@ import { useGame } from '@/game/store';
 import { MATERIALS, MATERIAL_IDS, parsePlantItem } from '@/game/items';
 import { TOOLS, TOOL_IDS } from '@/game/tools';
 import { WILDLIFE_DEFS } from '@/config/wildlife';
+import { CANOE } from '@/config/canoe';
 import { DECOR_SLOTS, STATIONS } from '@/config/stations';
 import { SPECIES, potStage } from '@/game/plants';
 import { isFriend, otterDisplayName } from '@/game/otter';
@@ -16,6 +17,7 @@ import {
   finishTutorial,
   openPanel,
   selectTool,
+  pickCanoe,
   stopFishing,
 } from '@/game/actions';
 import { keepThisGame, loadNewerSave } from '@/game/session';
@@ -66,10 +68,11 @@ export function ResourceBar() {
   );
 }
 
-/** Tool slots (1, 2, 3), plus the bag and plants buttons. */
+/** Tool slots (1, 2, 3, and 4 once the canoe is built), plus the bag, journal and plants buttons. */
 export function ToolBar() {
   const selected = useGame((s) => s.selectedTool);
   const tools = useGame((s) => s.tools);
+  const canoe = useGame((s) => s.canoe === 'built');
   // New journal pages not opened yet: a dot on the journal button.
   const fresh = useGame((s) => s.journal.unseen.length > 0);
   return (
@@ -97,6 +100,20 @@ export function ToolBar() {
           </button>
         );
       })}
+      {canoe && (
+        <button
+          aria-label={t('Canoe ({key}): launching it on the river is coming soon', { key: CANOE.key })}
+          title={t('Canoe: launching it on the river is coming soon')}
+          onClick={pickCanoe}
+        >
+          <span className={ui.toolKey} aria-hidden="true">
+            {CANOE.key}
+          </span>
+          <span className={ui.icon} aria-hidden="true">
+            <ItemIcon icon="canoe" />
+          </span>
+        </button>
+      )}
       <span className={ui.divider} aria-hidden="true" />
       <button aria-label={t('Inventory (I)')} title={t('Inventory (I)')} onClick={() => openPanel('inventory')}>
         <span className={ui.toolKey} aria-hidden="true">

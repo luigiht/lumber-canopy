@@ -280,6 +280,15 @@ Three tools, three levels each, upgraded at the workbench (`src/game/tools.ts`).
 | Fishing rod | 10 coins, 2 rope, 1 metal | 30 coins, 3 metal, 1 copper |
 | Pickaxe | 10 coins, 2 metal, 2 driftwood | 30 coins, 3 metal, 1 copper |
 
+## The canoe
+
+Made once, at the workbench's **Make** tab (`src/config/canoe.ts`), from **12 driftwood and 4 rope**.
+
+- **Building:** **Build canoe** pays and closes the panel, and the player hammers at the bench for 10 seconds (7.4 with a level 2 hammer, 5.7 at level 3).
+- **Interrupted:** walking off leaves it half built and already paid for. The card then says so, and **Finish canoe** carries on with no further cost.
+- **Finished:** its card is stamped "Ready", and the canoe takes **slot 4** of the toolbar (key **4**). For now, using it only says that launching it on the river is coming soon: putting it in the water and floating downstream comes later.
+- **Saved** as `canoe` (`'none'`, `'paid'` or `'built'`). Older saves have no canoe.
+
 ## The otter
 
 A shy otter sits on the east bank just downstream of the bridge, reachable during the tutorial (`src/game/otter.ts`, `src/world/otter.ts`).
@@ -387,7 +396,7 @@ A book of everything discovered in the valley (`src/game/journal.ts`), opened wi
 
 - **Top left:** clock and calendar, then the resource bar in two rows of four (driftwood, scrap wood, stones, metal, soil, rope, seeds and cuttings, coins).
 - **Top centre:** the tutorial step, then the current goal.
-- **Bottom centre:** tools (1/2/3), inventory (I), the naturalist's journal (J) and plants (P). The journal button shows an amber dot while there are new pages to read.
+- **Bottom centre:** tools (1/2/3, and 4 for the canoe once it's built), inventory (I), the naturalist's journal (J) and plants (P). The journal button shows an amber dot while there are new pages to read.
 - **Bottom right:** rotate and zoom buttons.
 - **H** hides all UI for screenshots. On phones and touch screens an **eye** button left of the gear does the same: while the UI is hidden only the eye (now closed) and the gear stay, and tapping the eye brings everything back.
 - **Language:** English, Spanish or Italian, chosen at the bottom of the start screens or in Settings → Language (remembered in the browser; the first time it follows the browser's language).

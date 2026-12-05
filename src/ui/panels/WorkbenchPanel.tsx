@@ -8,6 +8,7 @@ import { MAX_TOOL_LEVEL, TOOLS, TOOL_IDS } from '@/game/tools';
 import {
   POT_COST,
   basePlacedCount,
+  buildCanoe,
   cabinUpgradeHoursLeft,
   cabinUpgradeOffered,
   cabinUpgradeProgress,
@@ -29,6 +30,7 @@ import {
 } from '@/game/actions';
 import { GREENHOUSE, GREENHOUSE_CAPACITY } from '@/config/greenhouse';
 import { CABIN_UPGRADE } from '@/config/cabinUpgrade';
+import { CANOE } from '@/config/canoe';
 import { BASE_DECOR_COUNT } from '@/config/stations';
 import { useEffect, useId, useRef, useState, type ComponentType, type KeyboardEvent } from 'react';
 import hud from '../hud.module.css';
@@ -38,7 +40,7 @@ import { CloseIcon, Dialog } from '../Dialog';
 import ui from '../ui.module.css';
 import bench from './workbench.module.css';
 
-/** Make planter pots from scrap wood. */
+/** Make planter pots from scrap wood, and the canoe (once). */
 function MakeTab() {
   return (
     <ul className={ui.list}>
@@ -63,7 +65,43 @@ function MakeTab() {
           </button>
         </div>
       </li>
+      <CanoeCard />
     </ul>
+  );
+}
+
+/** The canoe: paid once, hammered together here, then it's slot 4 of the toolbar. */
+function CanoeCard() {
+  const canoe = useGame((s) => s.canoe);
+  useGame((s) => s.inventory);
+  const affordable = canoe === 'paid' || canAfford(CANOE.cost);
+  return (
+    <li className={ui.card}>
+      <div className={ui.cardTitle}>
+        <span>
+          <span className={ui.icon}>
+            <ItemIcon icon="canoe" />
+          </span>{' '}
+          {t('Canoe')}
+        </span>
+        {canoe === 'built' && <span className={ui.stamp}>{t('Ready')}</span>}
+      </div>
+      <p className={ui.note}>{t('Driftwood lashed together with rope into a little canoe. Soon you’ll be able to put it in the river and float downstream.')}</p>
+      {canoe === 'built' ? (
+        <p className={`${ui.note} ${ui.good}`}>{t('Ready in slot {key} of your toolbar.', { key: CANOE.key })}</p>
+      ) : (
+        <div className={ui.costRow}>
+          <span className={`${ui.small} ${affordable ? ui.good : ui.warn}`}>
+            {canoe === 'paid'
+              ? t('Half built: materials already paid.')
+              : `${formatCost(CANOE.cost)}${affordable ? '' : ` ${t('(need {cost} more)', { cost: formatCost(missingFor(CANOE.cost)) })}`}`}
+          </span>
+          <button className={`${ui.text} ${affordable ? ui.primary : ''}`} onClick={buildCanoe} disabled={!affordable}>
+            {canoe === 'paid' ? t('Finish canoe') : t('Build canoe')}
+          </button>
+        </div>
+      )}
+    </li>
   );
 }
 

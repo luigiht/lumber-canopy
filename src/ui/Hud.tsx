@@ -5,7 +5,8 @@ import { useGame } from '@/game/store';
 import { SeasonLabel, SeasonNotice } from './SeasonHud';
 import { isNightAt } from '@/config/seasons';
 import { TOOLS, TOOL_IDS } from '@/game/tools';
-import { openPanel, selectTool, stopFishing } from '@/game/actions';
+import { openPanel, pickCanoe, selectTool, stopFishing } from '@/game/actions';
+import { CANOE } from '@/config/canoe';
 import { Settings } from './Settings';
 import { BuildPrompt } from './BuildPrompt';
 import { Coach, FishingGame, NewerSaveNotice, OtterHearts, ResourceBar, TaskBar, Toasts, ToolBar, WorldMarkers } from './GameHud';
@@ -51,6 +52,7 @@ function useHotkeys(enabled: boolean) {
       else if (e.code === 'KeyP') openPanel('plants');
       else if (e.code === 'KeyJ') openPanel('journal');
       else if (e.key === 'Escape' && s.fishing) stopFishing();
+      else if (e.key === CANOE.key) pickCanoe();
       else {
         const tool = TOOL_IDS.find((id) => TOOLS[id].key === e.key);
         if (tool) selectTool(tool);

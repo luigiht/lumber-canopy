@@ -20,6 +20,11 @@ const FEATURES = [
     text: 'Now and then a bird lands by the cabin. Feed it a seed and it flies off and brings back a gift. Only birds know where to find {birdOnly} seeds.',
   },
   {
+    icon: 'fox',
+    title: 'Seasonal wildlife',
+    text: 'Each season brings its own visitor: ducks on the river in spring, a heron in the shallows in summer, a fox at the forest edge in autumn and a roe deer in winter. Feed one a seed for a small gift and a page in your journal.',
+  },
+  {
     icon: 'seed',
     title: 'A garden field',
     text: 'Pick seeds the wind leaves in the broadleaf trees, then build raised beds and sow them to grow more seeds of the same kind.',
@@ -30,6 +35,11 @@ const FEATURES = [
     text: 'A second building for the late game, raised in {greenhouseStages} stages from copper and glass. Its {greenhousePots} pots grow at summer speed all year, even under snow.',
   },
   {
+    icon: 'door',
+    title: 'A bigger cabin',
+    text: 'Fill every plant spot and the workbench can add a wing: a living room by the fire, a garden room and a guest bedroom upstairs, with {wingSpots} more spots for plants. It builds itself over {upgradeDays} in-game days.',
+  },
+  {
     icon: 'book',
     title: 'A naturalist’s journal',
     text: '{journalPages} pages to discover across {journalChapters} chapters: every plant you grow, bird gift, otter find, seasonal animal fed and kind of weather, each dated when you first found it.',
@@ -38,6 +48,11 @@ const FEATURES = [
     icon: 'soil',
     title: 'A compost heap',
     text: 'Scoop soil for every pot and bed, and upgrade the heap {compostUpgrades} times so it holds more and refills faster.',
+  },
+  {
+    icon: 'canoe',
+    title: 'A canoe',
+    text: 'Lash driftwood together with rope at the workbench to make a canoe of your own. Soon it will carry you down the river.',
   },
   {
     icon: 'potted',
