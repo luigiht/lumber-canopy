@@ -5,10 +5,10 @@ import { SEASONS, growthRate } from '@/config/seasons';
 import { GrowthNote } from './GrowthNote';
 
 import { useGame } from '@/game/store';
-import { DECOR_SLOTS, slotPlace } from '@/config/stations';
+import { slotPlace } from '@/config/stations';
 import { itemDef, parsePlantItem, plantIcon, type ItemId } from '@/game/items';
 import { SPECIES, STAGE_NAMES, potHoursLeft, potProgress, potStage, type SpeciesId } from '@/game/plants';
-import { count, pickUpPlant, plant, potUp, potsAt, takeCuttings, type PotPlace } from '@/game/actions';
+import { count, pickUpPlant, plant, potUp, potsAt, slotCount, takeCuttings, type PotPlace } from '@/game/actions';
 import { Dialog, Section } from '../Dialog';
 import { ItemIcon } from '../ItemIcon';
 import hud from '../hud.module.css';
@@ -37,6 +37,7 @@ export function PlantsPanel({ at }: { at: PotPlace | null }) {
   }) as ItemId[];
   const bagPlants = Object.keys(inventory).filter((id) => parsePlantItem(id)?.kind === 'plant' && inventory[id] > 0);
   const placed = decor.filter(Boolean).length;
+  const upgraded = useGame((s) => s.cabinUpgrade.done);
 
   return (
     <Dialog title={glass ? t('Greenhouse') : atTable ? t('Potting table') : t('Plants')} onClose={() => useGame.setState({ panel: null })} wide>
@@ -151,7 +152,7 @@ export function PlantsPanel({ at }: { at: PotPlace | null }) {
 
       {/* Plants on display are managed from the Plants panel (P), not at the potting table. */}
       {!atTable && (
-        <Section title={t('In and around your cabin · {n} of {total}', { n: placed, total: DECOR_SLOTS.length })}>
+        <Section title={t('In and around your cabin · {n} of {total}', { n: placed, total: slotCount() })}>
           <p className={ui.note}>{t('Every 4 plants on display makes room for one more pot on the table.')}</p>
           {placed > 0 && (
             <ul className={ui.list}>
@@ -160,7 +161,7 @@ export function PlantsPanel({ at }: { at: PotPlace | null }) {
                   <li key={i} className={ui.spread}>
                     <span>
                       <ItemIcon icon={plantIcon(sp as SpeciesId)} /> {t(SPECIES[sp as SpeciesId].name)}
-                      <span className={ui.muted}> · {t(slotPlace(i))}</span>
+                      <span className={ui.muted}> · {t(slotPlace(i, upgraded))}</span>
                     </span>
                     <button className={ui.text} onClick={() => pickUpPlant(i)}>
                       {t('Pick up')}

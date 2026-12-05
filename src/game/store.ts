@@ -3,7 +3,7 @@ import type { Engine } from '@/engine/Engine';
 import type { Account } from '@/services/account';
 import type { SpeciesId, Pot } from './plants';
 import type { ToolId } from './tools';
-import { newGameState, type BirdSave, type FieldSave, type GreenhouseSave, type GrowthClocks, type NodeState, type Stats, type SaveState } from './save';
+import { newGameState, type BirdSave, type CabinUpgradeSave, type FieldSave, type GreenhouseSave, type GrowthClocks, type NodeState, type Stats, type SaveState } from './save';
 import type { WeatherKind } from '@/config/seasons';
 import type { OtterSave } from './otter';
 import type { JournalSave } from './journal';
@@ -86,6 +86,7 @@ export interface Progress {
   growth: GrowthClocks;
   field: FieldSave;
   greenhouse: GreenhouseSave;
+  cabinUpgrade: CabinUpgradeSave;
   arrived: boolean;
   tutorial: { done: boolean; step: number };
   stats: Stats;
@@ -164,9 +165,9 @@ export const SPEEDS = [
 ] as const;
 
 export function progressOf(save: SaveState): Progress {
-  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, arrived, tutorial, stats, otter, bird, journal } =
+  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, journal } =
     save;
-  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, arrived, tutorial, stats, otter, bird, journal };
+  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, journal };
 }
 
 /** A build before the engine's first report. */

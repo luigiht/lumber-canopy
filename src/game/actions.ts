@@ -1,7 +1,8 @@
 import { t } from '@/i18n';
 import { useGame, type BuildState, type Panel } from './store';
 import { CABIN } from '@/config/cabin';
-import { DECOR_SLOTS, TABLE_SLOTS, slotPlace, stationById } from '@/config/stations';
+import { BASE_DECOR_COUNT, DECOR_SLOTS, TABLE_SLOTS, activeSlotIndices, slotPlace, stationById } from '@/config/stations';
+import { CABIN_UPGRADE, CABIN_UPGRADE_HOURS } from '@/config/cabinUpgrade';
 import { formatCost, itemDef, parsePlantItem, type Cost, type ItemId } from './items';
 import { rollBirdGift, rollCatch, rollOtterFind, rollTreeSeed } from './loot';
 import { BIRDS } from '@/config/birds';
@@ -199,7 +200,8 @@ export function interact(stationId: string) {
       openPanel('bed');
       break;
     case 'slot':
-      set({ placeSlot: def.slot ?? null });
+      if (def.slot === undefined || !slotAvailable(def.slot)) return;
+      set({ placeSlot: def.slot });
       openPanel('place');
       break;
     case 'greenhouse':
@@ -215,7 +217,7 @@ function startNodeRefill(node: NodeState, take: number, hours: number): NodeStat
   return { left, refillAt: node.refillAt || get().elapsed + hours };
 }
 
-const hoursText = (h: number) => (h < 1 ? t('less than an hour') : t('about {n} in-game hours', { n: Math.ceil(h) }));
+export const hoursText = (h: number) => (h < 1 ? t('less than an hour') : t('about {n} in-game hours', { n: Math.ceil(h) }));
 
 export function gatherRock(index: number) {
   const s = get();
@@ -319,6 +321,15 @@ export function tickWorld(elapsed: number) {
   journalGrown();
   if (s.screen === 'playing' && greenhouseUnlocked() && !s.greenhouse.seen)
     once('greenhouse', t('A new project is waiting at the workbench: a greenhouse.'), 'good');
+  // The cabin upgrade finishes on its own once its time has passed.
+  const c = get().cabinUpgrade;
+  if (c.readyAt !== null && !c.done && elapsed >= c.readyAt) {
+    set({ cabinUpgrade: { ...c, done: true } });
+    toast(t('The cabin upgrade is finished! Step inside: there’s a whole new wing.'), 'rare');
+    requestSave();
+  }
+  if (s.screen === 'playing' && c.startedAt === null && cabinUpgradeUnlocked())
+    once('cabinUpgrade', t('Every spot has a plant. The workbench can upgrade the cabin now.'), 'good');
 }
 
 // ---- Birds ------------------------------------------------------------------------------------
@@ -666,6 +677,12 @@ export function markJournalSeen(chapter: Chapter, key: string) {
 
 export const placedCount = () => get().decor.filter(Boolean).length;
 
+/** Can a plant go in this spot now? The wing's spots only exist once the cabin upgrade is done. */
+export const slotAvailable = (i: number) => !DECOR_SLOTS[i]?.expansion || get().cabinUpgrade.done;
+
+/** How many spots there are right now (the wing's count once the cabin upgrade is done). */
+export const slotCount = () => activeSlotIndices(get().cabinUpgrade.done).length;
+
 /** Pots the potting table holds; every 4 plants on display adds one, up to the table's size. */
 export const tableCapacity = () => Math.min(TABLE_SLOTS.length, 3 + Math.floor(placedCount() / 4));
 
@@ -750,6 +767,7 @@ export function takeCuttings(potId: number, place: PotPlace = 'table') {
 
 /** Puts a plant from the bag on display in a chosen spot (the player walks there to do it). */
 export function placePlant(species: SpeciesId, slot: number) {
+  if (!slotAvailable(slot)) return;
   if (get().decor[slot]) {
     toast(t('There’s already a plant there.'), 'warn');
     return;
@@ -765,7 +783,7 @@ export function placePlant(species: SpeciesId, slot: number) {
   const name = t(SPECIES[species].name);
   toast(
     ds.interior
-      ? t('Placed a {name} in the {room}.', { name, room: t(slotPlace(slot)).toLowerCase() })
+      ? t('Placed a {name} in the {room}.', { name, room: t(slotPlace(slot, get().cabinUpgrade.done)).toLowerCase() })
       : t('Placed a {name} on the porch.', { name }),
     'good',
   );
@@ -977,6 +995,56 @@ export function onGreenhouseBuild(build: BuildState) {
   } else if (prev.stageCount !== 0 && build.stageNumber !== prev.stageNumber) requestSave();
 }
 
+// ---- Cabin upgrade ------------------------------------------------------------------------------
+
+/** The Upgrade cabin tab is on the workbench (locked or not) once the cabin is finished, like the greenhouse. */
+export const cabinUpgradeOffered = () => get().build.phase === 'done';
+
+/** Plants on the spots every cabin has (the wing's don't count towards unlocking). */
+export const basePlacedCount = () => {
+  const d = get().decor;
+  return activeSlotIndices(false).filter((i) => d[i]).length;
+};
+
+/** Every one of the cabin's spots has a plant: the upgrade can be paid for. */
+export const cabinUpgradeUnlocked = () => cabinUpgradeOffered() && basePlacedCount() >= BASE_DECOR_COUNT;
+
+/** The workbench's Upgrade cabin tab has been looked at: it's no longer new. */
+export function markCabinUpgradeSeen() {
+  const c = get().cabinUpgrade;
+  if (c.seen) return;
+  set({ cabinUpgrade: { ...c, seen: true } });
+  requestSave();
+}
+
+/** Pays for the cabin upgrade; the work then finishes on its own after CABIN_UPGRADE_HOURS. */
+export function startCabinUpgrade() {
+  const s = get();
+  if (!cabinUpgradeUnlocked() || s.cabinUpgrade.startedAt !== null) return;
+  if (!spend(CABIN_UPGRADE.cost)) {
+    toast(t('Not enough yet. You still need {cost}.', { cost: formatCost(missingFor(CABIN_UPGRADE.cost)) }), 'warn');
+    return;
+  }
+  const startedAt = s.elapsed;
+  set({ cabinUpgrade: { ...s.cabinUpgrade, seen: true, startedAt, readyAt: startedAt + CABIN_UPGRADE_HOURS }, panel: null });
+  toast(t('The cabin upgrade is under way. It’ll be ready in {time}.', { time: hoursText(CABIN_UPGRADE_HOURS) }), 'good');
+  requestSave();
+}
+
+/** 0..1 of the work done (0 before it starts, 1 once finished). */
+export function cabinUpgradeProgress() {
+  const { cabinUpgrade: c, elapsed } = get();
+  if (c.done) return 1;
+  if (c.startedAt === null || c.readyAt === null || c.readyAt <= c.startedAt) return 0;
+  return Math.max(0, Math.min(1, (elapsed - c.startedAt) / (c.readyAt - c.startedAt)));
+}
+
+/** In-game hours still to go (0 when not under way, or finished). */
+export const cabinUpgradeHoursLeft = () => {
+  const { cabinUpgrade: c, elapsed } = get();
+  return c.done || c.readyAt === null ? 0 : Math.max(0, c.readyAt - elapsed);
+};
+
 /** What to do next, shown under the calendar once the tutorial is done. */
 export function currentGoal(): string | null {
   const s = get();
@@ -1002,8 +1070,10 @@ export function currentGoal(): string | null {
       return t('Greenhouse, {stage}: you still need {cost}.', { stage: t(gb.stageName).toLowerCase(), cost: formatCost(missing) });
     return gb.phase === 'plot' ? t('Head to the log pile by the garden field to start your greenhouse.') : t('Keep building your greenhouse.');
   }
+  const cu = s.cabinUpgrade;
+  if (cu.startedAt !== null && !cu.done) return t('The cabin upgrade is under way: ready in {time}.', { time: hoursText(cabinUpgradeHoursLeft()) });
   if (s.field.level === 0) return t('Build a garden field in front of your cabin to grow more seeds.');
-  const insideSlots = DECOR_SLOTS.map((d, i) => (d.interior ? i : -1)).filter((i) => i >= 0);
+  const insideSlots = activeSlotIndices(cu.done).filter((i) => DECOR_SLOTS[i].interior);
   const inside = insideSlots.filter((i) => s.decor[i]).length;
   const bagPlants = Object.keys(s.inventory).some((id) => id.startsWith('plant:') && s.inventory[id] > 0);
   if (inside < insideSlots.length && bagPlants)
@@ -1011,7 +1081,14 @@ export function currentGoal(): string | null {
       ? t('Click a saucer to place a plant: {n} of {total} spots filled.', { n: inside, total: insideSlots.length })
       : t('Go inside your cabin and place your plants: {n} of {total} spots filled.', { n: inside, total: insideSlots.length });
   const placed = placedCount();
-  if (placed >= DECOR_SLOTS.length) return t('Your cabin is full of plants. Keep propagating and upgrading!');
+  const all = slotCount();
+  if (placed >= all) {
+    if (cu.done) return t('Your cabin is full of plants. Keep propagating and upgrading!');
+    const missing = missingFor(CABIN_UPGRADE.cost);
+    return Object.keys(missing).length
+      ? t('Every spot has a plant. For the cabin upgrade you still need {cost}.', { cost: formatCost(missing) })
+      : t('Every spot has a plant. Start the cabin upgrade at the workbench.');
+  }
   if (!s.pots.length) return t('Plant a cutting or seeds at the potting table.');
-  return t('Fill your cabin with plants: {n} of {total} inside, {placed} of {all} in all.', { n: inside, total: insideSlots.length, placed, all: DECOR_SLOTS.length });
+  return t('Fill your cabin with plants: {n} of {total} inside, {placed} of {all} in all.', { n: inside, total: insideSlots.length, placed, all });
 }

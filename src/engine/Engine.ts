@@ -29,7 +29,7 @@ import { Interior } from '@/world/interior';
 import { Otter } from '@/world/otter';
 import { Bird } from '@/world/bird';
 import { BIRD_PERCHES } from '@/config/birds';
-import { INTERIOR_SPOTS, type Floor } from '@/config/interior';
+import { INTERIOR, INTERIOR_SPOTS, type Floor } from '@/config/interior';
 import { CABIN } from '@/config/cabin';
 import { ARRIVAL, GATE_X, GROUND_LANTERNS, TAXI_LANE, stationById } from '@/config/stations';
 import type { BuildState } from '@/game/store';
@@ -336,7 +336,10 @@ export class Engine {
     this.bird.update(dt, this.time);
     this.updateFishingLine();
     this.marker.update(dt, !this.character.walking);
-    if (this.inside) this.interior.update(this.iso.yawAngle, this.dayNight.nightFactor, this.cozy);
+    if (this.inside) {
+      this.interior.update(this.iso.yawAngle, this.dayNight.nightFactor, this.cozy, this.character.x);
+      this.followIntoWing();
+    }
     this.mist.update(dt, this.time, this.dayNight.hour, this.dayNight.background, this.dayNight.nightFactor, this.iso.yawAngle);
     this.outline.uniforms.fogColor.value.copy(this.dayNight.background);
     this.outline.uniforms.fogNear.value = this.dayNight.fog.near;
@@ -1014,8 +1017,8 @@ export class Engine {
     this.outside.visible = false;
     this.interior.group.visible = true;
     this.dayNight.indoor = true;
-    // Concentrate the shadow map on the cabin for crisp, blocky shadows.
-    this.dayNight.setShadowExtent(9);
+    // Concentrate the shadow map on the cabin for crisp, blocky shadows (a little wider with the wing).
+    this.dayNight.setShadowExtent(this.interior.expanded ? 13 : 9);
     this.otter.park(CABIN_DOOR_SPOT);
     // The room is roomy: pull back far enough to take it all in.
     this.iso.setZoom(1.5);
@@ -1053,8 +1056,39 @@ export class Engine {
     this.character.setNav(this.nav);
     const [x, z] = this.nav.snap(at.x, at.z);
     this.character.place(x, z);
-    this.iso.focus(0.3, floor === 1 ? -1.4 : 0.2);
+    this.inWing = false;
+    this.focusRoom();
     this.events.onArea?.(true, floor);
+  }
+
+  /** The player is in the wing the cabin upgrade adds (the camera looks at it instead of the main room). */
+  private inWing = false;
+
+  /** Points the indoor camera at the room the player is in: the main room, or the wing. */
+  private focusRoom() {
+    this.iso.focus(this.inWing ? -6.6 : 0.3, this.floor === 1 ? -1.4 : 0.2);
+  }
+
+  /** Indoors with the wing built: the camera moves over when the player walks through a doorway. */
+  private followIntoWing() {
+    if (!this.interior.expanded) return;
+    const inWing = this.character.x < INTERIOR.minX - INTERIOR.wallThickness / 2;
+    if (inWing === this.inWing) return;
+    this.inWing = inWing;
+    this.focusRoom();
+  }
+
+  /**
+   * Builds the cabin's wing once the cabin upgrade is done (and on loading a game where it is). If
+   * the player is indoors, they move onto the new, larger floor plan where they stand.
+   */
+  setInteriorExpanded(on: boolean) {
+    if (!this.interior.setExpanded(on) || !this.inside) return;
+    this.dayNight.setShadowExtent(13);
+    this.nav = this.interior.navs[this.floor];
+    this.character.setNav(this.nav);
+    const [x, z] = this.nav.snap(this.character.x, this.character.z);
+    this.character.place(x, z);
   }
 
   /** Sleeps until `wakeHour` (the next time the clock reaches it); returns the hours slept. */

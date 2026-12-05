@@ -301,10 +301,44 @@ export function wallShelf(width: number): VoxelModel {
   return m;
 }
 
-export function table(): VoxelModel {
-  const m = new VoxelModel(22, 12, 14);
-  m.box(0, 10, 0, 21, 11, 13, (x) => (x % 7 === 6 ? C.plankDark : C.plankLight));
-  for (const [x, z] of [[1, 1], [19, 1], [1, 11], [19, 11]]) m.box(x, 0, z, x + 1, 9, z + 1, C.plankSeam);
+/** Dining table, `width` voxels long (along x). */
+export function table(width = 22): VoxelModel {
+  const m = new VoxelModel(width, 12, 14);
+  m.box(0, 10, 0, width - 1, 11, 13, (x) => (x % 7 === 6 ? C.plankDark : C.plankLight));
+  for (const [x, z] of [[1, 1], [width - 3, 1], [1, 11], [width - 3, 11]]) m.box(x, 0, z, x + 1, 9, z + 1, C.plankSeam);
+  return m;
+}
+
+/**
+ * A freestanding open shelving unit, `length` voxels long (along x) and `height` tall, open on both
+ * sides to stand in a room as a divider: plank shelves on dark posts, with vases, jugs, books and a
+ * little trailing pot on the lower shelves. Its top is clear for plants.
+ */
+export function islandShelf(length: number, height: number): VoxelModel {
+  const D = 8;
+  const m = new VoxelModel(length, height, D);
+  for (const x of [0, Math.floor(length / 2), length - 1]) for (const z of [0, D - 1]) m.box(x, 0, z, x, height - 1, z, C.beamDark);
+  const shelves = [1, Math.round(height * 0.5), height - 1];
+  for (const y of shelves) m.box(0, y, 0, length - 1, y, D - 1, (x) => (x % 8 === 7 ? C.plankDark : C.plankLight));
+  const mid = shelves[1] + 1;
+  // Bottom shelf: a tall teal vase, a stack of books and a fat cream jug.
+  m.box(3, 2, 3, 5, 7, 5, C.tealDark);
+  m.box(3, 8, 3, 5, 8, 5, C.teal);
+  m.box(4, 9, 4, 4, 9, 4, C.teal);
+  for (let x = 9; x <= 13; x++) m.box(x, 2, 2, x, 6 - (x % 2), 6, C.book[x % C.book.length]);
+  m.box(length - 9, 2, 2, length - 5, 5, 6, C.cream);
+  m.box(length - 8, 6, 3, length - 6, 6, 5, C.creamDark);
+  m.box(length - 4, 4, 3, length - 3, 5, 4, C.cream); // its handle
+  // Middle shelf: a terracotta vase, a little trailing pot and a pair of glass bottles.
+  m.box(3, mid, 3, 6, mid + 3, 5, C.rust);
+  m.box(4, mid + 4, 3, 5, mid + 5, 5, C.rustLight);
+  m.box(11, mid, 2, 14, mid + 2, 5, C.rustLight);
+  for (const [x, z] of [[11, 2], [13, 3], [12, 5], [14, 5], [10, 4]]) m.set(x, mid + 3, z, C.moss);
+  for (const [x, z] of [[10, 2], [15, 6]]) m.box(x, mid - 1, z, x, mid + 1, z, C.moss); // tendrils over the edge
+  for (const [x, col] of [[length - 8, C.glass], [length - 5, C.glassLight]] as const) {
+    m.box(x, mid, 3, x + 1, mid + 4, 4, col);
+    m.box(x, mid + 5, 3, x + 1, mid + 5, 4, C.plankSeam);
+  }
   return m;
 }
 

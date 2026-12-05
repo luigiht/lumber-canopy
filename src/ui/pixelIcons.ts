@@ -971,6 +971,29 @@ export const PIXEL_ICONS = {
       '................',
     ],
   },
+  // The workbench (its marker and the panel's title): a pegboard with a saw hung on it over a bench
+  // with a vise on the left and a block of wood on the right, a stretcher between its legs.
+  workbench: {
+    palette: { O: '#2b1a10', P: '#8a5a31', p: '#4a2f1b', H: '#c4673f', I: '#c9ccd2', i: '#6b7078', L: '#d39a5e', M: '#b07a45', D: '#8a5a31', K: '#5a3a22' },
+    rows: [
+      '.OOOOOOOOOOOOOO.',
+      '.OPPPpPPPPpPPPO.',
+      '.OPHHIIIIIIIPPO.',
+      '.OPHHIIIIIIiPPO.',
+      '.OPPPPPPPPPPPPO.',
+      '.OpPPPPpPPPPpPO.',
+      '.OOOOOOOOOOOOOO.',
+      '.OIIIO.....OOO..',
+      '.OiiiO.....OMO..',
+      'OOOOOOOOOOOOOOOO',
+      'OLLLLLLLLLLLLLLO',
+      'OMMMMMMMMMMMMMDO',
+      'OOKOOOOOOOOOOKOO',
+      '.OKO........OKO.',
+      '.OKOOOOOOOOOOKO.',
+      '.OOO........OOO.',
+    ],
+  },
   // The potting table (its marker): a workbench with a trowel and a pot with a seedling.
   pottingTable: {
     palette: { O: '#2b1a10', L: '#d39a5e', M: '#b07a45', D: '#8a5a31', K: '#5a3a22', T: '#c4673f', t: '#8f4428', H: '#e08a5a', S: '#3d2a1a', G: '#7fae4a', g: '#4f7a2c', I: '#9a9ea6', i: '#5e6168', W: '#d8c69c' },

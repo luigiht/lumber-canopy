@@ -1,7 +1,7 @@
 import { SPECIES, SPECIES_IDS, type SpeciesId } from '@/game/plants';
 import { CABIN } from '@/config/cabin';
 import { TOOLS, TOOL_IDS, MAX_TOOL_LEVEL } from '@/game/tools';
-import { DECOR_SLOTS } from '@/config/stations';
+import { BASE_DECOR_COUNT, DECOR_SLOTS } from '@/config/stations';
 import { OTTER_LEVELS, FRIEND_FEEDS } from '@/game/otter';
 import { LANGUAGES } from '@/i18n';
 import { CALENDAR } from '@/config/calendar';
@@ -21,9 +21,10 @@ export const COUNTS = {
   stages: CABIN.stages.length,
   tools: TOOL_IDS.length,
   toolLevels: MAX_TOOL_LEVEL,
-  spots: DECOR_SLOTS.length,
+  // The spots every finished cabin has; the wing's extra ones come with the cabin upgrade.
+  spots: BASE_DECOR_COUNT,
   porchSpots: DECOR_SLOTS.filter((d) => d.porch).length,
-  insideSpots: DECOR_SLOTS.filter((d) => d.interior).length,
+  insideSpots: DECOR_SLOTS.filter((d) => d.interior && !d.expansion).length,
   materials: MATERIAL_IDS.length,
   otterLevels: OTTER_LEVELS.length,
   friendFeeds: FRIEND_FEEDS,

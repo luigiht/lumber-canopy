@@ -35,7 +35,7 @@ export const MATERIALS: Record<MaterialId, ItemDef> = {
     /** Pixel-art plank (see ui/ItemIcon.tsx). */
     icon: 'plank',
     source: 'Fished from the river at the bridge. No trees were cut.',
-    use: 'Cabin floor, frame and porch.',
+    use: 'Cabin floor, frame and porch, and most of the cabin upgrade.',
   },
   scrapWood: {
     name: 'Scrap wood',
@@ -48,13 +48,13 @@ export const MATERIALS: Record<MaterialId, ItemDef> = {
     name: 'Metal scraps',
     icon: 'metal',
     source: 'Recycled bits fished from the river, or traded for plants.',
-    use: 'Roof flashing and tool upgrades.',
+    use: 'Roof flashing, tool upgrades and the cabin upgrade.',
   },
   nails: {
     name: 'Old nails',
     icon: 'nails',
     source: 'Straightened nails from river debris.',
-    use: 'Timber frame.',
+    use: 'Timber frame, and the cabin upgrade.',
   },
   glass: {
     name: 'Glass shards',
@@ -66,7 +66,7 @@ export const MATERIALS: Record<MaterialId, ItemDef> = {
     name: 'Rope',
     icon: 'rope',
     source: 'Tangled rope pulled out of the river.',
-    use: 'Porch railing.',
+    use: 'Porch railing, and the cabin upgrade.',
   },
   copper: {
     name: 'Copper scrap',

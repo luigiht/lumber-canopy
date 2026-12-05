@@ -157,7 +157,7 @@ const MARKER_ICON: Record<string, string> = {
   rocks: 'stone',
   compost: 'soil',
   potting: 'pottingTable', // the workbench where seeds and cuttings are potted up
-  workbench: 'hammer',
+  workbench: 'workbench',
   delivery: 'box',
   tree: 'seed',
   field: 'sprout',
@@ -222,8 +222,10 @@ export function WorldMarkers() {
   const otterBusy = useGame((s) => s.otterBusy);
   const otterName = useGame((s) => s.otter.name);
   const birdHere = useGame((s) => s.birdHere && !s.birdBusy);
+  const wingOpen = useGame((s) => s.cabinUpgrade.done);
   const shown = STATIONS.filter((s) => {
-    if (s.area === 'inside') return inside && (s.floor ?? 0) === floor;
+    // The wing's plant spots are there once the cabin upgrade is done.
+    if (s.area === 'inside') return inside && (s.floor ?? 0) === floor && (!s.expansion || wingOpen);
     if (inside) return false;
     // The door and the porch plant spots open once the cabin is finished.
     if (s.kind === 'slot' && DECOR_SLOTS[s.slot ?? -1]?.porch) return cabinDone;
@@ -386,6 +388,8 @@ export function Coach() {
   useGame((s) => s.build);
   useGame((s) => s.inventory);
   useGame((s) => s.pots);
+  useGame((s) => s.decor);
+  useGame((s) => s.cabinUpgrade);
   useGame((s) => Math.floor(s.elapsed * 4));
   // The goal banner can be closed; it comes back once the goal changes.
   const [dismissed, setDismissed] = useState<string | null>(null);

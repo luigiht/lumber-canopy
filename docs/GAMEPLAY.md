@@ -144,11 +144,31 @@ A cutaway view (outdoors is hidden). Walls between the camera and the room hide 
 - **Getting around:** stair markers move between floors, and the front-door marker leads back out to the porch steps.
 - **Saves:** a game saved indoors resumes just outside the door.
 
+### Cabin upgrade: the wing
+
+A one-time project for the late game (`CABIN_UPGRADE` in `src/config/cabinUpgrade.ts`) that adds a wing beyond the living room's left wall.
+
+1. **Unlock it:** once the cabin is finished, the workbench has an **Upgrade cabin** tab (marked "New" the first time). It unlocks when all 25 base display spots (porch and original rooms) have a plant; until then it shows how many are filled. A notice and the goal banner say when it's ready.
+2. **Pay for it:** 24 driftwood, 4 metal scraps, 4 rope and 6 old nails.
+3. **Wait:** the work finishes on its own after 3 in-game days (sleeping passes the time). The tab shows a progress bar and the time left, and so does the goal banner.
+
+Once finished, the old left wall comes down downstairs (it stays upstairs, between the bedrooms), and the cabin is rearranged around the wing (`INTERIOR.wing`, `WING_LIVING`, `GARDEN_ROOM` in `src/config/interior.ts`):
+
+- **Living room** (the wing, downstairs): open to the garden room, with no wall between them. The stone fireplace stands against the wing's outer wall, facing the sofa across a coffee table and rug, with clear floor in front of the hearth; the sofa's back is to the garden room. A lounge chair and ottoman face the fire from the front and an armchair from under the loft. A short low bookcase stands under the front window beside the fireplace, a pot on top. Two more meet in the back corner, one on the outer wall and one under the back window (the one that stood by the old fireplace, with its two pots), and a small table with a pot stands at each end of the sofa: the one at its back end, between it and the armchair, is the small table from beside the old lounge chair.
+- **Garden room** (the old living area): the sofa, fireplace and seats move out. A sage rug, a potting bench under the back window where the sofa stood, and the stepped plant stand under the front window. Everything stands against a wall, so the floor between the two rooms is clear.
+- **Kitchen:** its tiles reach further in (to where the old living area's floor began), and the dining table is longer, seating four with two chairs a side. Where the tiles begin, a freestanding open shelving unit divides it from the garden room like a kitchen island: vases, a jug, books and a little trailing pot on its shelves, and two plant spots on top, one reached from each side (`KITCHEN_UPGRADED`).
+- **Upstairs corridor:** a wall across the main loft closes the bedroom off from a corridor along the railing. The corridor runs from the top of the stairs past the bedroom's door (near the stairs) to the guest bedroom's door at its end, through the partition. The old wall's loft window is walled up, and the reading chair moves into the bedroom. The inside walls upstairs (the corridor wall, the wall between the bedrooms and the guest bedroom's wall over the living room) are cut down to a half-wall rather than hidden while they're between the camera and the room (or, for the wall between the bedrooms, while the player is in the wing), so the rooms stay in view and stay visibly apart.
+- **Guest bedroom** (the wing, loft): a bed with its head to the back wall, a bedside table, and a low chest by the partition with a lamp on it. Along the loft's edge it has a wall instead of a railing, for privacy from the living room below.
+- **Camera:** walking into the wing moves the camera over to it (and back).
+- **Moved spots:** the old living room's spots are named for the garden room, and those on the furniture that moves (the plant stand, the low bookcase and the small table, which goes to the sofa's back end) move with it. The corridor moves two bedroom spots: the floor spot by the railing goes to the bed's foot, and the shelf on the left wall moves along it into the bedroom (`upgraded` in `INTERIOR_SLOTS`).
+- **9 more display spots** (see below), which never count towards unlocking the upgrade.
+- **Saves:** `cabinUpgrade` records when it was paid for and when it's ready; older saves load with it not started.
+
 ## The greenhouse
 
 A second building, for the late game: it goes up where the log pile sits, beside the garden field (`src/config/greenhouse.ts`). Everything on its benches grows at the **summer pace all year**, and it holds **6 pots** (1.5× the most a cabin room holds) on top of the potting table's.
 
-1. **Start at the workbench.** Once the cabin is finished, the workbench has a **Greenhouse** section (marked "New" the first time). Starting the project costs 4 driftwood and 8 stones and makes the starter components: 4 plot stakes and 8 footing stones. The section then shows the stage in hand and what it still needs.
+1. **Start at the workbench.** Once the cabin is finished, the workbench has a **Greenhouse** tab (marked "New" the first time). Starting the project costs 4 driftwood and 8 stones and makes the starter components: 4 plot stakes and 8 footing stones. The tab then shows the stage in hand and what it still needs, and its card is stamped "Built" once the greenhouse is done.
 2. **Go to the plot.** A marker floats over the log pile until the player gets there.
 3. **Build on site**, the same way as the cabin: stand at the work spot, each stage's materials are used when work on it begins, and the stage rises as the player works.
 
@@ -167,7 +187,7 @@ Once built, its marker leads in through the door to the aisle between the benche
 - **Look:** the copper frame weathers from bright to green over 28 in-game days; the glass frosts over in winter and runs with rain; snow lies on the roof; a lamp inside glows through the glass at night.
 - **A footpath** of the same dirt as the cabin clearing appears once the greenhouse is finished, running from the clearing to the doorway (`GREENHOUSE.path` in `src/config/greenhouse.ts`). Grass tufts and bushes never grow on its route, so it's clear when it appears.
 - **Only the benches get the bonus:** the potting table, the garden field and the cabin keep their seasonal rates.
-- **Older saves** load with the log pile where it was, and the workbench section there if the cabin is finished.
+- **Older saves** load with the log pile where it was, and the workbench tab there if the cabin is finished.
 
 ## Plants
 
@@ -228,13 +248,17 @@ A rope-fenced patch of bare ground in front of the cabin, with raised beds where
 
 The field marker reads "Seeds ready!" when a bed can be harvested.
 
-### Display spots (25)
+### Display spots (25, then 34 with the cabin upgrade)
 
 - **Porch:** 4 planter boxes hanging on the front railing, two either side of the steps, open once the cabin is built. There are no other outdoor spots, so plants never stand on the paths.
 - **Inside:** 21 spots.
   - Living room: 10 (one on the small table beside the lounge chair, two on the stepped plant stand by the left wall, two on floating shelves either side of the back window, and two side by side on top of the low bookcase beside the fireplace).
   - Kitchen: 4 (one on the counter, one on the table, one on top of the open shelving rack by the right wall).
   - Bedroom: 7 (two on top of the low bookshelf, one on the sideboard, two on floating shelves on the back wall (one between the bed and the sideboard, one above the right-hand bedside table), one on a floating shelf on the left wall by the railing).
+- **The cabin upgrade:** 9 more spots once it's finished (`expansion` in `INTERIOR_SLOTS`; `BASE_DECOR_COUNT` leaves them out).
+  - Living room: 5 (one on each low bookcase on the outer wall, one on the small table by the sofa, one on the floor in the front corner, one on a floating shelf on the back wall).
+  - Guest bedroom: 2 (one on the bedside table, one on a floating shelf on the left wall).
+  - Kitchen divider: 2 (on top of the shelving unit between the garden room and the kitchen).
 - **Floating shelves** are fixed to the back and left walls. They stay visible, with their plant, saucer and marker, even when the camera turns and that wall is cut away.
 - **Saves keep plants by spot number**, so new spots are only ever added at the end of the list. The total must never be 23: that was the old layout with garden spots, which `normalizeSave` migrates.
 

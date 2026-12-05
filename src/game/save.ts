@@ -4,6 +4,7 @@ import { GREENHOUSE, GREENHOUSE_CAPACITY } from '@/config/greenhouse';
 import { SPECIES_IDS, type Bed, type Pot, type SpeciesId } from './plants';
 import type { ToolId } from './tools';
 import { MAX_COMPOST_LEVEL, compostStats } from '@/config/compost';
+import { CABIN_UPGRADE_HOURS } from '@/config/cabinUpgrade';
 import type { WeatherSave } from '@/engine/Weather';
 import { OTTER_DEFAULT_NAME, validOtterName, type OtterSave } from './otter';
 import { newJournal, normalizeJournal, type JournalSave } from './journal';
@@ -75,6 +76,18 @@ export interface GreenhouseSave {
   pots: Pot[];
 }
 
+/** The one-time cabin upgrade (see config/cabinUpgrade.ts). Times are `clock.elapsed` hours. */
+export interface CabinUpgradeSave {
+  /** The workbench's Upgrade cabin tab has been looked at (it shows "New" until then). */
+  seen: boolean;
+  /** When it was paid for at the workbench, or null. */
+  startedAt: number | null;
+  /** When the work finishes on its own, or null. */
+  readyAt: number | null;
+  /** Finished: the interior has its wing. */
+  done: boolean;
+}
+
 export interface Stats {
   fished: number;
   gathered: number;
@@ -108,6 +121,8 @@ export interface SaveState {
   greenhouse: GreenhouseSave;
   /** How far the greenhouse is built (older saves have none: the log pile is still there). */
   greenhouseBuild: CabinSave;
+  /** The cabin upgrade (older saves have none: not started). */
+  cabinUpgrade: CabinUpgradeSave;
   clock: { hour: number; day: number; elapsed: number };
   /** Weather and what lies on the ground (older saves have none: the season picks some). */
   weather?: WeatherSave;
@@ -149,6 +164,7 @@ export function newGameState(): SaveState {
     cabin: { phase: 'plot', stageIndex: 0, stageT: 0, paidStage: -1 },
     greenhouse: { seen: false, started: false, visited: false, logsBack: false, builtDay: null, pots: [] },
     greenhouseBuild: { phase: 'plot', stageIndex: 0, stageT: 0, paidStage: -1 },
+    cabinUpgrade: { seen: false, startedAt: null, readyAt: null, done: false },
     clock: { hour: 8, day: 1, elapsed: 0 },
     player: null,
     arrived: false,
@@ -207,6 +223,7 @@ export function normalizeSave(raw: unknown): SaveState | null {
     cabin: { ...base.cabin, ...s.cabin },
     greenhouse: normalizeGreenhouse(s.greenhouse),
     greenhouseBuild: normalizeBuild(s.greenhouseBuild, GREENHOUSE.stages.length),
+    cabinUpgrade: normalizeCabinUpgrade(s.cabinUpgrade),
     clock: { ...base.clock, ...s.clock },
     tutorial: { ...base.tutorial, ...s.tutorial },
     stats: { ...base.stats, ...s.stats },
@@ -256,6 +273,16 @@ function normalizeGreenhouse(g: Partial<GreenhouseSave> | undefined): Greenhouse
     builtDay: g?.builtDay != null && Number.isFinite(day) ? day : null,
     pots: Array.isArray(g?.pots) ? g.pots.filter((p) => p && SPECIES_IDS.includes(p.species)).slice(0, GREENHOUSE_CAPACITY) : [],
   };
+}
+
+function normalizeCabinUpgrade(c: Partial<CabinUpgradeSave> | undefined): CabinUpgradeSave {
+  const hours = (n: unknown) => (n != null && Number.isFinite(Number(n)) && Number(n) >= 0 ? Number(n) : null);
+  let startedAt = hours(c?.startedAt);
+  let readyAt = hours(c?.readyAt);
+  // One without the other (a partial save): fill it in from the configured length.
+  if (startedAt !== null && readyAt === null) readyAt = startedAt + CABIN_UPGRADE_HOURS;
+  if (readyAt !== null && startedAt === null) startedAt = Math.max(0, readyAt - CABIN_UPGRADE_HOURS);
+  return { seen: c?.seen === true, startedAt, readyAt, done: c?.done === true };
 }
 
 function normalizeBuild(b: Partial<CabinSave> | undefined, stages: number): CabinSave {

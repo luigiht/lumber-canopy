@@ -172,20 +172,20 @@
   font-size: calc(15px * var(--text-scale, 1));
 }
 
-/* "New" beside a title, the first time something shows up (the workbench's Greenhouse section). */
-.newBadge {
-  margin-left: 8px;
-  padding: 1px 6px;
-  font-family: var(--font-body);
-  font-size: calc(11px * var(--text-scale, 1));
-  font-weight: 700;
-  line-height: 1.5;
-  vertical-align: middle;
-  color: #fff6e0;
+/* A rubber stamp on a card whose work is all done ("Level 3", "Built"), like the journal's
+   "Complete" stamp on a finished chapter, in the panel's own cream. */
+.stamp {
+  flex: none;
+  padding: 1px 7px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: calc(14px * var(--text-scale, 1));
+  line-height: 1.4;
+  color: var(--parchment);
   text-shadow: none;
-  background: #b23a2a;
-  border-radius: 2px;
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  border: 2px solid var(--parchment);
+  border-radius: 3px;
+  transform: rotate(-4deg);
 }
 
 .good {

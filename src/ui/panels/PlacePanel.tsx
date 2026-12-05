@@ -16,13 +16,14 @@ export function PlacePanel() {
   const slot = useGame((s) => s.placeSlot);
   const decor = useGame((s) => s.decor);
   const inventory = useGame((s) => s.inventory);
+  const upgraded = useGame((s) => s.cabinUpgrade.done);
   if (slot === null) return null;
   const current = decor[slot];
   const close = () => useGame.setState({ panel: null, placeSlot: null });
   const plants = Object.keys(inventory).filter((id) => parsePlantItem(id)?.kind === 'plant' && inventory[id] > 0);
 
   return (
-    <Dialog title={t('{place} plant spot', { place: t(slotPlace(slot)) })} onClose={close}>
+    <Dialog title={t('{place} plant spot', { place: t(slotPlace(slot, upgraded)) })} onClose={close}>
       {current ? (
         <div className={ui.spread}>
           <span className={ui.p}>

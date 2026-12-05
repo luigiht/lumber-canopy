@@ -73,6 +73,8 @@ export default function Game() {
       engine.interior.setDecor(s.decor);
       // The curio cabinet appears once the naturalist's journal is complete.
       engine.interior.setKeepsake(s.journal.rewards.includes('all'));
+      // The wing (garden room and guest bedroom) once the cabin upgrade is done.
+      engine.setInteriorExpanded(s.cabinUpgrade.done);
       engine.stations.setTablePots(s.pots.map((p) => ({ id: p.id, species: p.species, stage: potStage(p, s.growth.pots) })));
       engine.greenhouse.builtDay = s.greenhouse.builtDay;
       engine.greenhouse.setPots(s.greenhouse.pots.map((p) => ({ id: p.id, species: p.species, stage: potStage(p, s.growth.greenhouse) })));
@@ -86,7 +88,7 @@ export default function Game() {
       if (s.screen !== prev.screen) engine.setIntroMode(s.screen !== 'playing');
       // Weather seen in play goes in the journal (including what's falling when a game starts).
       if (s.screen === 'playing' && (s.weather !== prev.weather || prev.screen !== 'playing')) journalWeather(s.weather);
-      if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.compostLevel !== prev.compostLevel || s.growth !== prev.growth || s.journal.rewards !== prev.journal.rewards || s.build.phase !== prev.build.phase || s.greenhouse !== prev.greenhouse || s.greenhouseBuild.phase !== prev.greenhouseBuild.phase)
+      if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.compostLevel !== prev.compostLevel || s.growth !== prev.growth || s.journal.rewards !== prev.journal.rewards || s.build.phase !== prev.build.phase || s.greenhouse !== prev.greenhouse || s.greenhouseBuild.phase !== prev.greenhouseBuild.phase || s.cabinUpgrade.done !== prev.cabinUpgrade.done)
         syncWorld();
     });
 

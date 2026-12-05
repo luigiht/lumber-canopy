@@ -1,0 +1,192 @@
+/*
+ * The workbench panel as a workbench: a pegboard across the top with the bench's name on a painted
+ * board, index tabs in one oak colour hanging down its lower edge onto the bench top (the journal's
+ * tabs, without its chapter colours; the open one runs on into the bench), and a planked bench top in
+ * a dark apron. The cards sit on the board like trays let into it.
+ */
+
+.bench {
+  --oak: #b0763d;
+  --oakDark: #6e4527;
+  --plank: #9a6536;
+  --plankDark: #7e5029;
+  --apron: #3f2716;
+  /* The tabs' top: a dark brown, so their cream labels read clearly. */
+  --tabTop: #4a2d18;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(600px, 100%);
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.bench:focus {
+  outline: none;
+}
+
+/* ---- Pegboard: perforated hardboard behind the title, the close button and the tabs ---- */
+
+.pegboard {
+  flex: none;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(30, 16, 6, 0.75) 0 1.6px, transparent 2.2px) 0 0 / 14px 14px,
+    linear-gradient(180deg, #b98552, #a2703f);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 4px 16px;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 2px 10px 3px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-weight: normal;
+  font-size: calc(24px * var(--text-scale, 1));
+  color: #fff1d2;
+  text-shadow: 0 2px 0 rgba(40, 20, 8, 0.55);
+  /* A painted board hung on the pegboard, so the title reads over the holes. */
+  background: linear-gradient(180deg, #7a4f2c, #5a3a22);
+  border: 2px solid var(--apron);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 220, 160, 0.18),
+    0 2px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* ---- Index tabs on the board's back edge: the journal's, in one oak colour ---- */
+
+.tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  flex: none;
+  min-width: 0;
+  padding: 6px 14px 0;
+  /* The bench's back edge, drawn under the tabs: the open tab covers it, so it runs on into the bench. */
+  box-shadow: inset 0 -2px 0 var(--apron);
+  /* Tabs that don't fit scroll sideways (phones) rather than wrapping onto a second row. */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* Beats the panel's carved-wood button (`.panel button`), whose grid would stack "New" under the label. */
+.bench .tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-width: 0;
+  height: auto;
+  padding: 5px 12px 6px;
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+  font-size: calc(15px * var(--text-scale, 1));
+  white-space: nowrap;
+  color: #fff3d6;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  background: linear-gradient(180deg, var(--tabTop), var(--oak));
+  border: 2px solid var(--apron);
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -2px 0 var(--apron);
+  filter: none;
+  transform: none;
+  transition: padding 120ms ease-out;
+}
+
+/* Hovered and open tabs grow taller; their bottoms stay on the board's edge. */
+.bench .tab:hover {
+  padding-top: 7px;
+  filter: none;
+}
+
+.bench .tab:active {
+  transform: none;
+}
+
+.bench .tab[aria-selected='true'] {
+  padding: 8px 14px;
+  /* The bench top's own wood, with no edge along the bottom: the tab and the bench are one piece. */
+  background: linear-gradient(180deg, var(--tabTop), var(--plank));
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* "New" on a tab, on the same line as its label: the journal's red label. */
+.tabNew {
+  padding: 0 4px;
+  font-family: var(--font-body);
+  font-size: calc(10px * var(--text-scale, 1));
+  font-weight: 700;
+  line-height: 1.5;
+  color: #fff6e0;
+  text-shadow: none;
+  background: #b23a2a;
+  border-radius: 2px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* ---- The bench top: planks in a dark apron, the open tab running on into it ---- */
+
+.board {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+  background:
+    /* knots */
+    radial-gradient(ellipse 9px 5px at 18% 31%, rgba(50, 28, 12, 0.35) 0 45%, transparent 70%),
+    radial-gradient(ellipse 7px 4px at 74% 68%, rgba(50, 28, 12, 0.3) 0 45%, transparent 70%),
+    /* plank seams */
+    repeating-linear-gradient(180deg, transparent 0 52px, rgba(40, 20, 8, 0.55) 52px 54px, rgba(255, 220, 170, 0.12) 54px 55px),
+    /* grain */
+    repeating-linear-gradient(178deg, transparent 0 6px, rgba(60, 32, 14, 0.12) 6px 7px, transparent 7px 11px),
+    linear-gradient(180deg, var(--plank), var(--plankDark));
+  /* The apron down the sides and along the front; its back edge is drawn under the tabs. */
+  box-shadow:
+    inset 3px 0 0 var(--apron),
+    inset -3px 0 0 var(--apron),
+    inset 0 -3px 0 var(--apron),
+    inset 5px 0 0 rgba(255, 210, 150, 0.12),
+    inset -5px 0 0 rgba(255, 210, 150, 0.12);
+}
+
+/* Cards are trays let into the bench top: darker, with a recessed lip. */
+.board ul > li {
+  background:
+    repeating-linear-gradient(178deg, transparent 0 6px, rgba(30, 16, 6, 0.12) 6px 7px, transparent 7px 11px),
+    linear-gradient(180deg, #5a3820, #4c2e1a);
+  border: 2px solid rgba(30, 16, 6, 0.85);
+  box-shadow:
+    inset 0 2px 0 rgba(0, 0, 0, 0.35),
+    0 1px 0 rgba(255, 220, 170, 0.14);
+}
+
+@media (max-width: 560px) {
+  .title {
+    font-size: calc(20px * var(--text-scale, 1));
+  }
+
+  .board {
+    padding: 14px 14px 18px;
+  }
+}

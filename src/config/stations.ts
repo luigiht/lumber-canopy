@@ -1,7 +1,7 @@
 import { WORLD, roadCenterX } from './world';
 import { FIELD } from './field';
 import { GREENHOUSE } from './greenhouse';
-import { INTERIOR_SLOTS, INTERIOR_SPOTS, ROOM_NAMES, type Floor, type InteriorSlot } from './interior';
+import { INTERIOR_SLOTS, INTERIOR_SPOTS, ROOM_NAMES, slotLayout, type Floor, type InteriorSlot } from './interior';
 
 /**
  * Things the player can walk up to and use, plus the spots where finished plants are displayed.
@@ -50,6 +50,8 @@ export interface StationDef {
   floor?: Floor;
   /** For 'slot' stations: index into DECOR_SLOTS. */
   slot?: number;
+  /** A plant spot in the wing: there (and usable) only once the cabin upgrade is done. */
+  expansion?: true;
   /**
    * Where the scenery was laid out around this station before it moved (see world/props.ts). The
    * old site stays clear during layout so the forest's random arrangement doesn't shift; at the new
@@ -190,6 +192,8 @@ export interface DecorSlot {
   porch?: boolean;
   /** Inside the cabin (x/z are then unused; see the interior slot). */
   interior?: InteriorSlot;
+  /** In the wing the cabin upgrade adds: only exists once that's done (config/cabinUpgrade.ts). */
+  expansion?: true;
 }
 
 /**
@@ -202,13 +206,22 @@ export const DECOR_SLOTS: DecorSlot[] = [
   { x: -2.15, z: 3.19, porch: true },
   { x: -0.25, z: 3.19, porch: true },
   { x: 0.55, z: 3.19, porch: true },
-  ...INTERIOR_SLOTS.map((s) => ({ x: s.x, z: s.z, interior: s })),
+  ...INTERIOR_SLOTS.map((s): DecorSlot => ({ x: s.x, z: s.z, interior: s, ...(s.expansion ? { expansion: true } : {}) })),
 ];
 
-/** Where a decor slot is, in words. */
-export const slotPlace = (i: number) => {
+/**
+ * The spots every finished cabin has (porch and the original rooms). Filling all of these is what
+ * unlocks the cabin upgrade; the wing's spots come after them in the list and never count towards it.
+ */
+export const BASE_DECOR_COUNT = DECOR_SLOTS.filter((d) => !d.expansion).length;
+
+/** The spots usable right now: the wing's only once the cabin upgrade is done. */
+export const activeSlotIndices = (expanded: boolean) => DECOR_SLOTS.map((d, i) => (expanded || !d.expansion ? i : -1)).filter((i) => i >= 0);
+
+/** Where a decor slot is, in words; `upgraded`: in the layout after the cabin upgrade. */
+export const slotPlace = (i: number, upgraded = false) => {
   const s = DECOR_SLOTS[i];
-  return s.interior ? ROOM_NAMES[s.interior.room] : 'Porch';
+  return s.interior ? ROOM_NAMES[slotLayout(s.interior, upgraded).room] : 'Porch';
 };
 
 /** Everything inside the cabin: the way out, the stairs and the plant spots. */
@@ -304,20 +317,35 @@ STATIONS.push(
           {
             id: `slot:${i}`,
             kind: 'slot',
-            name: `${ROOM_NAMES[d.interior.room]} plant spot`,
+            ...interiorSlotPlace(d.interior, false),
             hint: 'Place a plant here',
-            x: d.interior.x,
-            z: d.interior.z,
-            spot: d.interior.spot,
-            face: [d.interior.x, d.interior.z],
             area: 'inside',
             floor: d.interior.floor,
             slot: i,
+            ...(d.expansion ? { expansion: true } : {}),
           },
         ]
       : [],
   ),
 );
+
+/** An indoor plant spot station's name and position, in the layout before or after the cabin upgrade. */
+function interiorSlotPlace(slot: InteriorSlot, upgraded: boolean) {
+  const s = slotLayout(slot, upgraded);
+  return { name: `${ROOM_NAMES[s.room]} plant spot`, x: s.x, z: s.z, spot: s.spot, face: [s.x, s.z] as [number, number] };
+}
+
+/**
+ * Moves the indoor plant spot stations to the layout before or after the cabin upgrade (some spots
+ * move, and the old living room's become the garden room's). The interior calls this as it's built
+ * and when its wing is added, so the stations always match the interior on show.
+ */
+export function setUpgradedSlots(upgraded: boolean) {
+  for (const st of STATIONS) {
+    const slot = st.kind === 'slot' && st.slot !== undefined ? DECOR_SLOTS[st.slot]?.interior : undefined;
+    if (slot) Object.assign(st, interiorSlotPlace(slot, upgraded));
+  }
+}
 
 /**
  * Stake lanterns out in the world, for light at night: at the outer corners of the workbench and the
