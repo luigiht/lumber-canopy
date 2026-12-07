@@ -11,7 +11,6 @@ import { GREENHOUSE, GREENHOUSE_CAPACITY } from '@/config/greenhouse';
 import { CHAPTER_IDS, TOTAL_PAGES } from '@/game/journal';
 import { WEATHER_KINDS } from '@/config/seasons';
 import { CABIN_UPGRADE } from '@/config/cabinUpgrade';
-import { GUEST_IDS } from '@/config/guests';
 
 /*
  * Everything the landing page counts or lists, read straight from the game's own config, so every
@@ -40,7 +39,6 @@ export const COUNTS = {
   journalPages: TOTAL_PAGES,
   journalChapters: CHAPTER_IDS.length,
   weatherKinds: WEATHER_KINDS.length,
-  guests: GUEST_IDS.length,
 };
 
 /*

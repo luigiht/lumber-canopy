@@ -2,14 +2,14 @@
 
 import { useT } from '@/i18n';
 import { ItemIcon } from '@/ui/ItemIcon';
-import { BIRD_ONLY, SPECIES } from '@/game/plants';
+import { BIRD_ONLY, MARKET_ONLY, SPECIES } from '@/game/plants';
 import { COMPOST_LEVELS } from '@/config/compost';
 import { COUNTS, OTTER_NAMES, listOf } from './data';
 import s from './landing.module.css';
 
 /**
- * English text with {placeholders}, filled in when shown (see vars below). `wide` spans the whole row:
- * with three cards a row, keep the narrow ones between wide ones in threes so every row is full.
+ * English text with {placeholders}, filled in when shown (see vars below). `wide` spans the whole row.
+ * With three cards a row, keep the count (between any wide ones) a multiple of three so every row is full.
  */
 const FEATURES: { icon: string; title: string; text: string; wide?: true }[] = [
   {
@@ -43,12 +43,6 @@ const FEATURES: { icon: string; title: string; text: string; wide?: true }[] = [
     text: 'Fill every plant spot and the workbench can add a wing: a living room by the fire, a garden room and a guest bedroom upstairs, with {wingSpots} more spots for plants. It builds itself over {upgradeDays} in-game days.',
   },
   {
-    icon: 'backpack',
-    title: 'Guests for the night',
-    text: 'Once the cabin has its guest bedroom, travellers knock in the late afternoon: {guests} of them, from a hiker and a painter to a stargazer. Welcome one in and they read, then sleep, in the guest bed, and set off at dawn, leaving a thank-you gift and a signed note. Each one’s first stay also leaves a keepsake in the cabin for good, and a page in your journal’s guest book.',
-    wide: true,
-  },
-  {
     icon: 'book',
     title: 'A naturalist’s journal',
     text: '{journalPages} pages to discover across {journalChapters} chapters: every plant you grow, bird gift, otter find, seasonal animal fed, kind of weather and guest who stays, each dated when you first found it.',
@@ -61,7 +55,7 @@ const FEATURES: { icon: string; title: string; text: string; wide?: true }[] = [
   {
     icon: 'canoe',
     title: 'A canoe',
-    text: 'Build a canoe at the workbench and paddle down the river to a lake. Land at the jetties and visit the farmers market for plants, seeds and supplies.',
+    text: 'Build a canoe at the workbench and paddle down the river to a lake. Explore its shores, land at the jetties, and paddle home whenever you like.',
   },
   {
     icon: 'potted',
@@ -79,10 +73,19 @@ const FEATURES: { icon: string; title: string; text: string; wide?: true }[] = [
     text: '{weatherKinds} kinds of weather roll through with the seasons: morning mist, showers, thunderstorms, thick fog, windy days and snow. Rain waters your garden beds, and snow settles on the roofs.',
   },
   {
+    icon: 'market',
+    title: 'A farmers market',
+    text: 'By the lake, two stalls sell {marketOnly}, found nowhere else, plus seeds, rope, glass, copper and pots. The market buys spare driftwood, scrap wood and stone for coins.',
+  },
+  {
     icon: 'camera',
     title: 'Photo mode',
     text: 'Stop the clock and frame your valley: turn and tilt the camera freely, zoom in close, pick any time of day and season, and save a {photoSize} picture, without the interface, to share.',
-    wide: true,
+  },
+  {
+    icon: 'backpack',
+    title: 'Welcome guests',
+    text: 'Once the cabin has a guest bedroom, travellers stop by to stay the night. At dawn they leave a thank-you gift, and their visit goes in your journal’s guest book.',
   },
 ];
 
@@ -95,6 +98,10 @@ export function Features() {
     otterLast: lower(OTTER_NAMES[OTTER_NAMES.length - 1]),
     birdOnly: listOf(
       BIRD_ONLY.map((id) => lower(SPECIES[id].name)),
+      t('and'),
+    ),
+    marketOnly: listOf(
+      MARKET_ONLY.map((id) => lower(SPECIES[id].name)),
       t('and'),
     ),
     compostUpgrades: COMPOST_LEVELS.length - 1,
