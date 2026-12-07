@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PALETTE as P } from '@/voxel/palette';
 import { patchToonShadows, toonMaterial } from '@/engine/toon';
 import { patchSeason } from '@/engine/seasonLook';
-import { valueNoise2 } from '@/voxel/rng';
+import { hash3, valueNoise2 } from '@/voxel/rng';
 import { roadOffset, type RoadConfig } from '@/config/world';
 import { landHeight, type Terrain } from './terrain';
 
@@ -41,8 +41,8 @@ const PAL = [
 ];
 
 /**
- * Heightmap ring around the detailed terrain. Geometry is coarse (1/4-tile columns, heights in
- * 1/8 steps, flat runs merged), but the shader paints a 1/8-tile voxel texture with the same
+ * Heightmap ring around the detailed terrain. Heights are in 1/8-tile steps and flat runs are
+ * merged; the shader paints a 1/8-tile voxel texture with the same
  * palette rules as the playable terrain, so the surroundings match it without the triangle cost.
  * The square covered by the detailed terrain is left empty.
  */
@@ -54,6 +54,7 @@ export class FarTerrain {
   readonly bottom: number;
   readonly height: Float32Array;
   readonly mat: Uint8Array;
+  readonly streamDist: Float32Array;
 
   constructor(private readonly terrain: Terrain) {
     const cfg = terrain.cfg;
@@ -64,6 +65,7 @@ export class FarTerrain {
     this.bottom = -cfg.slabDepth;
     this.height = new Float32Array(this.n * this.n);
     this.mat = new Uint8Array(this.n * this.n);
+    this.streamDist = new Float32Array(this.n * this.n);
     this.layout();
   }
 
@@ -84,7 +86,9 @@ export class FarTerrain {
         const c = i + k * this.n;
         const x = this.colToWorld(i);
         const z = this.colToWorld(k);
-        const sd = t.distToStream(x, z);
+        const wob = (valueNoise2(x * 1.3, z * 1.3, seed) - 0.5) * 0.35;
+        const sd = t.distToStream(x, z) + wob;
+        this.streamDist[c] = sd;
         const level = t.waterLevelAt(z);
         if (sd < stream.halfWidth) {
           this.mat[c] = FarMat.Water;
@@ -94,17 +98,30 @@ export class FarTerrain {
         const land = q(landHeight(t.cfg, x, z, sd));
         const ledgeNoise = (valueNoise2(x * 0.7, z * 0.7, seed + 2) - 0.5) * ledge.noise;
         if (z < ledge.zBelow && sd < stream.halfWidth + ledge.reach + ledgeNoise) {
-          // Half-tile rock blocks, like the ledge in the play area.
-          const bi = Math.floor(x * 2);
-          const bk = Math.floor(z * 2);
-          const step = Math.floor(valueNoise2(bi * 0.9, bk * 0.9, seed + 4) * 3) * 0.5;
+          // Use the detailed grid's coordinates and block profile across the seam.
+          const di = i - (t.cfg.farSize - t.cfg.size) * this.res / 2;
+          const dk = k - (t.cfg.farSize - t.cfg.size) * this.res / 2;
+          const block = this.res / 2;
+          const bi = Math.floor(di / block);
+          const bk = Math.floor(dk / block);
+          const base = Math.ceil((level + 1 / this.res) * 2) / 2;
+          const extra = Math.floor(hash3(bi, seed, bk) * 2.2) / 2;
+          const outer = sd > stream.halfWidth + ledge.reach * 0.75 ? -0.5 : 0;
+          let h = Math.max(land, base + extra + outer);
+          const lx = ((di % block) + block) % block;
+          const lz = ((dk % block) + block) % block;
+          if ((lx === 0 || lx === block - 1) && (lz === 0 || lz === block - 1) && h > land && hash3(di, 61, dk) < 0.7)
+            h -= 1 / this.res;
           this.mat[c] = FarMat.Rock;
-          this.height[c] = Math.max(land, level + 0.5 + step);
+          this.height[c] = h;
           continue;
         }
         // Columns touching the road; the shader paints the exact road edge inside them.
+        const di = i - (t.cfg.farSize - t.cfg.size) * this.res / 2;
+        const dk = k - (t.cfg.farSize - t.cfg.size) * this.res / 2;
+        const bankW = 0.28 + hash3(di, 3, dk) * 0.12;
         const road = roadOffset(x, z, t.cfg.road) < t.cfg.road.halfWidth + 0.2;
-        this.mat[c] = road ? FarMat.Road : sd < stream.halfWidth + 0.35 ? FarMat.Bank : FarMat.Grass;
+        this.mat[c] = sd < stream.halfWidth + bankW ? FarMat.Bank : road ? FarMat.Road : FarMat.Grass;
         this.height[c] = land;
       }
   }
@@ -122,6 +139,59 @@ export class FarTerrain {
     const k = Math.floor((z + this.half) * this.res);
     if (i < 0 || k < 0 || i >= this.n || k >= this.n) return false;
     return this.mat[i + k * this.n] === FarMat.Grass;
+  }
+
+  isBankGround(x: number, z: number) {
+    const i = Math.floor((x + this.half) * this.res);
+    const k = Math.floor((z + this.half) * this.res);
+    if (i < 0 || k < 0 || i >= this.n || k >= this.n) return false;
+    const mat = this.mat[i + k * this.n];
+    return mat === FarMat.Grass || mat === FarMat.Bank;
+  }
+
+  streamDistAt(x: number, z: number) {
+    const i = Math.floor((x + this.half) * this.res);
+    const k = Math.floor((z + this.half) * this.res);
+    return i < 0 || k < 0 || i >= this.n || k >= this.n ? Infinity : this.streamDist[i + k * this.n];
+  }
+
+  /** Water surfaces outside the detailed grid, rendered with the same material as the river. */
+  buildWaterGeometry(): THREE.BufferGeometry {
+    const pos: number[] = [];
+    const normals: number[] = [];
+    const colors: number[] = [];
+    const indices: number[] = [];
+    const s = 1 / this.res;
+    const color = new THREE.Color();
+    const hw = this.terrain.cfg.stream.halfWidth;
+    for (let k = 0; k < this.n; k++)
+      for (let i = 0; i < this.n; i++) {
+        const c = i + k * this.n;
+        if (this.isHole(i, k) || this.mat[c] !== FarMat.Water) continue;
+        const x = this.colToWorld(i);
+        const z = this.colToWorld(k);
+        const hex = this.streamDist[c] > hw - 0.2
+          ? P.waterLight
+          : valueNoise2(x * 0.8, z * 0.8, 23) < 0.35 ? P.waterDeep : P.water;
+        color.setHex(hex);
+        const x0 = -this.half + i * s;
+        const z0 = -this.half + k * s;
+        const y = this.height[c];
+        const base = pos.length / 3;
+        pos.push(x0, y, z0, x0, y, z0 + s, x0 + s, y, z0 + s, x0 + s, y, z0);
+        for (let v = 0; v < 4; v++) {
+          normals.push(0, 1, 0);
+          colors.push(color.r, color.g, color.b);
+        }
+        indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(indices);
+    geo.computeBoundingSphere();
+    return geo;
   }
 
   buildMesh(): THREE.Mesh {
@@ -154,7 +224,7 @@ export class FarTerrain {
     for (let k = 0; k < this.n; k++) {
       // Tops: merge runs of equal height and kind along x; the shader supplies the texture.
       for (let i = 0; i < this.n; ) {
-        if (this.isHole(i, k)) {
+        if (this.isHole(i, k) || this.mat[i + k * this.n] === FarMat.Water) {
           i++;
           continue;
         }
@@ -173,7 +243,7 @@ export class FarTerrain {
 
       // Walls wherever a neighbour is lower.
       for (let i = 0; i < this.n; i++) {
-        if (this.isHole(i, k)) continue;
+        if (this.isHole(i, k) || this.mat[i + k * this.n] === FarMat.Water) continue;
         const c = i + k * this.n;
         const h = this.height[c];
         const mat = this.mat[c] as FarMat;

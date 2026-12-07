@@ -126,6 +126,11 @@ export const LAKE: WorldConfig = {
     { model: 'pineOuter', count: 300, spacing: 1.45, zone: 'outerForest' },
     { model: 'bush', count: 50, spacing: 0.9, zone: 'outerMeadow' },
     { model: 'grassTuft', count: 140, spacing: 0, zone: 'outerMeadow' },
-    { model: 'pineFar', count: 1150, spacing: 1.6, zone: 'farForest' },
+    { model: 'pineOuter', count: 1150, spacing: 1.6, zone: 'farForest' },
+    { model: 'bush', count: 90, spacing: 0.9, zone: 'farStreamBank' },
+    { model: 'pebble', count: 120, spacing: 0, zone: 'farStreamBank' },
+    { model: 'smallBoulders', count: 35, spacing: 1.0, zone: 'farStreamBank' },
+    { model: 'grassTuft', count: 350, spacing: 0, zone: 'farMeadow' },
+    { model: 'flowerTuft', count: 180, spacing: 0, zone: 'farMeadow' },
   ],
 };

@@ -35,8 +35,10 @@ export interface ScatterRule {
     /** Detailed terrain outside the play area. */
     | 'outerForest'
     | 'outerMeadow'
-    /** Coarse far terrain, mostly swallowed by mist. */
+    /** Surroundings beyond the detailed terrain. */
     | 'farForest'
+    | 'farStreamBank'
+    | 'farMeadow'
     /** The lake area: woods back from the shore, away from the market clearing. */
     | 'lakeForest';
 }
@@ -80,9 +82,9 @@ export const WORLD = {
   playSize: 24,
   /** Detailed terrain (1/8-tile voxels) extends past the play area so the land keeps going. */
   size: 40,
-  /** Coarse terrain ring beyond that, faded out by mist. */
+  /** Terrain ring beyond that, faded out by mist. */
   farSize: 96,
-  farRes: 4,
+  farRes: 8,
   /** Terrain columns per tile (terrain voxels are 1/8 tile; props are 1/16). */
   terrainRes: 8,
   slabDepth: 1.25,
@@ -224,7 +226,12 @@ export const WORLD = {
     { model: 'bush', count: 50, spacing: 0.9, zone: 'outerMeadow' },
     { model: 'grassTuft', count: 140, spacing: 0, zone: 'outerMeadow' },
     { model: 'flowerTuft', count: 50, spacing: 0, zone: 'outerMeadow' },
-    { model: 'pineFar', count: 1150, spacing: 1.6, zone: 'farForest' },
+    { model: 'pineOuter', count: 1150, spacing: 1.6, zone: 'farForest' },
+    { model: 'bush', count: 90, spacing: 0.9, zone: 'farStreamBank' },
+    { model: 'pebble', count: 120, spacing: 0, zone: 'farStreamBank' },
+    { model: 'smallBoulders', count: 35, spacing: 1.0, zone: 'farStreamBank' },
+    { model: 'grassTuft', count: 350, spacing: 0, zone: 'farMeadow' },
+    { model: 'flowerTuft', count: 180, spacing: 0, zone: 'farMeadow' },
   ] as ScatterRule[],
 };
 

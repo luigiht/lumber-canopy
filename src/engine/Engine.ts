@@ -248,7 +248,7 @@ export class Engine {
       this.outside.add(m);
       this.pickables.push(m);
     }
-    this.water = new Water(this.terrain);
+    this.water = new Water(this.terrain, far);
     this.outside.add(this.water.group);
     this.pickables.push(this.water.group);
     const propMaterials = { scenery, canopy: toonMaterial({}, { canopy: true }), canopyDepth: canopyDepthMaterial() };

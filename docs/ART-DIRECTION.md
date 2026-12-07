@@ -7,7 +7,7 @@ Cosy but moody: a misty, overcast forest valley in chunky voxels with ink outlin
 - **Voxel scale:**
   - Props and characters: 1/16 tile per voxel.
   - Terrain: 1/8 tile.
-  - Distant terrain: coarser, painted in the shader to match.
+  - Distant terrain: 1/8-tile heightmap columns painted in the shader to match, with the same animated water and detailed scenery extending along the river.
 - **Shading:** toon material with three flat light bands; models carry baked vertex colours; ink outlines come from depth edges and fade into the mist.
 - **Palette** (`src/voxel/palette.ts`):
   - Greens: dark, muted olive and pine.

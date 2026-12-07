@@ -73,7 +73,7 @@ export class LakeArea {
       this.group.add(m);
       this.pickables.push(m);
     }
-    this.water = new Water(this.terrain);
+    this.water = new Water(this.terrain, far);
     this.water.flowScale = 0.25;
     this.group.add(this.water.group);
     this.pickables.push(this.water.group);

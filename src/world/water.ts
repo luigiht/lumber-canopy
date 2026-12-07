@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PALETTE as P } from '@/voxel/palette';
 import { toonMaterial } from '@/engine/toon';
 import type { Terrain } from './terrain';
+import type { FarTerrain } from './farTerrain';
 
 /**
  * Stream and waterfalls. The water is a greedy-meshed voxel volume; a small shader patch adds
@@ -33,7 +34,7 @@ export class Water {
   private readonly splash: Splash;
   private readonly mist: FallMist;
 
-  constructor(terrain: Terrain) {
+  constructor(terrain: Terrain, far: FarTerrain) {
     const { steps, halfWidth } = terrain.cfg.stream;
     // Each fall: where it lands, and the height it drops from.
     const falls: Fall[] = [];
@@ -53,19 +54,22 @@ export class Water {
     this.uniforms.uStream.value = tex;
     this.uniforms.uStreamMap.value.set(-terrain.cfg.size / 2, -terrain.cfg.size / 2, terrain.cfg.size);
 
-    const material = toonMaterial();
-    material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms);
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
-        .replace(
-          '#include <worldpos_vertex>',
-          '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNrm = normalize(mat3(modelMatrix) * objectNormal);',
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          '#include <common>',
-          `#include <common>
+    const makeMaterial = (stream: THREE.DataTexture, map: THREE.Vector3) => {
+      const material = toonMaterial();
+      material.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, this.uniforms);
+        shader.uniforms.uStream = { value: stream };
+        shader.uniforms.uStreamMap = { value: map };
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
+          .replace(
+            '#include <worldpos_vertex>',
+            '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNrm = normalize(mat3(modelMatrix) * objectNormal);',
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
 uniform float uTime;
 uniform vec3 uFoam;
 uniform vec3 uSky;
@@ -78,10 +82,10 @@ uniform vec3 uStreamMap;
 varying vec3 vWPos;
 varying vec3 vWNrm;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }`,
-        )
-        .replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
+          )
+          .replace(
+            '#include <color_fragment>',
+            `#include <color_fragment>
 {
   float top = step(0.5, vWNrm.y);
   vec3 col = diffuseColor.rgb;
@@ -120,13 +124,27 @@ float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); 
   }
   diffuseColor.rgb = col;
 }`,
-        );
+          );
+      };
+      return material;
     };
 
-    const mesh = new THREE.Mesh(terrain.buildWaterGeometry(), material);
+    const mesh = new THREE.Mesh(terrain.buildWaterGeometry(), makeMaterial(tex, this.uniforms.uStreamMap.value));
     mesh.receiveShadow = true;
     mesh.name = 'water';
     this.group.add(mesh);
+
+    const farDist = Float32Array.from(far.streamDist, (d) => Math.min(4, d / halfWidth));
+    const farTex = new THREE.DataTexture(farDist, far.n, far.n, THREE.RedFormat, THREE.FloatType);
+    farTex.minFilter = farTex.magFilter = THREE.NearestFilter;
+    farTex.needsUpdate = true;
+    const farMesh = new THREE.Mesh(
+      far.buildWaterGeometry(),
+      makeMaterial(farTex, new THREE.Vector3(-far.half, -far.half, terrain.cfg.farSize)),
+    );
+    farMesh.receiveShadow = true;
+    farMesh.name = 'far-water';
+    this.group.add(farMesh);
 
     this.splash = new Splash(falls);
     this.mist = new FallMist(falls);

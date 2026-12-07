@@ -117,7 +117,11 @@ export class Props {
     });
     const spaced = new SpacingGrid();
     for (const p of placed) spaced.add(p.x, p.z, (MODELS[p.model] as ModelDef).structure ? 0 : 1.1);
-    for (const rule of cfg.scatter) placed.push(...scatter(rule, ground, rng, spaced, clear));
+    const farDetailRng = makeRng(cfg.seed + 8191);
+    for (const rule of cfg.scatter) {
+      const extra = rule.zone === 'farStreamBank' || rule.zone === 'farMeadow';
+      placed.push(...scatter(rule, ground, extra ? farDetailRng : rng, spaced, clear));
+    }
 
     // Assign variants and group by mesh.
     const byKey = new Map<string, PropInstance[]>();
@@ -273,6 +277,8 @@ function sampleHalf(rule: ScatterRule, cfg: WorldConfig) {
     case 'ledge':
       return cfg.playSize / 2 + 3;
     case 'farForest':
+    case 'farStreamBank':
+    case 'farMeadow':
       return cfg.mist.far + 2;
     default:
       return cfg.playSize / 2 - 0.5;
@@ -293,11 +299,16 @@ function inZone(rule: ScatterRule, g: Ground, x: number, z: number): boolean {
   const playHalf = cfg.playSize / 2;
   const cheb = Math.max(Math.abs(x), Math.abs(z));
 
-  if (rule.zone === 'farForest') {
+  if (rule.zone === 'farForest' || rule.zone === 'farStreamBank' || rule.zone === 'farMeadow') {
     if (g.inDetail(x, z) || Math.hypot(x, z) > cfg.mist.far + 2) return false;
+    const sd = g.far.streamDistAt(x, z);
+    if (rule.zone === 'farStreamBank')
+      return g.far.isBankGround(x, z) && sd > hw + 0.05 && sd < hw + 1.5 && roadDist(cfg, x, z) > 0.5;
+    if (rule.zone === 'farMeadow')
+      return g.far.isOpenGround(x, z) && sd > hw + 0.3 && roadDist(cfg, x, z) > 0.3;
     return (
       g.far.isOpenGround(x, z) &&
-      t.distToStream(x, z) > hw + 1.2 &&
+      sd > hw + 1.2 &&
       roadDist(cfg, x, z) > 1.1 &&
       frontSparse(x, z, 0.35)
     );
