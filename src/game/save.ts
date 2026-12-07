@@ -6,6 +6,7 @@ import type { ToolId } from './tools';
 import { MAX_COMPOST_LEVEL, compostStats } from '@/config/compost';
 import { CABIN_UPGRADE_HOURS } from '@/config/cabinUpgrade';
 import { WILDLIFE, WILDLIFE_IDS, type WildlifeId } from '@/config/wildlife';
+import { GUEST_IDS, type GuestId } from '@/config/guests';
 import type { WeatherSave } from '@/engine/Weather';
 import { OTTER_DEFAULT_NAME, validOtterName, type OtterSave } from './otter';
 import { newJournal, normalizeJournal, type JournalSave } from './journal';
@@ -52,6 +53,28 @@ export interface WildlifeSave {
   leaveAt: number;
   id: WildlifeId | null;
 }
+
+/**
+ * Guests (config/guests.ts). Times are `clock.elapsed` hours.
+ * - `phase`: nobody's here (`away`), a guest is at the porch asking to stay (`asking`, until
+ *   `leaveAt`), or one is staying the night (`staying`, until `departAt`).
+ * - `nextAt`: when the next guest may knock; 0 until the cabin upgrade is finished (then the first is scheduled).
+ * - `gift`: the thank-you gift waiting on the guest bedroom's chest, and whether it came with a keepsake.
+ * - `stays`: how many nights each guest has stayed; `last`: who stayed most recently.
+ */
+export interface GuestSave {
+  nextAt: number;
+  phase: 'away' | 'asking' | 'staying';
+  id: GuestId | null;
+  leaveAt: number;
+  departAt: number;
+  gift: { from: GuestId; item: string; amount: number; keepsake: boolean } | null;
+  stays: Partial<Record<GuestId, number>>;
+  last: GuestId | null;
+}
+
+/** No guest yet, and none scheduled. */
+export const NO_GUESTS: GuestSave = { nextAt: 0, phase: 'away', id: null, leaveAt: 0, departAt: 0, gift: null, stays: {}, last: null };
 
 /** The canoe: not made yet, paid for and half built at the workbench, or built (it's slot 4 of the toolbar). */
 export type CanoeState = 'none' | 'paid' | 'built';
@@ -152,6 +175,8 @@ export interface SaveState {
   canoe: CanoeState;
   /** Seasonal wildlife (older saves have none: the first visitor comes a few hours in). */
   wildlife: WildlifeSave;
+  /** Guests at the cabin (older saves have none: nobody's been yet). */
+  guests: GuestSave;
   /** The naturalist's journal: what's been discovered and when (see game/journal.ts). */
   journal: JournalSave;
   savedAt: string;
@@ -191,6 +216,7 @@ export function newGameState(): SaveState {
     otter: { feeds: 0, name: OTTER_DEFAULT_NAME, celebrated: false },
     bird: { nextAt: FIRST_BIRD_HOURS, leaveAt: 0 },
     wildlife: { nextAt: WILDLIFE.firstHours, leaveAt: 0, id: null },
+    guests: { ...NO_GUESTS, stays: {} },
     canoe: 'none',
     journal: newJournal(),
     savedAt: new Date().toISOString(),
@@ -262,6 +288,7 @@ export function normalizeSave(raw: unknown): SaveState | null {
     },
     canoe: s.canoe === 'paid' || s.canoe === 'built' ? s.canoe : 'none',
     wildlife: normalizeWildlife(s.wildlife, Math.max(0, Number(s.clock?.elapsed) || 0)),
+    guests: normalizeGuests(s.guests),
     playSeconds: Math.max(0, Number(s.playSeconds) || 0),
   };
   // Older saves have no journal: start one, filled in with what the save already shows.
@@ -282,6 +309,34 @@ function normalizeWildlife(raw: Partial<WildlifeSave> | undefined, elapsed: numb
   const id = WILDLIFE_IDS.includes(raw?.id as WildlifeId) ? (raw!.id as WildlifeId) : null;
   const leaveAt = id ? (num(raw?.leaveAt) ?? 0) : 0;
   return { nextAt: num(raw?.nextAt) ?? elapsed + WILDLIFE.firstHours, leaveAt, id: leaveAt > 0 ? id : null };
+}
+
+/** Keeps only what makes sense: a visit needs its guest and its times, a gift a guest and an amount. */
+function normalizeGuests(raw: Partial<GuestSave> | undefined): GuestSave {
+  const num = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0);
+  const guest = (v: unknown) => (GUEST_IDS.includes(v as GuestId) ? (v as GuestId) : null);
+  const id = guest(raw?.id);
+  const leaveAt = num(raw?.leaveAt);
+  const departAt = num(raw?.departAt);
+  const phase = id && raw?.phase === 'asking' && leaveAt > 0 ? 'asking' : id && raw?.phase === 'staying' && departAt > 0 ? 'staying' : 'away';
+  const g = raw?.gift;
+  const from = guest(g?.from);
+  const amount = Math.floor(num(g?.amount));
+  const stays: GuestSave['stays'] = {};
+  for (const gid of GUEST_IDS) {
+    const n = Math.floor(num(raw?.stays?.[gid]));
+    if (n > 0) stays[gid] = n;
+  }
+  return {
+    nextAt: num(raw?.nextAt),
+    phase,
+    id: phase === 'away' ? null : id,
+    leaveAt: phase === 'asking' ? leaveAt : 0,
+    departAt: phase === 'staying' ? departAt : 0,
+    gift: from && typeof g?.item === 'string' && amount > 0 ? { from, item: g.item, amount, keepsake: g.keepsake === true } : null,
+    stays,
+    last: guest(raw?.last),
+  };
 }
 
 /**

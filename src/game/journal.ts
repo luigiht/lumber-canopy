@@ -5,16 +5,18 @@ import { BIRD_GIFT_ITEMS, OTTER_FIND_MATERIALS } from './loot';
 import { itemDef, parsePlantItem, plantIcon, type ItemId } from './items';
 import { OTTER_LEVELS, otterLevel } from './otter';
 import { WILDLIFE_DEFS, WILDLIFE_IDS, type WildlifeId } from '@/config/wildlife';
+import { GUEST_DEFS, GUEST_IDS, type GuestId } from '@/config/guests';
 
 /**
  * The naturalist's journal: a page for every plant species grown, every bird gift, every otter find,
- * every seasonal animal fed and every kind of weather seen, unlocked as the player discovers them, plus the otter's page.
+ * every seasonal animal fed, every kind of weather seen and every guest who has stayed the night (the
+ * guest book), unlocked as the player discovers them, plus the otter's page.
  * Each counted chapter gives a small reward when complete; the whole journal adds a keepsake to the
  * cabin. Rules only: the book itself is ui/panels/JournalPanel.tsx.
  */
 
-export type Chapter = 'plants' | 'gifts' | 'finds' | 'wildlife' | 'weather';
-export const CHAPTER_IDS: Chapter[] = ['plants', 'gifts', 'finds', 'wildlife', 'weather'];
+export type Chapter = 'plants' | 'gifts' | 'finds' | 'wildlife' | 'weather' | 'guests';
+export const CHAPTER_IDS: Chapter[] = ['plants', 'gifts', 'finds', 'wildlife', 'weather', 'guests'];
 
 /** Otter finds are grouped: one page per material, plus one for all seeds and one for all cuttings. */
 export type FindKey = ItemId | 'seeds' | 'cuttings';
@@ -26,6 +28,7 @@ export const PAGES: Record<Chapter, string[]> = {
   finds: [...OTTER_FIND_MATERIALS, 'seeds', 'cuttings'],
   wildlife: WILDLIFE_IDS,
   weather: WEATHER_KINDS,
+  guests: GUEST_IDS,
 };
 
 export const TOTAL_PAGES = CHAPTER_IDS.reduce((n, c) => n + PAGES[c].length, 0);
@@ -36,6 +39,7 @@ export const CHAPTER_NAMES: Record<Chapter, string> = {
   finds: 'Otter finds',
   wildlife: 'Wildlife',
   weather: 'Weather',
+  guests: 'Guest book',
 };
 
 /** How to find what's still missing, shown on a locked page. */
@@ -45,6 +49,7 @@ export const CHAPTER_HINTS: Record<Chapter, string> = {
   finds: 'Feed your otter friend a seed and see what it brings back from the river.',
   wildlife: 'Feed a seed to the animals that visit with the seasons: ducks in spring, a heron in summer, a fox in autumn and a deer in winter.',
   weather: 'Keep an eye on the sky. Each season brings its own weather.',
+  guests: 'Once the cabin has its guest bedroom, travellers may knock in the late afternoon. Welcome them in for the night.',
 };
 
 /** What completing each chapter gives (once). `coins` is coins; anything else is an item. */
@@ -54,6 +59,7 @@ export const CHAPTER_REWARDS: Record<Chapter, Partial<Record<string, number>>> =
   finds: { coins: 15, copper: 2 },
   wildlife: { coins: 25 },
   weather: { coins: 20 },
+  guests: { coins: 30, 'seed:paradise': 1 },
 };
 
 /** Elapsed-free record of discoveries: each page's key maps to the day it was first found (0 = before the journal). */
@@ -66,6 +72,8 @@ export interface JournalSave {
   /** Seasonal animals, by the day each was first fed. */
   wildlife: Partial<Record<string, number>>;
   weather: Partial<Record<string, number>>;
+  /** Guests, by the day each first stayed the night (the guest book). */
+  guests: Partial<Record<string, number>>;
   /** The otter's friendship: day of each milestone, finds brought back, and every name it has had. */
   otter: { met?: number; friend?: number; goodFriend?: number; bestFriend?: number; finds: number; names: { name: string; day: number }[] };
   /** Chapters (and 'all') whose reward has been given. */
@@ -82,6 +90,7 @@ export function newJournal(): JournalSave {
     findSpecies: { seeds: [], cuttings: [] },
     wildlife: {},
     weather: {},
+    guests: {},
     otter: { finds: 0, names: [] },
     rewards: [],
     unseen: [],
@@ -107,6 +116,7 @@ export function pageName(c: Chapter, key: string) {
   if (c === 'plants') return t(SPECIES[key as SpeciesId]?.name ?? key);
   if (c === 'weather') return t(WEATHER[key as WeatherKind]?.label ?? key);
   if (c === 'wildlife') return t(WILDLIFE_DEFS[key as WildlifeId]?.name ?? key);
+  if (c === 'guests') return GUEST_DEFS[key as GuestId]?.name ?? key;
   if (c === 'finds' && key === 'seeds') return t('Seeds');
   if (c === 'finds' && key === 'cuttings') return t('Cuttings');
   return itemDef(key as ItemId).name;
@@ -117,6 +127,7 @@ export function pageIcon(c: Chapter, key: string): string {
   if (c === 'plants') return plantIcon(key as SpeciesId);
   if (c === 'weather') return WEATHER_ICON[key as WeatherKind] ?? 'sun';
   if (c === 'wildlife') return WILDLIFE_DEFS[key as WildlifeId]?.icon ?? 'unknown';
+  if (c === 'guests') return GUEST_DEFS[key as GuestId]?.icon ?? 'unknown';
   if (c === 'finds' && key === 'seeds') return 'seed';
   if (c === 'finds' && key === 'cuttings') return 'sprout';
   return itemDef(key as ItemId).icon;
@@ -187,6 +198,7 @@ export function normalizeJournal(
     findSpecies: { seeds: speciesList(raw?.findSpecies?.seeds), cuttings: speciesList(raw?.findSpecies?.cuttings) },
     wildlife: days(raw?.wildlife, PAGES.wildlife),
     weather: days(raw?.weather, PAGES.weather),
+    guests: days(raw?.guests, PAGES.guests),
     otter: {
       met: num(o?.met),
       friend: num(o?.friend),

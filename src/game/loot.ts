@@ -5,6 +5,7 @@ import { BIRD_ONLY, MARKET_ONLY, SPECIES_IDS } from './plants';
 const WILD = SPECIES_IDS.filter((s) => !BIRD_ONLY.includes(s) && !MARKET_ONLY.includes(s));
 import { TOOL_STATS, levelIndex } from './tools';
 import type { WildlifeId } from '@/config/wildlife';
+import { GUESTS, type GuestId } from '@/config/guests';
 
 /**
  * What the river brings down to the bridge. Only non-living debris: wood, scrap and the odd bottle
@@ -145,4 +146,28 @@ export function rollWildlifeGift(id: WildlifeId, rareBoost = 0, rnd: () => numbe
   const table = WILDLIFE_GIFTS[id];
   if (rnd() < 0.12 + rareBoost * 0.25) return { item: weighted(table.rare, rnd()), amount: 1, rarity: 'rare' };
   return { item: weighted(table.common, rnd()), amount: 1 + Math.floor(rnd() * 2), rarity: 'common' };
+}
+
+/**
+ * What each guest leaves in thanks: existing materials, seeds and cuttings, each with a reason to be
+ * theirs (the hiker's seeds from the ridge, the painter's rinsed brush jars, the potter's pots). Common
+ * things come two or three at a time; the rarer ones singly.
+ */
+const GUEST_GIFTS: Record<GuestId, { common: [ItemId, number][]; rare: [ItemId, number][] }> = {
+  hiker: { common: [['rope', 3], ['seed:lavender', 1], ['seed:fern', 1], ['seed:spider', 1]], rare: [['seed:paradise', 1], ['copper', 1]] },
+  painter: { common: [['glass', 3], ['scrapWood', 3]], rare: [['copper', 1], ['seed:calathea', 1]] },
+  birder: { common: [['seed:peperomia', 1], ['seed:aloe', 1], ['seed:hoya', 1], ['seed:lavender', 1]], rare: [['seed:orchid', 1]] },
+  botanist: {
+    common: [['seed:calathea', 1], ['seed:pearls', 1], ['seed:hoya', 1], ['seed:begonia', 1]],
+    rare: [['seed:monstera', 1], ['seed:fiddle', 1], ['seed:paradise', 1], ['cutting:orchid', 1]],
+  },
+  stargazer: { common: [['metal', 3], ['nails', 1]], rare: [['copper', 1]] },
+  potter: { common: [['pot', 4], ['soil', 1]], rare: [['seed:jade', 1], ['seed:anthurium', 1]] },
+};
+
+/** A guest's thank-you gift. */
+export function rollGuestGift(id: GuestId, rnd: () => number = Math.random): Catch {
+  const table = GUEST_GIFTS[id];
+  if (rnd() < GUESTS.rareChance) return { item: weighted(table.rare, rnd()), amount: 1, rarity: 'rare' };
+  return { item: weighted(table.common, rnd()), amount: 2 + Math.floor(rnd() * 2), rarity: 'common' };
 }

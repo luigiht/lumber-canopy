@@ -3,7 +3,7 @@ import type { Engine } from '@/engine/Engine';
 import type { Account } from '@/services/account';
 import type { SpeciesId, Pot } from './plants';
 import type { ToolId } from './tools';
-import { newGameState, type BirdSave, type CabinUpgradeSave, type FieldSave, type GreenhouseSave, type GrowthClocks, type NodeState, type Stats, type SaveState, type WildlifeSave, type CanoeState } from './save';
+import { newGameState, type BirdSave, type CabinUpgradeSave, type FieldSave, type GreenhouseSave, type GrowthClocks, type NodeState, type Stats, type SaveState, type WildlifeSave, type CanoeState, type GuestSave } from './save';
 import type { WildlifeId } from '@/config/wildlife';
 import type { WeatherKind } from '@/config/seasons';
 import type { OtterSave } from './otter';
@@ -55,6 +55,8 @@ export type Panel =
   | 'greenhouse'
   | 'wildlife'
   | 'market'
+  | 'guest'
+  | 'guestNote'
   | null;
 
 export interface Toast {
@@ -96,6 +98,7 @@ export interface Progress {
   otter: OtterSave;
   bird: BirdSave;
   wildlife: WildlifeSave;
+  guests: GuestSave;
   canoe: CanoeState;
   journal: JournalSave;
 }
@@ -186,9 +189,9 @@ export const SPEEDS = [
 ] as const;
 
 export function progressOf(save: SaveState): Progress {
-  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, wildlife, canoe, journal } =
+  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, wildlife, guests, canoe, journal } =
     save;
-  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, wildlife, canoe, journal };
+  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, wildlife, guests, canoe, journal };
 }
 
 /** A build before the engine's first report. */

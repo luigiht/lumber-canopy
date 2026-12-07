@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type R
 import { SPEEDS, useGame } from '@/game/store';
 import { checkEmailConfirmed, deleteAccount, errorText, resendConfirmation, saveNow, signOut } from '@/game/session';
 import { timeAgo } from './GameHud';
-import { debugCallWildlife } from '@/game/actions';
+import { debugCallWildlife, debugCallGuest } from '@/game/actions';
 import { accounts } from '@/services/account';
 import styles from './hud.module.css';
 import ui from './ui.module.css';
@@ -352,6 +352,11 @@ function DebugSettings() {
       <SettingRow label="Wildlife">
         <button className={ui.text} onClick={() => debugCallWildlife()}>
           Bring the season&apos;s visitor
+        </button>
+      </SettingRow>
+      <SettingRow label="Guests">
+        <button className={ui.text} onClick={() => debugCallGuest()}>
+          Bring a guest
         </button>
       </SettingRow>
       <p className={ui.note}>Development builds only. Jumping lands on the season&apos;s second day, once its colours have blended in.</p>

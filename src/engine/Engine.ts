@@ -30,6 +30,8 @@ import { Otter } from '@/world/otter';
 import { Bird } from '@/world/bird';
 import { BIRD_PERCHES } from '@/config/birds';
 import { Wildlife, type WildPlace } from '@/world/wildlife';
+import { IndoorGuest, OutdoorGuest } from '@/world/guest';
+import type { GuestId } from '@/config/guests';
 import { LakeArea, jettyDeck, jettyMesh } from '@/world/lake';
 import { JETTY, LAKE_JETTIES, RIVER_MOUTH, TRIP, VALLEY_JETTY, berthOf } from '@/config/lake';
 import { canoe as canoeModel } from '@/voxel/models/lake';
@@ -172,6 +174,10 @@ export class Engine {
   readonly otter: Otter;
   readonly bird: Bird;
   readonly wildlife: Wildlife;
+  /** A guest coming to the cabin, waiting at the porch, or going (outdoors). */
+  readonly guest: OutdoorGuest;
+  /** A guest staying the night, in the guest bedroom. */
+  readonly guestInside: IndoorGuest;
   /** Everything outdoors; hidden while inside the cabin. */
   private readonly outside = new THREE.Group();
   /**
@@ -312,6 +318,17 @@ export class Engine {
     this.settled.add(this.bird.group);
     this.wildlife = this.createWildlife(voxelMaterial);
     this.settled.add(this.wildlife.group);
+    // Guests come up from the road verge where the taxi stops, and wait a step out from the porch
+    // steps (clear of their foot, where the otter waits while the player's inside, and of the spots
+    // for the porch planters).
+    this.guest = new OutdoorGuest(
+      this.nav,
+      voxelMaterial,
+      this.nav.snap(ARRIVAL.spawn.x, ARRIVAL.spawn.z),
+      this.nav.snap(CABIN_DOOR_SPOT[0] + 0.6, CABIN_DOOR_SPOT[1] + 1.0),
+      this.nav.snap(CABIN_DOOR_SPOT[0], CABIN_DOOR_SPOT[1]),
+    );
+    this.settled.add(this.guest.group);
     this.settled.add(this.stations.group);
     const jetty = jettyMesh(VALLEY_JETTY, jettyY, scenery);
     this.settled.add(jetty);
@@ -335,6 +352,8 @@ export class Engine {
     this.outside.add(this.mist.mesh);
     this.navOutside = this.nav;
     this.interior = new Interior(voxelMaterial);
+    this.guestInside = new IndoorGuest(voxelMaterial);
+    this.interior.group.add(this.guestInside.group);
     this.scene.add(this.outside, this.interior.group);
     this.precip = new Precipitation(this.terrain);
     // Leaves fall from the broadleaf trees nearest the clearing.
@@ -422,6 +441,8 @@ export class Engine {
       this.startTrip('valley');
     this.bird.update(dt, this.time);
     this.wildlife.update(dt, this.time);
+    this.guest.update(dt, this.time, this.away ? null : this.character);
+    this.guestInside.update(dt, this.time, this.dayNight.hour);
     this.updateFishingLine();
     this.marker.update(dt, !this.character.walking);
     if (this.inside) {
@@ -811,6 +832,15 @@ export class Engine {
       }
       return;
     }
+    if (id === 'guest') {
+      this.pending = null;
+      const p = this.guest.state === 'waiting' ? this.guest.position : null;
+      if (p && Math.hypot(this.character.x - p.x, this.character.z - p.z) < 2.4) {
+        this.character.face(p.x, p.z);
+        this.events.onArrive?.('guest');
+      }
+      return;
+    }
     if (id === 'otter') {
       this.pending = null;
       const o = this.otter;
@@ -1121,6 +1151,70 @@ export class Engine {
     return this.toScreen(p.x, p.y + v.markerHeight, p.z);
   }
 
+  // ---- Guests ---------------------------------------------------------------------------------
+
+  /** A guest walks up from the road to the porch; false if they can't get there. */
+  guestArrive(id: GuestId) {
+    return this.guest.arrive(id);
+  }
+
+  /** A guest already waiting at the porch (a game loaded during a visit). */
+  guestAtPorch(id: GuestId) {
+    this.guest.placeAtPorch(id);
+  }
+
+  /** The guest at the porch goes back down to the road. */
+  guestLeave() {
+    this.guest.leave();
+  }
+
+  /** The guest at the porch goes in at the door (and is then in the guest bedroom, see `setGuestIndoors`). */
+  guestEnter() {
+    this.guest.enter();
+  }
+
+  /** The morning after: the guest comes out of the door and walks away down to the road. */
+  guestDepart(id: GuestId) {
+    this.guest.depart(id);
+  }
+
+  /** No guest outdoors at all (another game was loaded). */
+  guestHide() {
+    this.guest.hide();
+  }
+
+  /** Who's staying in the guest bedroom, or nobody. */
+  setGuestIndoors(id: GuestId | null) {
+    this.guestInside.set(id);
+  }
+
+  /** The player is in the guest bedroom (upstairs in the wing), where a guest is sleeping. */
+  get inGuestRoom() {
+    return this.inside && this.floor === 1 && this.character.x < INTERIOR.minX;
+  }
+
+  /** Walks the player over to the guest waiting at the porch; `onArrive('guest')` fires there. */
+  goToGuest() {
+    const p = this.guest.state === 'waiting' ? this.guest.position : null;
+    if (this.inputLocked || this.away || !p) return false;
+    this.stopTask();
+    if (Math.hypot(this.character.x - p.x, this.character.z - p.z) < 2.2) {
+      this.pending = 'guest';
+      return true;
+    }
+    if (this.blockedByGate(p.x) || !this.walkPath(this.nav.snap(p.x, p.z + 1.2))) return false;
+    this.pending = 'guest';
+    this.notHeading();
+    return true;
+  }
+
+  /** Where the waiting guest's marker floats, or null while none is waiting. */
+  guestAnchor() {
+    const p = this.guest.state === 'waiting' ? this.guest.position : null;
+    if (this.away || !p) return null;
+    return this.toScreen(p.x, p.y + 1.75, p.z);
+  }
+
   playerAnchor() {
     const c = this.character;
     return c.group.visible ? this.toScreen(c.x, c.group.position.y + 1.75, c.z) : null;
@@ -1154,7 +1248,7 @@ export class Engine {
     if (this.inside) return this.onTapInside();
     if (this.atLake) return this.onTapLake();
     const hit = this.raycaster.intersectObjects(
-      [...this.bird.pickables, ...this.wildlife.pickables, ...this.otter.pickables, ...this.stations.pickables, ...this.greenhouse.pickables, ...this.pickables],
+      [...this.bird.pickables, ...this.wildlife.pickables, ...this.guest.pickables, ...this.otter.pickables, ...this.stations.pickables, ...this.greenhouse.pickables, ...this.pickables],
       true,
     ).find((h) => h.object.visible);
     if (!hit) return;
@@ -1171,6 +1265,10 @@ export class Engine {
     }
     if (hit.object.userData.wildlife) {
       if (this.goToWildlife()) this.events.onWalk?.();
+      return;
+    }
+    if (hit.object.userData.guest) {
+      if (this.goToGuest()) this.events.onWalk?.();
       return;
     }
     if (hit.object.userData.otter) {
@@ -1192,8 +1290,13 @@ export class Engine {
 
   /** Clicks inside the cabin: walk on this floor, or head for the stairs to reach the other one. */
   private onTapInside() {
-    const hit = this.raycaster.intersectObjects(this.interior.pickables, false)[0];
+    const hit = this.raycaster.intersectObjects([...this.guestInside.pickables, ...this.interior.pickables], false)[0];
     if (!hit) return;
+    // A guest staying the night: a word with them, wherever the player is.
+    if (hit.object.userData.guest) {
+      this.events.onArrive?.('guestChat');
+      return;
+    }
     const floor = hit.object.userData.floor as Floor;
     if (floor !== this.floor) {
       if (this.goTo(this.floor === 0 ? 'stairsUp' : 'stairsDown')) this.events.onWalk?.();

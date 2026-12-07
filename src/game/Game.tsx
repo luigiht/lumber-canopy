@@ -12,6 +12,7 @@ import { SEASONS, growthRate } from '@/config/seasons';
 import { ROCK_MAX } from './save';
 import { potStage } from './plants';
 import { fieldBeds } from '@/config/field';
+import { GUEST_DEFS, type GuestId } from '@/config/guests';
 
 export default function Game() {
   const mount = useRef<HTMLDivElement>(null);
@@ -78,6 +79,7 @@ export default function Game() {
       engine.interior.setKeepsake(s.journal.rewards.includes('all'));
       // The wing (garden room and guest bedroom) once the cabin upgrade is done.
       engine.setInteriorExpanded(s.cabinUpgrade.done);
+      syncGuests();
       // The canoe, tied up at the jetty below the bridge once it's built.
       engine.setCanoeBuilt(s.canoe === 'built');
       engine.stations.setTablePots(s.pots.map((p) => ({ id: p.id, species: p.species, stage: potStage(p, s.growth.pots) })));
@@ -88,6 +90,22 @@ export default function Game() {
         s.field.beds.map((b) => (b ? { species: b.species, stage: potStage(b, s.growth.beds) } : null)),
       );
     };
+    /**
+     * Guests: who's in the guest bedroom, the gift on its chest, the keepsakes left so far, and (after
+     * a reload) a guest still waiting at the porch. Walks in and out are started by the game's rules,
+     * which tell the engine before the state changes, so they play out undisturbed here.
+     */
+    function syncGuests() {
+      const s = useGame.getState();
+      const g = s.guests;
+      engine.setGuestIndoors(g.phase === 'staying' ? g.id : null);
+      engine.interior.setGuestGift(!!g.gift);
+      engine.interior.setGuestKeepsakes((Object.keys(s.journal.guests) as GuestId[]).filter((id) => id in GUEST_DEFS).map((id) => GUEST_DEFS[id].keepsake));
+      const out = engine.guest;
+      const atPorch = out.state === 'arriving' || out.state === 'waiting';
+      if (g.phase === 'asking' && g.id && (out.current !== g.id || !atPorch)) engine.guestAtPorch(g.id);
+      else if (g.phase !== 'asking' && atPorch) engine.guestHide();
+    }
     syncWorld();
     const unsubscribe = useGame.subscribe((s, prev) => {
       if (s.screen !== prev.screen) engine.setIntroMode(s.screen !== 'playing');
@@ -95,6 +113,7 @@ export default function Game() {
       if (s.screen === 'playing' && (s.weather !== prev.weather || prev.screen !== 'playing')) journalWeather(s.weather);
       if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.compostLevel !== prev.compostLevel || s.growth !== prev.growth || s.journal.rewards !== prev.journal.rewards || s.build.phase !== prev.build.phase || s.greenhouse !== prev.greenhouse || s.greenhouseBuild.phase !== prev.greenhouseBuild.phase || s.cabinUpgrade.done !== prev.cabinUpgrade.done || s.canoe !== prev.canoe)
         syncWorld();
+      else if (s.guests !== prev.guests || s.journal.guests !== prev.journal.guests) syncGuests();
     });
 
     void initSession();

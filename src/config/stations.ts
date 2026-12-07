@@ -2,7 +2,7 @@ import { WORLD, roadCenterX } from './world';
 import { FIELD } from './field';
 import { GREENHOUSE } from './greenhouse';
 import { LAKE_JETTIES, MARKET_STALLS, VALLEY_JETTY } from './lake';
-import { INTERIOR_SLOTS, INTERIOR_SPOTS, ROOM_NAMES, slotLayout, type Floor, type InteriorSlot } from './interior';
+import { GUEST_ROOM, INTERIOR_SLOTS, INTERIOR_SPOTS, ROOM_NAMES, slotLayout, type Floor, type InteriorSlot } from './interior';
 
 /**
  * Things the player can walk up to and use, plus the spots where finished plants are displayed.
@@ -38,7 +38,9 @@ export type StationKind =
   /** The lake: a jetty to board the canoe from, or to land at while paddling. */
   | 'berth'
   /** The lake: a market stall. */
-  | 'market';
+  | 'market'
+  /** Inside: a guest's thank-you gift on the guest bedroom's chest (see config/guests.ts). */
+  | 'guestGift';
 
 export interface StationDef {
   id: string;
@@ -292,6 +294,21 @@ STATIONS.push(
     face: [-2.2, -2.6],
     area: 'inside',
     floor: 1,
+  },
+  {
+    // A guest's thank-you gift on the guest bedroom's chest (only while there's one waiting).
+    id: 'guestGift',
+    kind: 'guestGift',
+    name: 'Thank-you gift',
+    hint: 'A note and a gift',
+    x: GUEST_ROOM.gift.x,
+    z: GUEST_ROOM.gift.z,
+    // Between the guest bed and the partition, in front of the chest.
+    spot: [-5.85, -2.9],
+    face: [GUEST_ROOM.gift.x, GUEST_ROOM.gift.z],
+    area: 'inside',
+    floor: 1,
+    expansion: true,
   },
 );
 

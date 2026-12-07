@@ -79,6 +79,40 @@ export interface Block {
 export const PLANT_STAND = { z: -1.5, low: 8 / 16, high: 16 / 16 };
 /** The guest bedroom's bed (head to the back wall), its bedside table, and a low chest by the partition. */
 export const GUEST_BED = { x: -7.25, nightstandX: -8.62, chestX: -5.85 };
+
+/**
+ * A guest staying the night (config/guests.ts), in the guest bedroom: sitting up in bed reading
+ * (`sit`, hips on the pillows) or asleep (`lie`, the feet's end of a figure lying head to the
+ * pillow), and the thank-you gift left on the chest, beside the lamp, the morning after.
+ */
+export const GUEST_ROOM = {
+  sit: { x: GUEST_BED.x, y: 3.25 + 4 / 16, z: -3.45 },
+  lie: { x: GUEST_BED.x, y: 3.25 + 10 / 16, z: -2.475 },
+  gift: { x: GUEST_BED.chestX - 0.2, y: 3.25 + 12 / 16, z: -4 + 9 / 32 },
+};
+
+/**
+ * Where each guest's keepsake goes once they've stayed (ids from config/guests.ts): pictures hang
+ * flat on a wall (`face` is the turn about y from facing +z), the bird and the vase stand on
+ * furniture. `wall` names the wing wall a picture hangs on: it's cut away with that wall.
+ *   - Star chart: the guest bedroom's back wall, above the chest and its lamp.
+ *   - Pressed flowers: the same wall, the other side of the window, above the bedside table.
+ *   - Trail map: the guest bedroom's outer wall, in the back corner beside the window.
+ *   - Painting: on the chimney breast over the living room's mantel.
+ *   - Carved bird: on the living room's coffee table, clear of its book.
+ *   - Vase: at the end of the kitchen's dining table, clear of its plant.
+ */
+export const GUEST_KEEPSAKES: Record<
+  'trailMap' | 'painting' | 'carvedBird' | 'pressedFlowers' | 'starChart' | 'vase',
+  { x: number; y: number; z: number; face: number; wall?: 'wingBack' | 'wingLeft' }
+> = {
+  starChart: { x: -5.95, y: 3.25 + 1.7, z: -4, face: 0, wall: 'wingBack' },
+  pressedFlowers: { x: -8.4, y: 3.25 + 1.95, z: -4, face: 0, wall: 'wingBack' },
+  trailMap: { x: -9, y: 3.25 + 1.55, z: -3.1, face: Math.PI / 2, wall: 'wingLeft' },
+  painting: { x: -9 + 9 / 16, y: 0.25 + 30 / 16, z: 0.7, face: Math.PI / 2 },
+  carvedBird: { x: -6.4, y: 0.25 + 7 / 16, z: 1.0, face: 0 },
+  vase: { x: 1.56, y: 0.25 + 12 / 16, z: 0.85, face: 0 },
+};
 /**
  * The low bookcase on the living room's left wall, between the fireplace and the front corner: waist
  * high and two tiles long, with two pots side by side on top (`top` tiles up, `spread` either side).

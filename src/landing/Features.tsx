@@ -7,7 +7,10 @@ import { COMPOST_LEVELS } from '@/config/compost';
 import { COUNTS, OTTER_NAMES, listOf } from './data';
 import s from './landing.module.css';
 
-/** English text with {placeholders}, filled in when shown (see vars below). `wide` spans the whole row. */
+/**
+ * English text with {placeholders}, filled in when shown (see vars below). `wide` spans the whole row:
+ * with three cards a row, keep the narrow ones between wide ones in threes so every row is full.
+ */
 const FEATURES: { icon: string; title: string; text: string; wide?: true }[] = [
   {
     icon: 'otter',
@@ -40,9 +43,15 @@ const FEATURES: { icon: string; title: string; text: string; wide?: true }[] = [
     text: 'Fill every plant spot and the workbench can add a wing: a living room by the fire, a garden room and a guest bedroom upstairs, with {wingSpots} more spots for plants. It builds itself over {upgradeDays} in-game days.',
   },
   {
+    icon: 'backpack',
+    title: 'Guests for the night',
+    text: 'Once the cabin has its guest bedroom, travellers knock in the late afternoon: {guests} of them, from a hiker and a painter to a stargazer. Welcome one in and they read, then sleep, in the guest bed, and set off at dawn, leaving a thank-you gift and a signed note. Each one’s first stay also leaves a keepsake in the cabin for good, and a page in your journal’s guest book.',
+    wide: true,
+  },
+  {
     icon: 'book',
     title: 'A naturalist’s journal',
-    text: '{journalPages} pages to discover across {journalChapters} chapters: every plant you grow, bird gift, otter find, seasonal animal fed and kind of weather, each dated when you first found it.',
+    text: '{journalPages} pages to discover across {journalChapters} chapters: every plant you grow, bird gift, otter find, seasonal animal fed, kind of weather and guest who stays, each dated when you first found it.',
   },
   {
     icon: 'soil',

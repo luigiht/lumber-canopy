@@ -66,7 +66,7 @@ Settings live in `src/config/seasons.ts`.
 
   Rain counts as watering: beds grow 25 points faster while it rains. Nothing ever dies, and the Plants and Field panels say how the season is treating them.
 - **No weather settings:** weather always plays in full. The game has no sound yet.
-- **Development builds** add Settings → Debug: jump to any season (its second day, so the colours have blended in) and force any weather.
+- **Development builds** add Settings → Debug: jump to any season (its second day, so the colours have blended in), force any weather, bring the season's wildlife visitor or bring a guest.
 
 ## Gathering
 
@@ -159,7 +159,7 @@ Once finished, the old left wall comes down downstairs (it stays upstairs, betwe
 - **Kitchen:** its tiles reach further in (to where the old living area's floor began), and the dining table is longer, seating four with two chairs a side. Where the tiles begin, a freestanding open shelving unit divides it from the garden room like a kitchen island: vases, a jug, books and a little trailing pot on its shelves, and two plant spots on top, one reached from each side (`KITCHEN_UPGRADED`).
 - **Upstairs corridor:** a wall across the main loft closes the bedroom off from a corridor along the railing. The corridor runs from the top of the stairs past the bedroom's door (near the stairs) to the guest bedroom's door at its end, through the partition. The old wall's loft window is walled up, and the reading chair moves into the bedroom. The inside walls upstairs (the corridor wall, the wall between the bedrooms and the guest bedroom's wall over the living room) are cut down to a half-wall rather than hidden while they're between the camera and the room (or, for the wall between the bedrooms, while the player is in the wing), so the rooms stay in view and stay visibly apart.
   These walls and their cutaway half-walls sit on top of the loft floor. They remain solid for walking at every camera angle: reaching the bed to sleep goes through the bedroom doorway, not through the walls.
-- **Guest bedroom** (the wing, loft): a bed with its head to the back wall, a bedside table, and a low chest by the partition with a lamp on it. Along the loft's edge it has a wall instead of a railing, for privacy from the living room below.
+- **Guest bedroom** (the wing, loft): a bed with its head to the back wall, a bedside table, and a low chest by the partition with a lamp on it. Along the loft's edge it has a wall instead of a railing, for privacy from the living room below. Travellers stay the night here (see [Guests](#guests)).
 - **Camera:** walking into the wing moves the camera over to it (and back).
 - **Moved spots:** the old living room's spots are named for the garden room, and those on the furniture that moves (the plant stand, the low bookcase and the small table, which goes to the sofa's back end) move with it. The corridor moves two bedroom spots: the floor spot by the railing goes to the bed's foot, and the shelf on the left wall moves along it into the bedroom (`upgraded` in `INTERIOR_SLOTS`).
 - **9 more display spots** (see below), which never count towards unlocking the upgrade.
@@ -355,6 +355,31 @@ Each season one kind of animal visits the valley (`src/config/wildlife.ts`, `src
 
 - **Testing:** in development builds, Settings → Debug → Wildlife brings the season's visitor at once, whatever the hour.
 
+## Guests
+
+Once the cabin upgrade is finished, travellers now and then knock at the cabin and ask to stay the night in the guest bedroom (`src/config/guests.ts`, `src/world/guest.ts`).
+
+| Guest | Travels in | Carries | Usual gift | Rarer gift | Keepsake (first stay) |
+| --- | --- | --- | --- | --- | --- |
+| Wren, hiker | spring–autumn | a pack with a bedroll | rope, or lavender, fern or spider plant seeds | bird of paradise seed, copper | a framed trail map, in the guest bedroom |
+| Ines, painter | spring–autumn | a folding easel | glass or scrap wood | copper, a calathea seed | a painting of the valley, over the living room fireplace |
+| Tomas, birdwatcher | spring–autumn | binoculars | peperomia, aloe, wax plant or lavender seeds | a moth orchid seed | a carved wooden bird, on the living room's coffee table |
+| Maya, botanist | spring, summer | a satchel | calathea, string of pearls, wax plant or begonia seeds | a monstera, fiddle-leaf fig or bird of paradise seed, or an orchid cutting | a frame of pressed flowers, in the guest bedroom |
+| Elias, stargazer | autumn, winter | a telescope | metal scraps or nails | copper | a star chart, over the guest bedroom's chest |
+| June, potter | all year | a crate of pots | planter pots or soil | a jade or anthurium seed | a glazed vase, on the dining table |
+
+- **When:** the first guest comes about 20 in-game hours after the upgrade is finished. Guests knock between 15:00 and 19:00, once the tutorial is done, while the player is in the valley (not on the lake) and awake. A notice says a traveller is walking up to the cabin (indoors: that someone is knocking). One guest at a time; the one who knocks is picked from those travelling that season, with guests who haven't stayed yet three times likelier.
+- **At the porch:** the guest walks in from the road over the bridge and waits in front of the porch steps, turning to face the player when they come near. A "Talk to {name}" marker opens their request: who they are, what they ask, and **Welcome in** or **Not tonight**.
+- **Not tonight, or no answer:** the guest leaves politely (unanswered, they go at 21:00). There's no penalty; the next guest comes 20–32 in-game hours later.
+- **Welcome in:** the guest walks to the door and goes in. In the guest bedroom they sit up in bed reading until 22:00, then sleep; clicking them shows what they're up to.
+- **Setting off:** at 07:00 the guest leaves (walking from the door to the road if the player is outdoors), unless the player is in the guest bedroom then: they wait until the player leaves it, at the latest 10:00. A notice says they've gone.
+- **The gift:** a wrapped parcel and a note on the guest bedroom's chest, with a marker. Opening it shows their signed thank-you note and the gift, then **Take the gift** puts it in the bag. Usually 2–3 of a common thing; 15% of the time 1 of a rarer one (`rollGuestGift` in `src/game/loot.ts`). No one else knocks while a gift is waiting.
+- **Keepsakes:** a guest's first stay also leaves a keepsake that stays in the cabin for good (`GUEST_KEEPSAKES` in `src/config/interior.ts`). Those hung on a wall hide with it when the wall is cut away.
+- **Coming back:** guests come back any number of times; the journal counts their nights.
+- **Next guest:** 36–60 in-game hours after a guest sets off.
+- **Saves:** whether a guest is waiting or staying, the gift waiting on the chest, and how often each has stayed are saved; older saves load with no guests yet.
+- **Testing:** in development builds, Settings → Debug → Guests → **Bring a guest** sends one to the porch at once, whatever the hour.
+
 ## Accounts and saving
 
 - **New game:** name (1–24 characters), email, and password (at least 8 characters). The form states: "We'll only use your email to save your game."
@@ -371,7 +396,7 @@ Each season one kind of animal visits the valley (`src/config/wildlife.ts`, `src
 
 ## Naturalist's journal
 
-A book of everything discovered in the valley (`src/game/journal.ts`), opened with the book button left of Plants, or **J**. 53 pages in five chapters, plus the otter's page:
+A book of everything discovered in the valley (`src/game/journal.ts`), opened with the book button left of Plants, or **J**. 62 pages in six chapters, plus the otter's page:
 
 | Chapter | Pages | A page unlocks when |
 | --- | --- | --- |
@@ -380,6 +405,7 @@ A book of everything discovered in the valley (`src/game/journal.ts`), opened wi
 | Otter finds | 9: driftwood, scrap wood, metal, nails, glass, rope, copper, seeds, cuttings | the otter first brings it; the seeds and cuttings pages list each species it has found |
 | Wildlife | 4: ducks, grey heron, red fox, roe deer | that animal is first fed (the page says when, where and in which season it visits, and what it leaves) |
 | Weather | 11, one per kind | that weather first comes while playing |
+| Guest book | 6, one per guest | that guest first stays the night (the page shows their signed note, how many nights they've stayed, what they tend to leave and where their keepsake is) |
 
 - **Pages:** a discovered page shows its icon, the date it was first found ("Autumn · Day 45", counted the same way as the HUD), and a description; a locked one shows "?" and a hint. New pages are marked until opened, and each discovery shows a notification.
 - **The otter's page:** its name (with Rename once you're best friends), hearts, seeds shared, finds brought back, and the dates you met and became friends, good friends and best friends, plus every rename.
@@ -392,10 +418,12 @@ A book of everything discovered in the valley (`src/game/journal.ts`), opened wi
 | Otter finds | 15 coins, 2 copper |
 | Wildlife | 25 coins |
 | Weather | 20 coins |
-| All 53 pages | a Naturalist stamp in the journal, and a curio cabinet (pressed leaves, a feather, river stones and a jar of seeds) in the bedroom loft |
+| Guest book | 30 coins, 1 bird of paradise seed |
+| All 62 pages | a Naturalist stamp in the journal, and a curio cabinet (pressed leaves, a feather, river stones and a jar of seeds) in the bedroom loft |
 
 - **Older saves** start the journal with what they already show: plants on display, in the bag or already grown, and the otter's friendship levels. Those pages carry no date.
 - **Journals finished before the Wildlife chapter** keep their curio cabinet, but the Naturalist stamp waits until the four animals are fed too.
+- **Journals finished before the Guest book** likewise keep their curio cabinet, and the stamp waits until all six guests have stayed.
 
 ## HUD and controls
 

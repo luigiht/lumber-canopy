@@ -86,6 +86,8 @@ app/page.tsx ──► src/game/Game.tsx ──► Engine (three.js)  ◄── 
 
 **Add a plant species:** add it to `SPECIES` in `src/game/plants.ts` and give it a shape in `pottedPlant()` in `src/voxel/models/stations.ts`. Seeds and cuttings for it then exist automatically. Then generate its icon: with `pnpm dev` running, run `scripts/plant-icons/render.mjs` and then `scripts/plant-icons/pixelize.py` (see the notes at the top of each), which rewrite the plant icons in `src/ui/pixelIcons.ts` from the voxel models.
 
+**Add a guest:** add an id to `GuestId`/`GUEST_IDS` and an entry to `GUEST_DEFS` in `src/config/guests.ts` (look, hat, accessory, seasons and text), a gift table to `GUEST_GIFTS` in `src/game/loot.ts`, a keepsake id with a model in `keepsake()` (`src/voxel/models/guests.ts`) and a spot in `GUEST_KEEPSAKES` (`src/config/interior.ts`; give a wall-hung one its `wall` so it hides with it), a pixel icon, and translations. A new accessory needs a case in `accessory()`. The journal page follows from `GUEST_IDS`.
+
 **Change the game's description:** edit `src/config/site.ts`. Metadata, structured data, the manifest and `llms.txt` all follow.
 
 **Add a saved field**

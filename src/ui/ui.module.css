@@ -863,3 +863,24 @@
     opacity: 0;
   }
 }
+
+/* A guest's thank-you note: dark ink on a slip of parchment, signed at the bottom. */
+.letter {
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--parchment);
+  color: var(--wood-darker);
+  border: 2px solid var(--wood-edge);
+  font-size: calc(16px * var(--text-scale, 1));
+  line-height: 1.4;
+  font-style: italic;
+  text-shadow: none;
+}
+
+.signature {
+  display: block;
+  margin-top: 6px;
+  text-align: right;
+  font-style: normal;
+  font-weight: 600;
+}

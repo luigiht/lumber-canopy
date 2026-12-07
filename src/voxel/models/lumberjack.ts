@@ -22,8 +22,14 @@ const BASE = {
   pompom: 0xf3ead2,
 };
 
-/** The colours a figure can swap (the market's stall keepers wear their own). */
+/** The colours a figure can swap (the market's stall keepers and the cabin's guests wear their own). */
 export type LumberjackLook = Partial<typeof BASE>;
+
+/**
+ * What's on the head: the player's beanie with a pompom, a peaked cap, a flat beret, a wide-brimmed
+ * hat, or just hair. Hats take the look's `beanie` colours.
+ */
+export type HatStyle = 'beanie' | 'cap' | 'beret' | 'brim' | 'none';
 
 export interface LumberjackParts {
   torso: VoxelModel;
@@ -38,7 +44,7 @@ export interface LumberjackParts {
  * from separate voxel parts so limbs can swing. Faces +z.
  * Units are voxels (1/16 tile). Pivots sit on the joints: hips, shoulders and the neck.
  */
-export function lumberjack(look: LumberjackLook = {}): LumberjackParts {
+export function lumberjack(look: LumberjackLook = {}, hat: HatStyle = 'beanie'): LumberjackParts {
   const C = { ...BASE, ...look };
   /** Buffalo check: black where both stripes cross, dark red where one does, red elsewhere. */
   const plaid = (u: number, v: number) => {
@@ -60,27 +66,52 @@ export function lumberjack(look: LumberjackLook = {}): LumberjackParts {
 
   // Head: 6 wide, 6 tall face plus a 4-tall beanie; 7 deep so the nose can poke out. A soft,
   // gender-neutral look: chin-length hair under the beanie, a side-swept fringe, no facial hair.
-  const head = new VoxelModel(6, 10, 7, { x: 3, y: 0, z: 3 });
-  head.box(0, 0, 0, 5, 5, 5, C.skin);
-  head.box(0, 1, 0, 5, 5, 0, (_x, y) => (y === 1 ? C.hairDark : C.hair)); // back, down to the nape
-  for (const x of [0, 5]) head.box(x, 1, 1, x, 5, 4, (_x, y, z) => (z === 4 && y < 3 ? C.hairDark : C.hair)); // sides to the chin
-  head.box(0, 5, 5, 3, 5, 5, C.hair); // fringe swept to one side
-  head.set(0, 4, 5, C.hair);
-  head.set(4, 5, 5, C.hairDark);
-  head.box(1, 3, 5, 1, 4, 5, C.eye); // eyes, two voxels tall
-  head.box(4, 3, 5, 4, 4, 5, C.eye);
-  head.set(2, 2, 6, C.skin); // small nose
-  head.set(0, 2, 5, C.cheek);
-  head.set(5, 2, 5, C.cheek);
-  head.box(2, 1, 5, 3, 1, 5, C.mouth); // a small smile
-  head.box(0, 6, 0, 5, 6, 5, C.beanieDark); // folded band
-  head.box(0, 7, 0, 5, 7, 5, (x, _y, z) => ((x + z) % 2 ? C.beanie : C.beanieDark));
-  head.box(1, 8, 1, 4, 8, 4, C.beanie);
-  head.box(2, 9, 2, 3, 9, 3, C.pompom);
-  head.grid.clear(0, 7, 0);
-  head.grid.clear(5, 7, 0);
-  head.grid.clear(0, 7, 5);
-  head.grid.clear(5, 7, 5);
+  // A wide brim needs a voxel more on every side (the head's columns move in by one).
+  const wide = hat === 'brim' ? 1 : 0;
+  const head = new VoxelModel(6 + 2 * wide, 10, 7 + 2 * wide, { x: 3 + wide, y: 0, z: 3 + wide });
+  const hb = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, paint: Parameters<VoxelModel['box']>[6]) =>
+    head.box(x0 + wide, y0, z0 + wide, x1 + wide, y1, z1 + wide, typeof paint === 'number' ? paint : (x, y, z) => paint(x - wide, y, z - wide));
+  const hs = (x: number, y: number, z: number, c: number) => head.set(x + wide, y, z + wide, c);
+  const hc = (x: number, y: number, z: number) => head.grid.clear(x + wide, y, z + wide);
+  hb(0, 0, 0, 5, 5, 5, C.skin);
+  hb(0, 1, 0, 5, 5, 0, (_x, y) => (y === 1 ? C.hairDark : C.hair)); // back, down to the nape
+  for (const x of [0, 5]) hb(x, 1, 1, x, 5, 4, (_x, y, z) => (z === 4 && y < 3 ? C.hairDark : C.hair)); // sides to the chin
+  hb(0, 5, 5, 3, 5, 5, C.hair); // fringe swept to one side
+  hs(0, 4, 5, C.hair);
+  hs(4, 5, 5, C.hairDark);
+  hb(1, 3, 5, 1, 4, 5, C.eye); // eyes, two voxels tall
+  hb(4, 3, 5, 4, 4, 5, C.eye);
+  hs(2, 2, 6, C.skin); // small nose
+  hs(0, 2, 5, C.cheek);
+  hs(5, 2, 5, C.cheek);
+  hb(2, 1, 5, 3, 1, 5, C.mouth); // a small smile
+  if (hat === 'beanie') {
+    hb(0, 6, 0, 5, 6, 5, C.beanieDark); // folded band
+    hb(0, 7, 0, 5, 7, 5, (x, _y, z) => ((x + z) % 2 ? C.beanie : C.beanieDark));
+    hb(1, 8, 1, 4, 8, 4, C.beanie);
+    hb(2, 9, 2, 3, 9, 3, C.pompom);
+    for (const [x, z] of [[0, 0], [5, 0], [0, 5], [5, 5]]) hc(x, 7, z);
+  } else if (hat === 'cap') {
+    // A peaked cap: a snug crown and a short peak over the eyes.
+    hb(0, 6, 0, 5, 6, 5, C.beanieDark);
+    hb(1, 7, 1, 4, 7, 4, C.beanie);
+    hb(1, 6, 6, 4, 6, 6, C.beanieDark);
+  } else if (hat === 'beret') {
+    // A soft beret, pushed over to one side, with a little stalk on top.
+    hb(0, 6, 0, 5, 6, 5, C.beanie);
+    hb(1, 7, 1, 5, 7, 4, (x) => (x === 5 ? C.beanieDark : C.beanie));
+    hs(3, 8, 2, C.beanieDark);
+  } else if (hat === 'brim') {
+    // A wide-brimmed hat: the brim a voxel out on every side, the crown with a band.
+    head.box(0, 6, 0, 7, 6, 8, C.beanieDark);
+    hb(0, 7, 0, 5, 7, 5, C.beanie);
+    hb(1, 8, 1, 4, 8, 4, C.beanie);
+    hb(0, 7, 0, 5, 7, 0, C.beanieDark);
+  } else {
+    // Bare-headed: hair on top, with a parting.
+    hb(0, 6, 0, 5, 6, 5, (x) => (x === 2 ? C.hairDark : C.hair));
+    hb(0, 5, 0, 5, 5, 4, C.hair);
+  }
 
   // Leg: jeans over a boot. Origin at the hip (top), boot toe points forward.
   const leg = new VoxelModel(3, 6, 4, { x: 1.5, y: 6, z: 1.5 });

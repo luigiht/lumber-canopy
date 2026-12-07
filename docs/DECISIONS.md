@@ -215,6 +215,24 @@ The character carries a hammer, rod or pickaxe; the original axe was removed.
 - Seeds now feed five kinds of visitor, which sharpens the otter's known trade-off: the "seed mix" item is still the planned fix.
 - A new visitor needs an entry in `WILDLIFE_DEFS` (`src/config/wildlife.ts`), a gift table in `src/game/loot.ts`, a rig in `src/world/wildlife.ts`, a model, a pixel icon and translations.
 
+### Guests: a roster of travellers who stay in the guest bedroom
+
+**Decision:**
+
+- **Who:** six named travellers (a hiker, a painter, a birdwatcher, a botanist, a stargazer and a potter), each travelling in certain seasons, who can come back any number of times. One at a time, in the late afternoon, only once the cabin upgrade has built the guest bedroom.
+- **The stay is fully visible:** the guest walks in over the bridge, waits at the porch, goes in, reads and then sleeps in the guest bed, and leaves at dawn. Departure waits (until 10:00 at most) while the player is in the guest bedroom, so a guest never vanishes in front of them.
+- **Gifts:** existing materials and seeds, each with a reason to come from that traveller, plus one keepsake per guest on their first stay, which stays in the cabin for good. Keepsakes are scenery, not items.
+- **No penalty for saying no:** declining, or not answering, just means the next guest comes a little sooner than after a stay.
+- **Journal:** a counted **Guest book** chapter, one page per guest, dated their first stay.
+- **Guests in text:** referred to by name, or as they/them.
+
+**Why:** the user's choices when the feature was planned (a roster of about six, materials plus one keepsake each, fully visible, a journal chapter), as a social touch in a single-player game that gives the guest bedroom a use.
+
+**Implication:**
+
+- A journal finished before this chapter loses its Naturalist stamp until all six guests have stayed. As with Wildlife, its curio cabinet stays.
+- A new guest needs an entry in `GUEST_DEFS` (`src/config/guests.ts`), a gift table in `src/game/loot.ts`, an accessory and a keepsake model in `src/voxel/models/guests.ts`, a keepsake spot in `GUEST_KEEPSAKES` (`src/config/interior.ts`), a pixel icon and translations.
+
 ## Platform and repo
 
 ### SEO and GEO text in one place

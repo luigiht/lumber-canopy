@@ -7,7 +7,8 @@ import { CANOE } from '@/config/canoe';
 import { VALLEY_JETTY } from '@/config/lake';
 import { marketOffer, type MarketStall } from '@/config/market';
 import { formatCost, itemDef, parsePlantItem, type Cost, type ItemId } from './items';
-import { rollBirdGift, rollCatch, rollOtterFind, rollTreeSeed, rollWildlifeGift } from './loot';
+import { rollBirdGift, rollCatch, rollGuestGift, rollOtterFind, rollTreeSeed, rollWildlifeGift } from './loot';
+import { GUESTS, GUEST_DEFS, guestsIn, type GuestId } from '@/config/guests';
 import { BIRDS } from '@/config/birds';
 import { WILDLIFE, WILDLIFE_BY_SEASON, WILDLIFE_DEFS, type WildlifeId } from '@/config/wildlife';
 import { FIELD, fieldBeds } from '@/config/field';
@@ -292,6 +293,15 @@ export function interact(stationId: string) {
     if (get().wildlifeHere && !get().wildlifeBusy) openPanel('wildlife');
     return;
   }
+  if (stationId === 'guest') {
+    if (get().guests.phase === 'asking') openPanel('guest');
+    return;
+  }
+  if (stationId === 'guestChat') {
+    const g = get().guests;
+    if (g.phase === 'staying' && g.id) toast(t(GUEST_DEFS[g.id].chat));
+    return;
+  }
   const def = stationById(stationId);
   if (!def) return;
   tutorialEvent('interact');
@@ -326,6 +336,9 @@ export function interact(stationId: string) {
       break;
     case 'bed':
       openPanel('bed');
+      break;
+    case 'guestGift':
+      if (get().guests.gift) openPanel('guestNote');
       break;
     case 'slot':
       if (def.slot === undefined || !slotAvailable(def.slot)) return;
@@ -467,6 +480,7 @@ export function tickWorld(elapsed: number) {
   if (due(s.compost)) set({ compost: { left: compostStats(s.compostLevel).max, refillAt: 0 } });
   tickBird(elapsed);
   tickWildlife(elapsed);
+  tickGuests(elapsed);
   // Clicking somewhere else ends the canoe's work without a cancel event.
   if (canoeWorking && s.engine?.taskState?.stationId !== 'workbench') canoeWorkCancelled();
   maybeCelebrateOtter();
@@ -637,6 +651,147 @@ function onWildlifeFed() {
   set({ wildlifeBusy: false, wildlifeHere: null, wildlife: { nextAt: now.elapsed + randIn(WILDLIFE.afterFed), leaveAt: 0, id: null } });
   journalDiscover('wildlife', id);
   requestSave(2000);
+}
+
+// ---- Guests -----------------------------------------------------------------------------------
+
+/** Hours from `now` until the clock next reads `hour` (more than 0, at most 24). */
+const hoursUntil = (now: number, hour: number) => (hour - now + 24) % 24 || 24;
+
+/**
+ * Guests, once the cabin upgrade has added the guest bedroom: schedules the first, brings one to the
+ * porch when one is due (in the late afternoon, with the player in the valley and awake), sends an
+ * unanswered one away again in the evening, and sees a guest who stayed off in the morning. Their
+ * departure happens even while the player sleeps, so the gift is waiting when they wake.
+ */
+function tickGuests(elapsed: number) {
+  const s = get();
+  const engine = s.engine;
+  if (!engine || s.screen !== 'playing' || !s.cabinUpgrade.done) return;
+  const g = s.guests;
+  if (g.phase === 'away' && g.nextAt === 0) {
+    set({ guests: { ...g, nextAt: elapsed + GUESTS.firstHours } });
+    return;
+  }
+  if (g.phase === 'asking') {
+    if (elapsed < g.leaveAt || !g.id) return;
+    engine.guestLeave();
+    set({ guests: { ...g, phase: 'away', id: null, leaveAt: 0, nextAt: elapsed + randIn(GUESTS.afterDeclined) }, panel: s.panel === 'guest' ? null : s.panel });
+    toast(t('{name} couldn’t wait any longer and has gone back down the road.', { name: GUEST_DEFS[g.id].name }));
+    requestSave();
+    return;
+  }
+  if (g.phase === 'staying') {
+    if (elapsed < g.departAt || !g.id) return;
+    // Not in front of the player: they wait while the player's in the guest bedroom, until it's late.
+    if (engine.inGuestRoom && elapsed < g.departAt + (GUESTS.departBy - GUESTS.departHour)) return;
+    departGuest(g.id);
+    return;
+  }
+  // The gift from the last guest is still on the chest: nobody new until it's been collected.
+  if (g.gift || elapsed < g.nextAt) return;
+  if (!s.arrived || !s.tutorial.done || s.area !== 'valley' || s.sleep || s.trip) return;
+  if (s.hour < GUESTS.arriveFrom || s.hour >= GUESTS.arriveTo) return;
+  const id = pickGuest();
+  if (id) bringGuest(id);
+}
+
+/** Who knocks: someone travelling this season, likelier someone new, and not whoever stayed last (if there's anyone else). */
+function pickGuest(): GuestId | null {
+  const s = get();
+  const inSeason = guestsIn(seasonOf(s.day));
+  const options = inSeason.length > 1 ? inSeason.filter((id) => id !== s.guests.last) : inSeason;
+  const weights = options.map((id) => (s.guests.stays[id] ? 1 : GUESTS.newWeight));
+  let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < options.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return options[i];
+  }
+  return options[options.length - 1] ?? null;
+}
+
+/** A guest walks up to the porch; they wait there until the evening. */
+function bringGuest(id: GuestId) {
+  const s = get();
+  if (!s.engine?.guestArrive(id)) return false;
+  const leaveAt = s.elapsed + Math.max(1, GUESTS.waitUntil - s.hour);
+  set({ guests: { ...s.guests, phase: 'asking', id, leaveAt } });
+  toast(s.inside ? t('Someone is knocking at the cabin door.') : t('A traveller is walking up to the cabin.'), 'good');
+  requestSave(2000);
+  return true;
+}
+
+/** Development only: brings a guest now, whatever the hour (once the cabin upgrade is done). */
+export function debugCallGuest() {
+  const s = get();
+  if (!s.cabinUpgrade.done) toast('Finish the cabin upgrade first: guests stay in its guest bedroom.', 'warn');
+  else if (s.guests.phase !== 'away' || s.guests.gift) toast('A guest is already here, or their gift is waiting on the chest.', 'warn');
+  else if (s.inside || s.area !== 'valley') toast('Go outside in the valley first.', 'warn');
+  else {
+    const id = pickGuest();
+    if (id) bringGuest(id);
+  }
+}
+
+/** The guest at the porch is welcome to stay: they go in, and set off the next morning. */
+export function welcomeGuest() {
+  const s = get();
+  const g = s.guests;
+  if (!s.engine || g.phase !== 'asking' || !g.id) return;
+  s.engine.guestEnter();
+  const departAt = s.elapsed + hoursUntil(s.hour, GUESTS.departHour);
+  set({ guests: { ...g, phase: 'staying', leaveAt: 0, departAt }, panel: null });
+  toast(t('{name} thanks you warmly and goes in to the guest bedroom.', { name: GUEST_DEFS[g.id].name }), 'good');
+  requestSave();
+}
+
+/** Not tonight: the guest heads back down the road, no hard feelings. */
+export function declineGuest() {
+  const s = get();
+  const g = s.guests;
+  if (!s.engine || g.phase !== 'asking' || !g.id) return;
+  s.engine.guestLeave();
+  set({ guests: { ...g, phase: 'away', id: null, leaveAt: 0, nextAt: s.elapsed + randIn(GUESTS.afterDeclined) }, panel: null });
+  toast(t('{name} understands, and heads back down the road.', { name: GUEST_DEFS[g.id].name }));
+  requestSave();
+}
+
+/**
+ * The guest sets off in the morning: their thank-you gift (and, the first time, their keepsake) is
+ * left in the guest bedroom, their stay goes in the guest book, and the next guest takes a while.
+ */
+function departGuest(id: GuestId) {
+  const s = get();
+  const first = !s.guests.stays[id];
+  const c = rollGuestGift(id);
+  s.engine?.guestDepart(id);
+  set({
+    guests: {
+      ...s.guests,
+      phase: 'away',
+      id: null,
+      leaveAt: 0,
+      departAt: 0,
+      nextAt: s.elapsed + randIn(GUESTS.afterStay),
+      last: id,
+      stays: { ...s.guests.stays, [id]: (s.guests.stays[id] ?? 0) + 1 },
+      gift: { from: id, item: c.item, amount: c.amount, keepsake: first },
+    },
+  });
+  toast(t('{name} set off at dawn, and left something on the chest in the guest bedroom.', { name: GUEST_DEFS[id].name }), 'good');
+  journalDiscover('guests', id);
+  requestSave();
+}
+
+/** Takes the thank-you gift from the guest bedroom's chest. */
+export function collectGuestGift() {
+  const s = get();
+  const gift = s.guests.gift;
+  if (!gift) return;
+  give({ [gift.item]: gift.amount });
+  set({ guests: { ...s.guests, gift: null }, panel: null });
+  toast(t('{guest}’s gift: {n} × {name}.', { guest: GUEST_DEFS[gift.from].name, n: gift.amount, name: itemDef(gift.item as ItemId).name }), 'good');
+  requestSave();
 }
 
 /** Upgrades the compost heap one level: it holds more, refills faster and (at the top) gives more per dig. Topped up straight away. */

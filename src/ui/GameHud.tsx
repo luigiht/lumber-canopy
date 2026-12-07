@@ -5,6 +5,7 @@ import { useGame } from '@/game/store';
 import { MATERIALS, MATERIAL_IDS, parsePlantItem } from '@/game/items';
 import { TOOLS, TOOL_IDS } from '@/game/tools';
 import { WILDLIFE_DEFS } from '@/config/wildlife';
+import { GUEST_DEFS } from '@/config/guests';
 import { CANOE } from '@/config/canoe';
 import { DECOR_SLOTS, STATIONS } from '@/config/stations';
 import { SPECIES, potStage } from '@/game/plants';
@@ -188,6 +189,7 @@ const MARKER_ICON: Record<string, string> = {
   jetty: 'canoe',
   berth: 'canoe',
   market: 'market',
+  guestGift: 'parcel',
 };
 
 const CHEER_MS = 2600;
@@ -249,6 +251,8 @@ export function WorldMarkers() {
   const otterName = useGame((s) => s.otter.name);
   const birdHere = useGame((s) => s.birdHere && !s.birdBusy);
   const visitor = useGame((s) => (s.wildlifeBusy ? null : s.wildlifeHere));
+  const guest = useGame((s) => (s.guests.phase === 'asking' ? s.guests.id : null));
+  const guestGift = useGame((s) => !!s.guests.gift);
   const wingOpen = useGame((s) => s.cabinUpgrade.done);
   const area = useGame((s) => s.area);
   const riding = useGame((s) => s.riding);
@@ -260,6 +264,8 @@ export function WorldMarkers() {
     if (area === 'lake') return false;
     // The canoe jetty once there's a canoe tied up at it.
     if (s.kind === 'jetty') return canoeBuilt && !inside;
+    // A guest's thank-you gift, while it's waiting on the chest.
+    if (s.kind === 'guestGift') return inside && floor === 1 && wingOpen && guestGift;
     // The wing's plant spots are there once the cabin upgrade is done.
     if (s.area === 'inside') return inside && (s.floor ?? 0) === floor && (!s.expansion || wingOpen);
     if (inside) return false;
@@ -283,6 +289,8 @@ export function WorldMarkers() {
               ? engine.birdAnchor()
               : id === 'wildlife'
                 ? engine.wildlifeAnchor()
+                : id === 'guest'
+                ? engine.guestAnchor()
                 : id === 'mouth'
                   ? engine.mouthAnchor()
                   : engine.stationAnchor(id);
@@ -394,6 +402,24 @@ export function WorldMarkers() {
             <ItemIcon icon={WILDLIFE_DEFS[visitor].icon} />
           </span>
           <span className={ui.markerName}>{t(WILDLIFE_DEFS[visitor].feedLabel)}</span>
+        </button>
+      )}
+      {!inside && guest && (
+        <button
+          ref={(el) => {
+            if (el) refs.current.set('guest', el);
+            else refs.current.delete('guest');
+          }}
+          className={`${hud.worldButton} ${ui.marker} ${ui.named}`}
+          style={{ animation: 'none' }}
+          title={t('{name} would like a bed for the night', { name: GUEST_DEFS[guest].name })}
+          aria-label={t('{name} would like a bed for the night', { name: GUEST_DEFS[guest].name })}
+          onClick={() => engine?.goToGuest()}
+        >
+          <span className={ui.icon} aria-hidden="true">
+            <ItemIcon icon={GUEST_DEFS[guest].icon} />
+          </span>
+          <span className={ui.markerName}>{t('Talk to {name}', { name: GUEST_DEFS[guest].name })}</span>
         </button>
       )}
       {area === 'lake' && riding && (

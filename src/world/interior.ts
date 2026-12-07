@@ -38,6 +38,8 @@ import {
   GLASS_COLORS,
 } from '@/voxel/models/interior';
 import { toonMaterial } from '@/engine/toon';
+import { giftParcel, keepsake as keepsakeModel } from '@/voxel/models/guests';
+import type { KeepsakeId } from '@/config/guests';
 import { Surf } from '@/voxel/surfaces';
 import { plantVariant, pottedPlant, potStyleFor, pottingTable } from '@/voxel/models/stations';
 import {
@@ -45,6 +47,8 @@ import {
   BOOKCASE,
   GARDEN_ROOM,
   GUEST_BED,
+  GUEST_KEEPSAKES,
+  GUEST_ROOM,
   INTERIOR,
   KITCHEN_UPGRADED,
   KITCHEN_RACK,
@@ -130,6 +134,14 @@ export class Interior {
   private readonly geoCache = new Map<string, THREE.BufferGeometry>();
   private decorKey = '';
   private readonly keepsake: THREE.Object3D;
+  /** The wing's outer walls that guests' pictures hang on (set once the wing is built). */
+  private readonly wingWalls = new Map<'wingBack' | 'wingLeft', Wall>();
+  /** Guests' keepsakes, made with the wing and shown once each guest has stayed (see `setGuestKeepsakes`). */
+  private readonly guestKeepsakes = new Map<KeepsakeId, { mesh: THREE.Object3D; wall?: Wall }>();
+  private keepsakesShown = new Set<KeepsakeId>();
+  /** A guest's thank-you gift on the guest bedroom's chest. */
+  private guestGift: THREE.Object3D | null = null;
+  private guestGiftShown = false;
 
   constructor(private readonly material: THREE.Material) {
     this.group.name = 'interior';
@@ -400,9 +412,12 @@ export class Interior {
     const sideLen = Math.round((minX - WING.minX + WT) * T);
     const win = (c: number, bottom: number, width = 18, height = 18) => ({ from: c - width / 2, to: c + width / 2, bottom: Math.round(bottom * T), top: Math.round(bottom * T) + height });
     const alongZ = (z: number) => Math.round((-z - minZ) * T);
-    this.addWall(wall(lenZ, h, [win(alongZ(WING_LIVING.bookcase.z), 1.6), win(alongZ(WING_LIVING.frontBookcase.z), 1.6), win(alongZ(-2.0), 4.6, 18, 14)]), WING.minX - WT / 2, 0, Math.PI / 2, -1, 0);
+    this.wingWalls.set(
+      'wingLeft',
+      this.addWall(wall(lenZ, h, [win(alongZ(WING_LIVING.bookcase.z), 1.6), win(alongZ(WING_LIVING.frontBookcase.z), 1.6), win(alongZ(-2.0), 4.6, 18, 14)]), WING.minX - WT / 2, 0, Math.PI / 2, -1, 0),
+    );
     const sideX = WING.minX - WT + sideLen / T / 2;
-    this.addWall(wall(sideLen, h, [win(Math.round(sideLen * 0.45), 1.5), win(Math.round(sideLen * 0.5), 4.4, 18, 14)]), sideX, minZ - WT / 2, 0, 0, -1);
+    this.wingWalls.set('wingBack', this.addWall(wall(sideLen, h, [win(Math.round(sideLen * 0.45), 1.5), win(Math.round(sideLen * 0.5), 4.4, 18, 14)]), sideX, minZ - WT / 2, 0, 0, -1));
     this.addWall(wall(sideLen, h, [win(Math.round(sideLen * 0.6), 1.3)]), sideX, maxZ + WT / 2, Math.PI, 0, 1);
 
     // The old living room's sofa, fireplace and seats (and the loft's reading chair) make way.
@@ -482,6 +497,17 @@ export class Interior {
     this.add(tableLamp(), GUEST_BED.chestX + 0.2, l + 12 / 16, chestZ);
     this.lamp(GUEST_BED.chestX, l + 1.2, chestZ + 0.3, 0xffb060, 0.3, 3);
 
+    // Guests' keepsakes and thank-you gifts: there once a guest has stayed (see `setGuestKeepsakes`
+    // and `setGuestGift`). Pictures on the wing's walls are cut away with their wall.
+    for (const [id, k] of Object.entries(GUEST_KEEPSAKES) as [KeepsakeId, (typeof GUEST_KEEPSAKES)[KeepsakeId]][]) {
+      const mesh = this.add(keepsakeModel(id), k.x, k.y, k.z, k.face);
+      mesh.castShadow = !k.wall;
+      mesh.visible = false;
+      this.guestKeepsakes.set(id, { mesh, wall: k.wall ? this.wingWalls.get(k.wall) : undefined });
+    }
+    this.guestGift = this.add(giftParcel(), GUEST_ROOM.gift.x, GUEST_ROOM.gift.y, GUEST_ROOM.gift.z, -0.2);
+    this.applyGuestThings();
+
     // Plant spots: the wing's appear, and those the new layout moves go to their new places.
     for (const o of this.wingSlotObjects) o.visible = true;
     DECOR_SLOTS.forEach((d, i) => d.interior?.upgraded && this.placeSlot(i, slotLayout(d.interior, true)));
@@ -542,6 +568,25 @@ export class Interior {
       if (w.stub) w.stub.visible = !w.mesh.visible;
     }
     for (const l of this.lamps) l.light.intensity = l.base * (l === this.fire ? 1 + cozy * 0.8 : 1) + l.night * nightFactor;
+    for (const [id, k] of this.guestKeepsakes) k.mesh.visible = this.keepsakesShown.has(id) && (!k.wall || k.wall.mesh.visible);
+  }
+
+  /** The keepsakes guests have left (each guest's, once they've stayed a night). */
+  setGuestKeepsakes(ids: KeepsakeId[]) {
+    this.keepsakesShown = new Set(ids);
+    this.applyGuestThings();
+  }
+
+  /** A guest's thank-you gift waiting on the guest bedroom's chest. */
+  setGuestGift(on: boolean) {
+    this.guestGiftShown = on;
+    this.applyGuestThings();
+  }
+
+  /** Shows what guests have left (nothing until the wing is built: it's made with it). */
+  private applyGuestThings() {
+    for (const [id, k] of this.guestKeepsakes) k.mesh.visible = this.keepsakesShown.has(id) && (!k.wall || k.wall.mesh.visible);
+    if (this.guestGift) this.guestGift.visible = this.guestGiftShown;
   }
 
   /** Shows the curio cabinet (once the naturalist's journal is complete); it's solid from then on. */

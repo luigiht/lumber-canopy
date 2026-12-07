@@ -27,6 +27,7 @@ import { SPECIES, type SpeciesId } from '@/game/plants';
 import { itemDef, type ItemId } from '@/game/items';
 import { SEASONS, SEASON_IDS, WEATHER, type WeatherKind } from '@/config/seasons';
 import { WILDLIFE_BY_SEASON, WILDLIFE_DEFS, type WildlifeId } from '@/config/wildlife';
+import { GUEST_DEFS, type GuestId } from '@/config/guests';
 import { CloseIcon, Dialog } from '../Dialog';
 import { ItemIcon } from '../ItemIcon';
 import hud from '../hud.module.css';
@@ -41,9 +42,10 @@ const TAB_COLOR: Record<Tab, string> = {
   finds: '#3f6a7a',
   wildlife: '#7a6a3a',
   weather: '#5b6f9e',
+  guests: '#7a4a5e',
   otter: '#a8743f',
 };
-const CHAPTER_ICON: Record<Chapter, string> = { plants: 'potted', gifts: 'bird', finds: 'otter', wildlife: 'fox', weather: 'cloud' };
+const CHAPTER_ICON: Record<Chapter, string> = { plants: 'potted', gifts: 'bird', finds: 'otter', wildlife: 'fox', weather: 'cloud', guests: 'book' };
 
 /**
  * The naturalist's journal, drawn as an open book: index tabs for each chapter (plants grown, bird
@@ -181,7 +183,7 @@ function ChapterIndex({
                   ?
                 </span>
               )}
-              <span>{name}</span>
+              <span className={known ? undefined : book.lockedName}>{name}</span>
               {fresh && <span className={book.newMark}>{t('New')}</span>}
             </button>
           );
@@ -244,7 +246,9 @@ function EntryPage({
                 {dateLabel(journal[chapter][entry])
                   ? chapter === 'wildlife'
                     ? t('First fed: {date}', { date: dateLabel(journal[chapter][entry])! })
-                    : t('First found: {date}', { date: dateLabel(journal[chapter][entry])! })
+                    : chapter === 'guests'
+                      ? t('First stayed: {date}', { date: dateLabel(journal[chapter][entry])! })
+                      : t('First found: {date}', { date: dateLabel(journal[chapter][entry])! })
                   : t('Found before you started this journal.')}
               </span>
             </span>
@@ -322,6 +326,7 @@ function EntryText({ chapter, entry, journal, otterName }: { chapter: Chapter; e
       </>
     );
   }
+  if (chapter === 'guests') return <GuestEntry id={entry as GuestId} />;
   if (chapter === 'finds' && (entry === 'seeds' || entry === 'cuttings')) {
     const list = journal.findSpecies[entry];
     return (
@@ -406,6 +411,25 @@ function OtterPages({ journal }: { journal: JournalSave }) {
           ))}
         </ul>
       </section>
+    </>
+  );
+}
+
+/** A guest book page: who they are, the note they left, how often they've stayed, and their keepsake. */
+function GuestEntry({ id }: { id: GuestId }) {
+  const stays = useGame((s) => s.guests.stays[id] ?? 0);
+  const def = GUEST_DEFS[id];
+  return (
+    <>
+      <p className={book.ink}>
+        {t(def.role)}. {t(def.blurb)}
+      </p>
+      <p className={book.ink}>
+        “{t(def.note)}” <span className={book.date}>{def.name}</span>
+      </p>
+      <p className={book.inkSoft}>{stays === 1 ? t('Has stayed one night.') : t('Has stayed {n} nights.', { n: stays })}</p>
+      <p className={book.inkSoft}>{t(def.gifts)}</p>
+      <p className={book.inkSoft}>{t(def.keepsakeText)}</p>
     </>
   );
 }
