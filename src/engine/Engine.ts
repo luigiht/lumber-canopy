@@ -18,7 +18,7 @@ import { OutlinePass } from './OutlinePass';
 import { createGradePass } from './GradePass';
 import { toonMaterial } from './toon';
 import { DebugConsole } from './DebugConsole';
-import { AdaptiveResolution, detectQuality, type Quality } from './quality';
+import { detectQuality, type Quality } from './quality';
 import { BODY, NavGrid, type Deck } from '@/world/nav';
 import { Character, TargetMarker, type WorkMode } from '@/world/character';
 import { Cabin } from '@/world/cabin';
@@ -211,7 +211,6 @@ export class Engine {
   private hourEmitAt = 0;
   private readonly debug: DebugConsole;
   private readonly quality: Quality = detectQuality();
-  private readonly adaptive: AdaptiveResolution;
   private readonly tmp = new THREE.Vector3();
   readonly weather = new Weather();
   private readonly precip: Precipitation;
@@ -230,7 +229,7 @@ export class Engine {
     // The scene is drawn into the composer's own multisampled target; the canvas only takes the
     // final full-screen pass, so multisampling it would cost bandwidth for nothing.
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(this.quality.maxPixelRatio);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     // Several passes render per frame; count them all and reset once per frame.
     this.renderer.info.autoReset = false;
     this.renderer.shadowMap.enabled = true;
@@ -386,11 +385,6 @@ export class Engine {
     this.grade = createGradePass();
     this.composer.addPass(this.grade);
 
-    this.adaptive = new AdaptiveResolution(this.quality.maxPixelRatio, this.quality.minPixelRatio, (r) => {
-      this.renderer.setPixelRatio(r);
-      this.resize();
-    });
-
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
     this.resize();
@@ -428,8 +422,7 @@ export class Engine {
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
     this.timer.update();
-    const rawDt = this.timer.getDelta();
-    const dt = Math.min(rawDt, 0.1);
+    const dt = Math.min(this.timer.getDelta(), 0.1);
     this.renderer.info.reset();
     this.time += dt;
     this.dayNight.update(dt);
@@ -478,7 +471,6 @@ export class Engine {
     this.bloom.enabled = glow > 0.02;
     this.composer.render(dt);
     this.debug.frame(dt);
-    if (!this.photo) this.adaptive.frame(rawDt);
 
     // In photo mode the clock stands still, and its pretend time and season stay out of the game.
     if (!this.photo && this.time >= this.hourEmitAt) {
