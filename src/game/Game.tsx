@@ -1,9 +1,10 @@
 'use client';
 import { t } from '@/i18n';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Engine } from '@/engine/Engine';
 import { Hud } from '@/ui/Hud';
+import { NoGraphics } from '@/ui/NoGraphics';
 import { SPEEDS, useGame } from './store';
 import { canoeWorkCancelled, onTripPhase, interact, journalWeather, onBuild, onGreenhouseBuild, payStage, stopFishing, tickWorld, toast, tutorialEvent } from './actions';
 import { endPlaying, initSession, onArrivalDone } from './session';
@@ -16,50 +17,60 @@ import { GUEST_DEFS, type GuestId } from '@/config/guests';
 
 export default function Game() {
   const mount = useRef<HTMLDivElement>(null);
+  const [noGraphics, setNoGraphics] = useState(false);
 
   useEffect(() => {
     const el = mount.current;
     if (!el) return;
-    const engine = new Engine(el, {
-      onHour: (hour, day, elapsed) => {
-        const s = useGame.getState();
-        // Growth clocks move with the in-game clock at the season's pace; rain waters the beds.
-        const dt = elapsed - s.elapsed;
-        let growth = s.growth;
-        if (s.screen === 'playing' && dt > 0 && dt <= 48) {
-          const rain = engine.weather.now.rain;
-          growth = {
-            pots: growth.pots + dt * growthRate('pots', day, hour),
-            beds: growth.beds + dt * growthRate('beds', day, hour, rain),
-            trees: growth.trees + dt * growthRate('trees', day, hour),
-            // Under glass it's always summer.
-            greenhouse: growth.greenhouse + dt * SEASONS.Summer.growth.pots,
-          };
-        }
-        useGame.setState({ hour, day, elapsed, growth });
-        tickWorld(elapsed);
-      },
-      onWeather: (weather) => useGame.setState({ weather }),
-      onRotate: (quarter) => useGame.setState({ quarter }),
-      onBuild,
-      payStage: (i) => payStage(i),
-      onGreenhouseBuild,
-      payGreenhouseStage: (i) => payStage(i, 'greenhouse'),
-      onArrive: interact,
-      onWalk: () => {
-        tutorialEvent('move');
-        if (useGame.getState().fishing) stopFishing();
-      },
-      onGate: () => toast(t('Finish the quick tutorial (or skip it) before crossing the bridge.'), 'warn'),
-      onArrivalDone,
-      onArea: (inside, floor, area) => useGame.setState({ inside, floor, area, panel: null }),
-      onTrip: onTripPhase,
-      onRiding: (riding, jetty) => useGame.setState(jetty ? { riding, canoeAt: jetty } : { riding }),
-      onTaskCancel: () => {
-        if (useGame.getState().fishing) stopFishing();
-        canoeWorkCancelled();
-      },
-    });
+    let engine: Engine;
+    try {
+      engine = new Engine(el, {
+        onHour: (hour, day, elapsed) => {
+          const s = useGame.getState();
+          // Growth clocks move with the in-game clock at the season's pace; rain waters the beds.
+          const dt = elapsed - s.elapsed;
+          let growth = s.growth;
+          if (s.screen === 'playing' && dt > 0 && dt <= 48) {
+            const rain = engine.weather.now.rain;
+            growth = {
+              pots: growth.pots + dt * growthRate('pots', day, hour),
+              beds: growth.beds + dt * growthRate('beds', day, hour, rain),
+              trees: growth.trees + dt * growthRate('trees', day, hour),
+              // Under glass it's always summer.
+              greenhouse: growth.greenhouse + dt * SEASONS.Summer.growth.pots,
+            };
+          }
+          useGame.setState({ hour, day, elapsed, growth });
+          tickWorld(elapsed);
+        },
+        onWeather: (weather) => useGame.setState({ weather }),
+        onRotate: (quarter) => useGame.setState({ quarter }),
+        onBuild,
+        payStage: (i) => payStage(i),
+        onGreenhouseBuild,
+        payGreenhouseStage: (i) => payStage(i, 'greenhouse'),
+        onArrive: interact,
+        onWalk: () => {
+          tutorialEvent('move');
+          if (useGame.getState().fishing) stopFishing();
+        },
+        onGate: () => toast(t('Finish the quick tutorial (or skip it) before crossing the bridge.'), 'warn'),
+        onArrivalDone,
+        onArea: (inside, floor, area) => useGame.setState({ inside, floor, area, panel: null }),
+        onTrip: onTripPhase,
+        onRiding: (riding, jetty) => useGame.setState(jetty ? { riding, canoeAt: jetty } : { riding }),
+        onTaskCancel: () => {
+          if (useGame.getState().fishing) stopFishing();
+          canoeWorkCancelled();
+        },
+      });
+    } catch (err) {
+      // The browser wouldn't give us WebGL (unsupported, turned off, or blocked after a GPU crash):
+      // say so instead of letting the whole page fail.
+      console.error(err);
+      setNoGraphics(true);
+      return;
+    }
     engine.setSpeed(SPEEDS[useGame.getState().speedIndex].hoursPerSec);
     // Until play starts (loading, start, account and welcome screens), the valley stands empty.
     engine.setIntroMode(useGame.getState().screen !== 'playing');
@@ -129,7 +140,7 @@ export default function Game() {
   return (
     <main style={{ position: 'fixed', inset: 0, overflow: 'hidden' }}>
       <div ref={mount} style={{ position: 'absolute', inset: 0 }} />
-      <Hud />
+      {noGraphics ? <NoGraphics /> : <Hud />}
     </main>
   );
 }

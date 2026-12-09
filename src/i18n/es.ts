@@ -73,6 +73,8 @@ export const ES: Record<string, string> = {
   "Lumber & Canopy has been updated. Your game is saved, so reload to keep playing with the latest version.": "Lumber & Canopy se ha actualizado. Tu partida está guardada; recarga para seguir jugando con la última versión.",
   "Reloading…": "Recargando…",
   "Reload now": "Recargar ahora",
+  "The valley couldn’t load": "No se ha podido cargar el valle",
+  "Your browser couldn’t start 3D graphics (WebGL). Close other tabs or fully restart the browser, then reload. If it keeps happening, check that hardware acceleration is turned on.": "Tu navegador no ha podido iniciar los gráficos 3D (WebGL). Cierra otras pestañas o reinicia el navegador por completo y vuelve a cargar. Si sigue pasando, comprueba que la aceleración por hardware esté activada.",
   "Seeds": "Semillas",
   "Cuttings": "Esquejes",
   "Grown plants": "Plantas adultas",

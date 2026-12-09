@@ -1781,6 +1781,8 @@ export class Engine {
     this.bloom.dispose();
     this.composer.dispose();
     this.renderer.dispose();
+    // Hand the context back now: phones allow only a few at once, and leaked ones can block the next.
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
     this.debug.dispose();
   }
