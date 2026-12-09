@@ -18,6 +18,7 @@ import { OutlinePass } from './OutlinePass';
 import { createGradePass } from './GradePass';
 import { toonMaterial } from './toon';
 import { DebugConsole } from './DebugConsole';
+import { AdaptiveResolution, detectQuality, type Quality } from './quality';
 import { BODY, NavGrid, type Deck } from '@/world/nav';
 import { Character, TargetMarker, type WorkMode } from '@/world/character';
 import { Cabin } from '@/world/cabin';
@@ -209,6 +210,8 @@ export class Engine {
   private time = 0;
   private hourEmitAt = 0;
   private readonly debug: DebugConsole;
+  private readonly quality: Quality = detectQuality();
+  private readonly adaptive: AdaptiveResolution;
   private readonly tmp = new THREE.Vector3();
   readonly weather = new Weather();
   private readonly precip: Precipitation;
@@ -224,8 +227,10 @@ export class Engine {
     private readonly events: EngineEvents = {},
   ) {
     installRadialFog();
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // The scene is drawn into the composer's own multisampled target; the canvas only takes the
+    // final full-screen pass, so multisampling it would cost bandwidth for nothing.
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(this.quality.maxPixelRatio);
     // Several passes render per frame; count them all and reset once per frame.
     this.renderer.info.autoReset = false;
     this.renderer.shadowMap.enabled = true;
@@ -242,6 +247,7 @@ export class Engine {
     this.iso.onRotate = (q) => this.events.onRotate?.(q);
     this.iso.attach(this.renderer.domElement);
     this.dayNight = new DayNight(this.scene, WORLD.mist.near, WORLD.mist.far);
+    this.dayNight.key.shadow.mapSize.setScalar(this.quality.shadowMapSize);
 
     // Characters, animals and the interior keep their colours; the valley takes the season's look.
     const voxelMaterial = toonMaterial();
@@ -366,7 +372,7 @@ export class Engine {
 
     // Illustrated look: render into a multisampled target with depth, ink the outlines, let lamps
     // bloom a little at night, then grade the colours for the moody atmosphere.
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: this.quality.samples });
     rt.depthTexture = new THREE.DepthTexture(1, 1);
     this.composer = new EffectComposer(this.renderer, rt);
     this.composer.addPass(new RenderPass(this.scene, this.iso.camera));
@@ -379,6 +385,11 @@ export class Engine {
     this.composer.addPass(new OutputPass());
     this.grade = createGradePass();
     this.composer.addPass(this.grade);
+
+    this.adaptive = new AdaptiveResolution(this.quality.maxPixelRatio, this.quality.minPixelRatio, (r) => {
+      this.renderer.setPixelRatio(r);
+      this.resize();
+    });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -395,6 +406,7 @@ export class Engine {
         return `${m.season} (from ${m.from} ${Math.round(m.blend * 100)}%)  day ${this.dayNight.day}`;
       })(),
       weather: `${this.weather.kind} (from ${this.weather.from})  until +${(this.weather.until - this.dayNight.elapsed).toFixed(1)}h`,
+      quality: `${this.quality.tier}  pixel ratio ${this.renderer.getPixelRatio()}  msaa ${this.quality.samples}  shadow ${this.quality.shadowMapSize}`,
       ground: `snow ${this.weather.snowCover.toFixed(2)}  wet ${this.weather.wet.toFixed(2)}`,
       player: `${this.character.x.toFixed(2)}, ${this.character.z.toFixed(2)}${this.character.walking ? '  walking' : ''}`,
     }));
@@ -416,7 +428,8 @@ export class Engine {
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
     this.timer.update();
-    const dt = Math.min(this.timer.getDelta(), 0.1);
+    const rawDt = this.timer.getDelta();
+    const dt = Math.min(rawDt, 0.1);
     this.renderer.info.reset();
     this.time += dt;
     this.dayNight.update(dt);
@@ -465,6 +478,7 @@ export class Engine {
     this.bloom.enabled = glow > 0.02;
     this.composer.render(dt);
     this.debug.frame(dt);
+    if (!this.photo) this.adaptive.frame(rawDt);
 
     // In photo mode the clock stands still, and its pretend time and season stay out of the game.
     if (!this.photo && this.time >= this.hourEmitAt) {
