@@ -123,6 +123,8 @@ class Smoke {
   private readonly q = new THREE.Quaternion();
   private readonly p = new THREE.Vector3();
   private readonly s = new THREE.Vector3();
+  /** The smoke was on last update (it starts afresh, puff by puff, each time it comes on). */
+  private lit = false;
 
   constructor(private readonly origin: THREE.Vector3) {
     this.material = new THREE.MeshBasicMaterial({ color: 0xd9d6d0, transparent: true, depthWrite: false });
@@ -151,7 +153,16 @@ class Smoke {
   /** `thick` (0..1): a fuller, denser plume when the fire's kept going in the cold months. */
   update(dt: number, time: number, on: boolean, nightFactor: number, thick = 0) {
     this.mesh.visible = on;
-    if (!on) return;
+    if (!on) {
+      this.lit = false;
+      return;
+    }
+    // The fire's just been lit: the puffs leave the chimney one after another, so the plume rises
+    // instead of appearing all at once. (A negative age is a puff still waiting its turn.)
+    if (!this.lit) {
+      this.lit = true;
+      for (let i = 0; i < this.count; i++) this.age[i] = -i / this.count;
+    }
     this.material.color.setHex(0xd9d6d0).lerp(new THREE.Color(0x6d7389), nightFactor * 0.6);
     const life = 6;
     for (let i = 0; i < this.count; i++) {
@@ -159,6 +170,10 @@ class Smoke {
       if (this.age[i] >= 1) {
         this.age[i] -= 1;
         this.seed[i] = Math.random();
+      }
+      if (this.age[i] < 0) {
+        this.alpha.setX(i, 0);
+        continue;
       }
       const a = this.age[i];
       const drift = Math.sin(time * 0.4 + this.seed[i] * 6) * 0.15;
