@@ -4,7 +4,8 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 /**
  * Final colour grade for the moody look: slightly desaturated, cooler shadows with warm highlights
  * kept (lamps, windows), a touch more contrast and a soft vignette. `brightness` is the player's
- * display setting. Runs after OutputPass, on display (sRGB) colours.
+ * display setting. It is the last pass: it also does OutputPass's job (the renderer has no tone
+ * mapping, so that is only the sRGB conversion), saving a full-screen pass, and grades the result.
  */
 export function createGradePass() {
   const pass = new ShaderPass({
@@ -29,7 +30,7 @@ export function createGradePass() {
       uniform vec3 shadowTint;
       varying vec2 vUv;
       void main() {
-        vec4 c = texture2D(tDiffuse, vUv);
+        vec4 c = sRGBTransferOETF(texture2D(tDiffuse, vUv));
         vec3 col = c.rgb;
         float l = dot(col, vec3(0.299, 0.587, 0.114));
         // Keep warm, bright light (lamps, windows) saturated; mute everything else.

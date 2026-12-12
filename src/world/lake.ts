@@ -51,6 +51,7 @@ export class LakeArea {
   readonly mist: Mist;
   readonly precip: Precipitation;
   readonly lanterns: Lanterns;
+  readonly props: Props;
   /** Walking: the shore, the market and the jetties. */
   readonly nav: NavGrid;
   /** Paddling: open water, clear of the banks and the jetties. */
@@ -78,6 +79,7 @@ export class LakeArea {
     this.group.add(this.water.group);
     this.pickables.push(this.water.group);
     const props = new Props(new Ground(this.terrain, far), materials, LAKE);
+    this.props = props;
     this.group.add(props.group);
 
     // Jetties: decks from the shore (at bank height) out over the water.

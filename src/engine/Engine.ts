@@ -11,7 +11,6 @@ import { Mist } from '@/world/mist';
 import { installRadialFog } from './radialFog';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutlinePass } from './OutlinePass';
@@ -370,10 +369,15 @@ export class Engine {
     };
 
     // Illustrated look: render into a multisampled target with depth, ink the outlines, let lamps
-    // bloom a little at night, then grade the colours for the moody atmosphere.
+    // bloom a little at night, then convert to display colours and grade them in one last pass.
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: this.quality.samples });
     rt.depthTexture = new THREE.DepthTexture(1, 1);
-    this.composer = new EffectComposer(this.renderer, rt);
+    // The composer draws the scene into its read buffer (renderTarget2); only that one needs
+    // multisampling and depth. The passes after it write a plain target, so they pay no MSAA resolve.
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
+    this.composer.renderTarget2.dispose();
+    this.composer.renderTarget2 = rt;
+    this.composer.readBuffer = rt;
     this.composer.addPass(new RenderPass(this.scene, this.iso.camera));
     this.outline = new OutlinePass(this.iso.camera);
     this.outline.uniforms.fogNear.value = WORLD.mist.near;
@@ -381,7 +385,6 @@ export class Engine {
     this.composer.addPass(this.outline);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0, 0.5, 0.55);
     this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
     this.grade = createGradePass();
     this.composer.addPass(this.grade);
 
@@ -469,6 +472,7 @@ export class Engine {
     const glow = this.dayNight.nightFactor * 0.6;
     this.bloom.strength = glow;
     this.bloom.enabled = glow > 0.02;
+    this.updateDetail();
     this.composer.render(dt);
     this.debug.frame(dt);
 
@@ -478,6 +482,14 @@ export class Engine {
       this.events.onHour?.(this.dayNight.hour, this.dayNight.day, this.dayNight.elapsed);
     }
   };
+
+  /** Far trees take their detail from how big a prop voxel (1/16 tile) is on screen. */
+  private updateDetail() {
+    const c = this.iso.camera;
+    const px = this.renderer.domElement.width / (c.right - c.left) / 16;
+    this.props.setDetail(px);
+    this.lake?.props.setDetail(px);
+  }
 
   // ---- Seasons and weather --------------------------------------------------------------------
 
@@ -1750,6 +1762,7 @@ export class Engine {
     const before = this.renderer.getPixelRatio();
     this.renderer.setPixelRatio(edge / Math.max(1, w, h));
     this.resize();
+    this.updateDetail();
     this.renderer.info.reset();
     this.composer.render(0);
     return new Promise((resolve) => {

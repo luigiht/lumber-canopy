@@ -26,6 +26,9 @@ const enum FarMat {
   Road,
 }
 
+/** Side of the far terrain's chunks, in tiles. */
+const FAR_CHUNK = 32;
+
 const SHADE = { top: 1, px: 0.9, nx: 0.8, pz: 0.84, nz: 0.76 };
 /** Texture cells per tile; matches the detailed terrain's 1/8-tile voxels. */
 const TEX = 8;
@@ -194,13 +197,37 @@ export class FarTerrain {
     return geo;
   }
 
-  buildMesh(): THREE.Mesh {
+  /**
+   * The ring as a group of square chunks, so the camera skips the ones it can't see. Tops merge
+   * into rectangles of equal height and kind, and walls into runs along their length; the shader
+   * paints the texture from world position, so merged faces look the same as single columns.
+   */
+  buildMesh(): THREE.Group {
+    const group = new THREE.Group();
+    group.name = 'far-terrain';
+    const material = texturedMaterial(this.terrain.cfg.road);
+    const size = FAR_CHUNK * this.res;
+    for (let k0 = 0; k0 < this.n; k0 += size)
+      for (let i0 = 0; i0 < this.n; i0 += size) {
+        const geo = this.chunkGeometry(i0, k0, Math.min(i0 + size, this.n), Math.min(k0 + size, this.n));
+        if (!geo) continue;
+        const mesh = new THREE.Mesh(geo, material);
+        mesh.receiveShadow = true;
+        mesh.name = `far-terrain-${i0}-${k0}`;
+        group.add(mesh);
+      }
+    return group;
+  }
+
+  /** Columns [i0, i1) × [k0, k1); null if they're all hole or water. */
+  private chunkGeometry(i0: number, k0: number, i1: number, k1: number): THREE.BufferGeometry | null {
     const pos: number[] = [];
     const nrm: number[] = [];
     const shade: number[] = [];
     const kind: number[] = [];
     const idx: number[] = [];
     const s = 1 / this.res;
+    const n = this.n;
 
     const quad = (corners: number[][], normal: number[], sh: number, kd: Kind) => {
       const base = pos.length / 3;
@@ -217,60 +244,78 @@ export class FarTerrain {
       m === FarMat.Rock ? Kind.RockTop : m === FarMat.Water ? Kind.Water : m === FarMat.Bank ? Kind.BankTop : m === FarMat.Road ? Kind.RoadTop : Kind.GrassTop;
     // Height of a neighbour; holes and the outer edge drop to the bottom so walls get drawn.
     const nh = (i: number, k: number) => {
-      if (i < 0 || k < 0 || i >= this.n || k >= this.n || this.isHole(i, k)) return this.bottom;
-      return this.height[i + k * this.n];
+      if (i < 0 || k < 0 || i >= n || k >= n || this.isHole(i, k)) return this.bottom;
+      return this.height[i + k * n];
     };
+    const solid = (i: number, k: number) => !this.isHole(i, k) && this.mat[i + k * n] !== FarMat.Water;
+    const x = (i: number) => -this.half + i * s;
 
-    for (let k = 0; k < this.n; k++) {
-      // Tops: merge runs of equal height and kind along x; the shader supplies the texture.
-      for (let i = 0; i < this.n; ) {
-        if (this.isHole(i, k) || this.mat[i + k * this.n] === FarMat.Water) {
-          i++;
-          continue;
-        }
-        const c = i + k * this.n;
-        const h = this.height[c];
-        const m = this.mat[c];
+    // Tops: grow a run along x, then extend it along z while the next row matches all the way.
+    const w = i1 - i0;
+    const used = new Uint8Array(w * (k1 - k0));
+    const free = (i: number, k: number, h: number, m: number) =>
+      !used[i - i0 + (k - k0) * w] && solid(i, k) && this.height[i + k * n] === h && this.mat[i + k * n] === m;
+    for (let k = k0; k < k1; k++)
+      for (let i = i0; i < i1; i++) {
+        if (used[i - i0 + (k - k0) * w] || !solid(i, k)) continue;
+        const h = this.height[i + k * n];
+        const m = this.mat[i + k * n];
         let j = i + 1;
-        while (j < this.n && !this.isHole(j, k) && this.height[j + k * this.n] === h && this.mat[j + k * this.n] === m) j++;
-        const x0 = -this.half + i * s;
-        const x1 = -this.half + j * s;
-        const z0 = -this.half + k * s;
-        const z1 = z0 + s;
-        quad([[x0, h, z0], [x0, h, z1], [x1, h, z1], [x1, h, z0]], [0, 1, 0], SHADE.top, topKind(m));
-        i = j;
+        while (j < i1 && free(j, k, h, m)) j++;
+        let l = k + 1;
+        rows: for (; l < k1; l++) for (let t = i; t < j; t++) if (!free(t, l, h, m)) break rows;
+        for (let kk = k; kk < l; kk++) used.fill(1, i - i0 + (kk - k0) * w, j - i0 + (kk - k0) * w);
+        quad([[x(i), h, x(k)], [x(i), h, x(l)], [x(j), h, x(l)], [x(j), h, x(k)]], [0, 1, 0], SHADE.top, topKind(m as FarMat));
       }
 
-      // Walls wherever a neighbour is lower.
-      for (let i = 0; i < this.n; i++) {
-        if (this.isHole(i, k) || this.mat[i + k * this.n] === FarMat.Water) continue;
-        const c = i + k * this.n;
-        const h = this.height[c];
-        const mat = this.mat[c] as FarMat;
-        const x0 = -this.half + i * s;
-        const z0 = -this.half + k * s;
-        const x1 = x0 + s;
-        const z1 = z0 + s;
-        const wall = (lo: number, a: number[], b: number[], n: number[], sh: number) => {
-          if (h <= lo) return;
-          const face = (y0: number, y1: number, kd: Kind) =>
-            quad([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], n, sh, kd);
-          if (mat === FarMat.Rock) return face(lo, h, Kind.RockSide);
-          if (mat === FarMat.Water) return face(lo, h, Kind.Water);
-          // Grass on top, a darker lip, then soil — as on the detailed terrain's edges.
-          const grassTo = Math.max(lo, h - 1 / TEX);
-          const lipTo = Math.max(lo, h - 2 / TEX);
-          face(grassTo, h, mat === FarMat.Bank ? Kind.BankTop : Kind.GrassTop);
-          if (grassTo > lo) face(lipTo, grassTo, Kind.GrassLip);
-          if (lipTo > lo) face(lo, lipTo, Kind.Soil);
-        };
-        wall(nh(i + 1, k), [x1, z1], [x1, z0], [1, 0, 0], SHADE.px);
-        wall(nh(i - 1, k), [x0, z0], [x0, z1], [-1, 0, 0], SHADE.nx);
-        wall(nh(i, k + 1), [x0, z1], [x1, z1], [0, 0, 1], SHADE.pz);
-        wall(nh(i, k - 1), [x1, z0], [x0, z0], [0, 0, -1], SHADE.nz);
-      }
-    }
+    // Walls wherever a neighbour is lower, merged along the wall while height, neighbour and kind match.
+    const wall = (h: number, lo: number, mat: FarMat, a: number[], b: number[], nv: number[], sh: number) => {
+      const face = (y0: number, y1: number, kd: Kind) => quad([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], nv, sh, kd);
+      if (mat === FarMat.Rock) return face(lo, h, Kind.RockSide);
+      // Grass on top, a darker lip, then soil — as on the detailed terrain's edges.
+      const grassTo = Math.max(lo, h - 1 / TEX);
+      const lipTo = Math.max(lo, h - 2 / TEX);
+      face(grassTo, h, mat === FarMat.Bank ? Kind.BankTop : Kind.GrassTop);
+      if (grassTo > lo) face(lipTo, grassTo, Kind.GrassLip);
+      if (lipTo > lo) face(lo, lipTo, Kind.Soil);
+    };
+    /** The wall on column (i,k)'s side facing (di,dk): its height, neighbour and kind, or null. */
+    const side = (i: number, k: number, di: number, dk: number) => {
+      if (!solid(i, k)) return null;
+      const h = this.height[i + k * n];
+      const lo = nh(i + di, k + dk);
+      return h > lo ? { h, lo, mat: this.mat[i + k * n] as FarMat } : null;
+    };
+    const same = (a: ReturnType<typeof side>, b: ReturnType<typeof side>) => !!a && !!b && a.h === b.h && a.lo === b.lo && a.mat === b.mat;
+    // Walls facing ±x run along z; walls facing ±z run along x.
+    for (const di of [1, -1])
+      for (let i = i0; i < i1; i++)
+        for (let k = k0; k < k1; ) {
+          const f = side(i, k, di, 0);
+          let l = k + 1;
+          if (f) while (l < k1 && same(f, side(i, l, di, 0))) l++;
+          if (f) {
+            const xx = x(di > 0 ? i + 1 : i);
+            if (di > 0) wall(f.h, f.lo, f.mat, [xx, x(l)], [xx, x(k)], [1, 0, 0], SHADE.px);
+            else wall(f.h, f.lo, f.mat, [xx, x(k)], [xx, x(l)], [-1, 0, 0], SHADE.nx);
+          }
+          k = l;
+        }
+    for (const dk of [1, -1])
+      for (let k = k0; k < k1; k++)
+        for (let i = i0; i < i1; ) {
+          const f = side(i, k, 0, dk);
+          let j = i + 1;
+          if (f) while (j < i1 && same(f, side(j, k, 0, dk))) j++;
+          if (f) {
+            const zz = x(dk > 0 ? k + 1 : k);
+            if (dk > 0) wall(f.h, f.lo, f.mat, [x(i), zz], [x(j), zz], [0, 0, 1], SHADE.pz);
+            else wall(f.h, f.lo, f.mat, [x(j), zz], [x(i), zz], [0, 0, -1], SHADE.nz);
+          }
+          i = j;
+        }
 
+    if (!idx.length) return null;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
@@ -278,10 +323,7 @@ export class FarTerrain {
     geo.setAttribute('aKind', new THREE.Float32BufferAttribute(kind, 1));
     geo.setIndex(new THREE.Uint32BufferAttribute(idx, 1));
     geo.computeBoundingSphere();
-    const mesh = new THREE.Mesh(geo, texturedMaterial(this.terrain.cfg.road));
-    mesh.receiveShadow = true;
-    mesh.name = 'far-terrain';
-    return mesh;
+    return geo;
   }
 }
 
@@ -304,6 +346,12 @@ function texturedMaterial(road: RoadConfig) {
         '#include <begin_vertex>\nvKind = aKind;\nvTexPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTexNrm = normal;',
       );
     shader.fragmentShader = shader.fragmentShader
+      // Radial mist measured per pixel: the merged faces are large, and distance from the centre
+      // interpolated across one from its corners would come out too far (too misty) inside it.
+      .replace(
+        '#include <fog_fragment>',
+        THREE.ShaderChunk.fog_fragment.replace(/vFogDepth/g, 'length(vTexPos.xz)').replace(/vFogHeight/g, 'vTexPos.y'),
+      )
       .replace(
         '#include <common>',
         `#include <common>

@@ -58,7 +58,7 @@ app/page.tsx ──► src/game/Game.tsx ──► Engine (three.js)  ◄── 
 - 1 tile = 1 world unit. Ground level is y = 0; the map is centred on the origin.
 - **Default camera:** looks from the +x/+z corner. The river runs north–south around x = 4–8, and the road is east of it around x = 13–17.
 - **Detailed terrain:** 40×40 tiles at 1/8-tile voxels.
-- **Far terrain:** a heightmap ring out to 96 tiles, with 1/8-tile columns, animated seasonal water and full-detail forest and bank scenery. Navigation remains limited to the detailed terrain.
+- **Far terrain:** a heightmap ring out to 96 tiles, with 1/8-tile columns, animated seasonal water and full-detail forest and bank scenery. It is drawn in 32-tile chunks, and the forest outside the play area in 24-tile cells, so the camera skips what it can't see; trees in the mist switch to a half-resolution copy while a prop voxel covers under about 1.5 screen pixels (`Props.setDetail`, called each frame by the engine). Navigation remains limited to the detailed terrain.
 - **Props and characters:** 1/16-tile voxels.
 - **Interior:** its own scene centred on the origin; outdoors is hidden while you're inside.
 - **Navigation:** `NavGrid` (4 cells per tile, A*) is built over a `NavSurface`.

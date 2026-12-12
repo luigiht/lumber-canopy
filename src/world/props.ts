@@ -3,7 +3,7 @@ import { WORLD, type Placement, type ScatterRule, type WorldConfig } from '@/con
 import { MODELS, type ModelDef, type ModelKey } from '@/voxel/models';
 import { greedyMesh, PROP_VOXEL, type VoxelSource } from '@/voxel/greedyMesh';
 import { CANOPY_COLORS, Surf, surfaceClass } from '@/voxel/surfaces';
-import type { VoxelModel } from '@/voxel/VoxelModel';
+import { VoxelModel } from '@/voxel/VoxelModel';
 import { hash3, makeRng, type Rng } from '@/voxel/rng';
 import { Mat, roadDist, type Terrain } from './terrain';
 import { ARRIVAL, DECOR_SLOTS, GROUND_LANTERNS, STATIONS, type StationDef } from '@/config/stations';
@@ -20,7 +20,7 @@ export interface PropInstance {
   y: number;
   z: number;
   rot: number;
-  /** Index inside the variant's InstancedMesh. */
+  /** Index inside the InstancedMesh that draws it. */
   slot: number;
 }
 
@@ -155,10 +155,6 @@ export class Props {
       this.instances.push(inst);
     });
 
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const one = new THREE.Vector3(1, 1, 1);
-    const up = new THREE.Vector3(0, 1, 0);
     for (const [key, list] of byKey) {
       const [model, v] = key.split(':') as [ModelKey, string];
       const def: ModelDef = MODELS[model];
@@ -177,22 +173,80 @@ export class Props {
         for (const inst of list) this.canopies.push({ x: inst.x, y: inst.y + g.sy * vs * 0.75, z: inst.z, r: g.sx * vs * 0.3 });
       }
       for (const [name, geo, material] of parts) {
-        const mesh = new THREE.InstancedMesh(geo, material, list.length);
-        list.forEach((inst, i) => {
-          q.setFromAxisAngle(up, (inst.rot * Math.PI) / 2);
-          m.compose(new THREE.Vector3(inst.x, inst.y, inst.z), q, one);
-          mesh.setMatrixAt(i, m);
-        });
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.computeBoundingSphere();
-        mesh.castShadow = def.castShadow;
-        mesh.receiveShadow = true;
-        if (material === materials.canopy) mesh.customDepthMaterial = materials.canopyDepth;
-        mesh.name = name;
-        this.meshes.set(name, mesh);
-        this.group.add(mesh);
+        if (!def.lod) {
+          this.addMesh(name, geo, material, list, def, materials);
+          continue;
+        }
+        // One mesh per map cell, so the camera skips cells it can't see. Trees out in the mist also
+        // get a half-resolution copy, shown while their full-detail voxels are too small to make out.
+        const cells = new Map<string, { near: PropInstance[]; far: PropInstance[] }>();
+        const mistFrom = cfg.mist.near + 2;
+        for (const inst of list) {
+          const cell = `${Math.floor(inst.x / LOD_CELL)},${Math.floor(inst.z / LOD_CELL)}`;
+          const c = cells.get(cell) ?? { near: [], far: [] };
+          (Math.hypot(inst.x, inst.z) > mistFrom ? c.far : c.near).push(inst);
+          cells.set(cell, c);
+        }
+        const lowGeo = meshPart(halve(vm), vs * 2);
+        for (const [cell, c] of cells) {
+          if (c.near.length) this.addMesh(`${name}@${cell}`, geo, material, c.near, def, materials);
+          if (!c.far.length) continue;
+          this.farHigh.push(this.addMesh(`${name}@${cell}:far`, geo, material, c.far, def, materials));
+          const low = this.addMesh(`${name}@${cell}:low`, lowGeo, material, c.far, def, materials);
+          low.visible = false;
+          this.farLow.push(low);
+        }
       }
     }
+  }
+
+  /** Far trees with full and half-resolution meshes, and which of them is showing. */
+  private readonly farHigh: THREE.InstancedMesh[] = [];
+  private readonly farLow: THREE.InstancedMesh[] = [];
+  private lowDetail = false;
+
+  /**
+   * Picks the far trees' detail from how many screen pixels one prop voxel covers. Below about one
+   * and a half the full-detail voxels blur together, so the half-resolution copy looks the same.
+   */
+  setDetail(pxPerVoxel: number) {
+    // A little hysteresis so the trees don't flicker between the two at the threshold.
+    const low = pxPerVoxel < LOD_PX * (this.lowDetail ? 1.1 : 0.9);
+    if (low === this.lowDetail) return;
+    this.lowDetail = low;
+    for (const m of this.farHigh) m.visible = !low;
+    for (const m of this.farLow) m.visible = low;
+  }
+
+  /** Draws `list` with one InstancedMesh, slots in list order. */
+  private addMesh(
+    name: string,
+    geo: THREE.BufferGeometry,
+    material: THREE.Material,
+    list: PropInstance[],
+    def: ModelDef,
+    materials: PropMaterials,
+  ) {
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const one = new THREE.Vector3(1, 1, 1);
+    const up = new THREE.Vector3(0, 1, 0);
+    const mesh = new THREE.InstancedMesh(geo, material, list.length);
+    list.forEach((inst, i) => {
+      q.setFromAxisAngle(up, (inst.rot * Math.PI) / 2);
+      m.compose(new THREE.Vector3(inst.x, inst.y, inst.z), q, one);
+      mesh.setMatrixAt(i, m);
+      inst.slot = i;
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    mesh.castShadow = def.castShadow;
+    mesh.receiveShadow = true;
+    if (material === materials.canopy) mesh.customDepthMaterial = materials.canopyDepth;
+    mesh.name = name;
+    this.meshes.set(name, mesh);
+    this.group.add(mesh);
+    return mesh;
   }
 
   /** Scales one placed prop about its anchor: 1 as placed, 0 gone (the log pile, as it's cleared away). */
@@ -208,6 +262,43 @@ export class Props {
   private bridgeY(terrain: Terrain, p: Placement) {
     return Math.max(terrain.heightAt(p.x - 1.5, p.z), terrain.heightAt(p.x + 1.5, p.z)) - 1 / 16 + (p.lift ?? 0);
   }
+}
+
+/** Side of the map cells that level-of-detail models are drawn in, in tiles. */
+const LOD_CELL = 24;
+/** Screen pixels per prop voxel below which far trees show their half-resolution copy. */
+const LOD_PX = 1.5;
+
+/**
+ * The same model at half the resolution: each 2×2×2 block becomes one voxel if at least three of
+ * its eight are filled, in the block's most common colour. Keeps the silhouette and the colours.
+ */
+function halve(model: VoxelModel): VoxelModel {
+  const g = model.grid;
+  const p = model.pivot;
+  const out = new VoxelModel(Math.ceil(g.sx / 2), Math.ceil(g.sy / 2), Math.ceil(g.sz / 2), { x: p.x / 2, y: p.y / 2, z: p.z / 2 });
+  const counts = new Map<number, number>();
+  for (let y = 0; y < out.grid.sy; y++)
+    for (let z = 0; z < out.grid.sz; z++)
+      for (let x = 0; x < out.grid.sx; x++) {
+        counts.clear();
+        let filled = 0;
+        let best = 0;
+        let bestCount = 0;
+        for (let d = 0; d < 8; d++) {
+          const c = g.get(x * 2 + (d & 1), y * 2 + ((d >> 1) & 1), z * 2 + (d >> 2));
+          if (!c) continue;
+          filled++;
+          const n = (counts.get(c) ?? 0) + 1;
+          counts.set(c, n);
+          if (n > bestCount) {
+            best = c;
+            bestCount = n;
+          }
+        }
+        if (filled >= 3) out.grid.set(x, y, z, best);
+      }
+  return out;
 }
 
 /** Greedy-meshes the voxels of a model whose colour passes `keep` (all of them by default), tagged by surface kind. */

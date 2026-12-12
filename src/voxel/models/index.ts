@@ -11,6 +11,11 @@ export interface ModelDef {
   voxelSize?: number;
   /** Horizontal reach from the anchor (canopy radius for trees), in tiles. Keeps props off structures. */
   clearance: number;
+  /**
+   * Drawn in map cells so off-screen trees are skipped, and in the mist band swapped for a
+   * half-resolution copy of the same tree when its voxels get too small on screen to see.
+   */
+  lod?: boolean;
   /** Structures (bridge, later the cabin) claim their whole footprint; nothing may overlap it. */
   structure?: boolean;
   /** Radius the lumberjack can't walk into, in tiles (0 or absent: walk through, like grass). */
@@ -21,7 +26,7 @@ export interface ModelDef {
 export const MODELS = {
   pine: { factory: pine, variants: 5, castShadow: true, clearance: 0.95, collide: 0.75 },
   /** Full-detail pine for the forest just outside the play area (no shadows, to save the shadow pass). */
-  pineOuter: { factory: pine, variants: 5, castShadow: false, clearance: 0.95, collide: 0.75 },
+  pineOuter: { factory: pine, variants: 5, castShadow: false, clearance: 0.95, collide: 0.75, lod: true },
   /** Half-resolution pine for the misty far forest. */
   pineFar: { factory: (r) => pine(r, 8), variants: 4, castShadow: false, clearance: 0.95, voxelSize: 1 / 8 },
   broadleaf: { factory: broadleaf, variants: 3, castShadow: true, clearance: 1.3, collide: 0.35 },
