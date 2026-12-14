@@ -12,24 +12,46 @@ import { t } from '@/i18n';
 
 const HammerIcon = () => <ItemIcon icon="hammer" />;
 
-/** What differs between the two building sites: where the prompt floats and what it says. */
-const SITES: Record<BuildSiteId, { anchor: (engine: Engine) => { x: number; y: number } | null; start: string; progress: string; built: string }> = {
+interface Site {
+  anchor: (engine: Engine) => { x: number; y: number } | null;
+  start: string;
+  progress: string;
+  built: string;
+  /** The label over the plot before work starts (shown until the player has been there, or always). */
+  plot?: { icon: string; name: string; always?: boolean };
+}
+
+/** What differs between the building sites: where the prompt floats and what it says. */
+const SITES: Record<BuildSiteId, Site> = {
   cabin: { anchor: (e) => e.buildAnchor(), start: 'Build cabin', progress: 'Cabin progress', built: 'Cabin built!' },
-  greenhouse: { anchor: (e) => e.greenhouseAnchor(), start: 'Clear the log pile', progress: 'Greenhouse progress', built: 'Greenhouse built!' },
+  greenhouse: {
+    anchor: (e) => e.greenhouseAnchor(),
+    start: 'Clear the log pile',
+    progress: 'Greenhouse progress',
+    built: 'Greenhouse built!',
+    plot: { icon: 'greenhouse', name: 'Greenhouse plot' },
+  },
+  spireHouse: {
+    anchor: (e) => e.spireHouseAnchor(),
+    start: 'Clear the rubble',
+    progress: 'Spire house progress',
+    built: 'Spire house rebuilt!',
+    plot: { icon: 'spireHouse', name: 'Spire house ruins', always: true },
+  },
 };
 
 /**
- * Prompt floating above a building site (the cabin's, or the greenhouse's once that project is
- * started at the workbench): a button to go and build (with the first stage's materials) before
+ * Prompt floating above a building site (the cabin's, the greenhouse's once that project is
+ * started at the workbench, or the spire house's ruins at the lake): a button to go and build (with the first stage's materials) before
  * work starts, then the current stage, progress and any missing materials. Until the player first
  * gets to the greenhouse plot, a marker over it shows where to go.
  */
 export function BuildPrompt({ site = 'cabin' }: { site?: BuildSiteId }) {
   const cfg = SITES[site];
   const engine = useGame((s) => s.engine);
-  const build = useGame((s) => (site === 'greenhouse' ? s.greenhouseBuild : s.build));
-  const started = useGame((s) => site === 'cabin' || s.greenhouse.started);
-  const visited = useGame((s) => site === 'cabin' || s.greenhouse.visited);
+  const build = useGame((s) => (site === 'greenhouse' ? s.greenhouseBuild : site === 'spireHouse' ? s.spireHouseBuild : s.build));
+  const started = useGame((s) => site !== 'greenhouse' || s.greenhouse.started);
+  const visited = useGame((s) => site !== 'greenhouse' || s.greenhouse.visited);
   useGame((s) => s.inventory); // re-check materials as they change
   const cost = stageCost(build.stageNumber - 1, site);
   const missing = missingFor(cost);
@@ -72,10 +94,10 @@ export function BuildPrompt({ site = 'cabin' }: { site?: BuildSiteId }) {
     <div ref={anchor} className={styles.worldAnchor}>
       {build.phase === 'plot' && (
         <>
-          {!visited && (
+          {cfg.plot && (!visited || cfg.plot.always) && (
             <div className={`${styles.panel} ${styles.buildCard} ${styles.buildTitle}`} style={{ marginBottom: 12 }}>
               <span>
-                <ItemIcon icon="greenhouse" /> {t('Greenhouse plot')}
+                <ItemIcon icon={cfg.plot.icon} /> {t(cfg.plot.name)}
               </span>
             </div>
           )}

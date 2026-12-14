@@ -624,7 +624,7 @@ export class Interior {
     const slot = base && slotLayout(base, this.expanded);
     // The way out floats just above the front door's frame.
     if (def.kind === 'exit') return out.set(def.x, floorY[0] + door.height + 0.45, def.z);
-    const y = slot ? slot.y : floorY[def.floor ?? 0];
+    const y = slot ? slot.y : floorY[(def.floor ?? 0) as 0 | 1];
     return out.set(def.x, y + (slot ? 0.9 : MARKER_LIFT + 0.6), def.z);
   }
 }

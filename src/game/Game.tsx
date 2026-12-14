@@ -6,7 +6,7 @@ import { Engine } from '@/engine/Engine';
 import { Hud } from '@/ui/Hud';
 import { NoGraphics } from '@/ui/NoGraphics';
 import { SPEEDS, useGame } from './store';
-import { canoeWorkCancelled, onTripPhase, interact, journalWeather, onBuild, onGreenhouseBuild, payStage, stopFishing, tickWorld, toast, tutorialEvent } from './actions';
+import { canoeWorkCancelled, onTripPhase, interact, journalWeather, onBuild, onGreenhouseBuild, onSpireHouseBuild, payStage, stopFishing, tickWorld, toast, tutorialEvent } from './actions';
 import { endPlaying, initSession, onArrivalDone } from './session';
 import { loadDisplay } from './display';
 import { SEASONS, growthRate } from '@/config/seasons';
@@ -49,6 +49,8 @@ export default function Game() {
         payStage: (i) => payStage(i),
         onGreenhouseBuild,
         payGreenhouseStage: (i) => payStage(i, 'greenhouse'),
+        onSpireHouseBuild,
+        paySpireHouseStage: (i) => payStage(i, 'spireHouse'),
         onArrive: interact,
         onWalk: () => {
           tutorialEvent('move');
@@ -86,6 +88,7 @@ export default function Game() {
       engine.stations.setCompostLevel(s.compostLevel);
       engine.stations.setDecor(s.decor, s.build.phase === 'done');
       engine.interior.setDecor(s.decor);
+      engine.setHouseDecor(s.spireHouse.decor);
       // The curio cabinet appears once the naturalist's journal is complete.
       engine.interior.setKeepsake(s.journal.rewards.includes('all'));
       // The wing (garden room and guest bedroom) once the cabin upgrade is done.
@@ -122,7 +125,7 @@ export default function Game() {
       if (s.screen !== prev.screen) engine.setIntroMode(s.screen !== 'playing');
       // Weather seen in play goes in the journal (including what's falling when a game starts).
       if (s.screen === 'playing' && (s.weather !== prev.weather || prev.screen !== 'playing')) journalWeather(s.weather);
-      if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.compostLevel !== prev.compostLevel || s.growth !== prev.growth || s.journal.rewards !== prev.journal.rewards || s.build.phase !== prev.build.phase || s.greenhouse !== prev.greenhouse || s.greenhouseBuild.phase !== prev.greenhouseBuild.phase || s.cabinUpgrade.done !== prev.cabinUpgrade.done || s.canoe !== prev.canoe)
+      if (s.rocks !== prev.rocks || s.decor !== prev.decor || s.pots !== prev.pots || s.field !== prev.field || s.compostLevel !== prev.compostLevel || s.growth !== prev.growth || s.journal.rewards !== prev.journal.rewards || s.build.phase !== prev.build.phase || s.greenhouse !== prev.greenhouse || s.spireHouse.decor !== prev.spireHouse.decor || s.greenhouseBuild.phase !== prev.greenhouseBuild.phase || s.cabinUpgrade.done !== prev.cabinUpgrade.done || s.canoe !== prev.canoe)
         syncWorld();
       else if (s.guests !== prev.guests || s.journal.guests !== prev.journal.guests) syncGuests();
     });

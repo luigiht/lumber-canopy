@@ -1,6 +1,8 @@
 import { ROCK_NODE_COUNT, DECOR_SLOTS, SEED_TREE_COUNT } from '@/config/stations';
 import { FIELD, FIELD_BEDS } from '@/config/field';
 import { GREENHOUSE, GREENHOUSE_CAPACITY } from '@/config/greenhouse';
+import { SPIRE_HOUSE } from '@/config/spireHouse';
+import { HOUSE_SLOTS } from '@/config/houseInterior';
 import { SPECIES_IDS, type Bed, type Pot, type SpeciesId } from './plants';
 import type { ToolId } from './tools';
 import { MAX_COMPOST_LEVEL, compostStats } from '@/config/compost';
@@ -113,6 +115,21 @@ export interface GreenhouseSave {
   pots: Pot[];
 }
 
+/**
+ * The spire house on the lake's west shore (see config/spireHouse.ts). How far it's rebuilt is
+ * saved separately, as `spireHouseBuild`, since the engine owns it.
+ */
+export interface SpireHouseSave {
+  /** The player has been told about the ruins (on their first lake visit). */
+  visited: boolean;
+  /** The cleared rubble's stone and driftwood have been put in the bag. */
+  rubbleBack: boolean;
+  /** The day it was finished, or null. */
+  builtDay: number | null;
+  /** One entry per HOUSE_SLOTS spot. */
+  decor: (SpeciesId | null)[];
+}
+
 /** The one-time cabin upgrade (see config/cabinUpgrade.ts). Times are `clock.elapsed` hours. */
 export interface CabinUpgradeSave {
   /** The workbench's Upgrade cabin tab has been looked at (it shows "New" until then). */
@@ -158,6 +175,9 @@ export interface SaveState {
   greenhouse: GreenhouseSave;
   /** How far the greenhouse is built (older saves have none: the log pile is still there). */
   greenhouseBuild: CabinSave;
+  /** The spire house by the lake (older saves have none: still in ruins). */
+  spireHouse: SpireHouseSave;
+  spireHouseBuild: CabinSave;
   /** The cabin upgrade (older saves have none: not started). */
   cabinUpgrade: CabinUpgradeSave;
   clock: { hour: number; day: number; elapsed: number };
@@ -207,6 +227,8 @@ export function newGameState(): SaveState {
     cabin: { phase: 'plot', stageIndex: 0, stageT: 0, paidStage: -1 },
     greenhouse: { seen: false, started: false, visited: false, logsBack: false, builtDay: null, pots: [] },
     greenhouseBuild: { phase: 'plot', stageIndex: 0, stageT: 0, paidStage: -1 },
+    spireHouse: { visited: false, rubbleBack: false, builtDay: null, decor: HOUSE_SLOTS.map(() => null) },
+    spireHouseBuild: { phase: 'plot', stageIndex: 0, stageT: 0, paidStage: -1 },
     cabinUpgrade: { seen: false, startedAt: null, readyAt: null, done: false },
     clock: { hour: 8, day: 1, elapsed: 0 },
     player: null,
@@ -269,6 +291,8 @@ export function normalizeSave(raw: unknown): SaveState | null {
     cabin: { ...base.cabin, ...s.cabin },
     greenhouse: normalizeGreenhouse(s.greenhouse),
     greenhouseBuild: normalizeBuild(s.greenhouseBuild, GREENHOUSE.stages.length),
+    spireHouse: normalizeSpireHouse(s.spireHouse),
+    spireHouseBuild: normalizeBuild(s.spireHouseBuild, SPIRE_HOUSE.stages.length),
     cabinUpgrade: normalizeCabinUpgrade(s.cabinUpgrade),
     clock: { ...base.clock, ...s.clock },
     tutorial: { ...base.tutorial, ...s.tutorial },
@@ -357,6 +381,19 @@ function normalizeGreenhouse(g: Partial<GreenhouseSave> | undefined): Greenhouse
     logsBack: g?.logsBack === true,
     builtDay: g?.builtDay != null && Number.isFinite(day) ? day : null,
     pots: Array.isArray(g?.pots) ? g.pots.filter((p) => p && SPECIES_IDS.includes(p.species)).slice(0, GREENHOUSE_CAPACITY) : [],
+  };
+}
+
+function normalizeSpireHouse(h: Partial<SpireHouseSave> | undefined): SpireHouseSave {
+  const day = Number(h?.builtDay);
+  return {
+    visited: h?.visited === true,
+    rubbleBack: h?.rubbleBack === true,
+    builtDay: h?.builtDay != null && Number.isFinite(day) ? day : null,
+    decor: HOUSE_SLOTS.map((_, i) => {
+      const sp = h?.decor?.[i];
+      return sp && SPECIES_IDS.includes(sp) ? sp : null;
+    }),
   };
 }
 

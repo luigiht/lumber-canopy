@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { greedyMesh, PROP_VOXEL } from '@/voxel/greedyMesh';
-import type { VoxelModel } from '@/voxel/VoxelModel';
+import type { VoxelGrid, VoxelModel } from '@/voxel/VoxelModel';
 
 const V = PROP_VOXEL;
 
@@ -41,6 +41,119 @@ export function meshTight(model: VoxelModel, classify?: (color: number) => numbe
     classify,
   });
   return { geo, minY: min[1] * V, maxY: max[1] * V };
+}
+
+/** Parts of a shared grid are meshed in cubes this many cells across, skipping cubes they're not in. */
+const CHUNK = 32;
+const chunkKey = (cx: number, cy: number, cz: number) => cx + 1024 * (cz + 1024 * cy);
+
+/** A part's extent in a shared grid, in cells (`min` inclusive, `max` exclusive), and the chunks it's in. */
+export interface CellBounds {
+  min: [number, number, number];
+  max: [number, number, number];
+  chunks: Set<number>;
+}
+
+/**
+ * Meshes one part of a shared grid (the voxels `keep` accepts, by index), positioned so `pivot` sits
+ * at the origin. `bounds` (from `tagBounds`) says where it is. Faces against the grid's other parts
+ * are kept, since those may not be showing, unless `hides` says that neighbour (by index) is always
+ * there whenever this part is.
+ */
+export function meshPart(
+  g: VoxelGrid,
+  keep: (index: number) => boolean,
+  bounds: CellBounds,
+  pivot: { x: number; y: number; z: number },
+  classify?: (color: number) => number,
+  hides: (index: number) => boolean = keep,
+) {
+  const { min, max } = bounds;
+  if (max[0] <= min[0]) return null;
+  const src = {
+    get: (x: number, y: number, z: number) => {
+      if (!g.inBounds(x, y, z)) return 0;
+      const i = g.index(x, y, z);
+      return keep(i) ? g.data[i] : 0;
+    },
+  };
+  const occludes = (x: number, y: number, z: number) => {
+    if (!g.inBounds(x, y, z)) return false;
+    const i = g.index(x, y, z);
+    return g.data[i] !== 0 && hides(i);
+  };
+  // Only the chunks the part is in: a big part (a roof over the whole house) is mostly air.
+  const geos: THREE.BufferGeometry[] = [];
+  const offset: [number, number, number] = [-pivot.x * V, -pivot.y * V, -pivot.z * V];
+  for (const key of bounds.chunks) {
+    const cx = key % 1024;
+    const cz = Math.floor(key / 1024) % 1024;
+    const cy = Math.floor(key / (1024 * 1024));
+    const lo: [number, number, number] = [Math.max(min[0], cx * CHUNK), Math.max(min[1], cy * CHUNK), Math.max(min[2], cz * CHUNK)];
+    const hi: [number, number, number] = [
+      Math.min(max[0], (cx + 1) * CHUNK),
+      Math.min(max[1], (cy + 1) * CHUNK),
+      Math.min(max[2], (cz + 1) * CHUNK),
+    ];
+    geos.push(greedyMesh(src, { min: lo, max: hi, voxelSize: V, offset, classify, occludes }));
+  }
+  return { geo: concatGeometries(geos), minY: (min[1] - pivot.y) * V, maxY: (max[1] - pivot.y) * V };
+}
+
+/** Each tag's extent in a shared grid of parts (one pass over it); tags with no voxels are absent. */
+export function tagBounds(g: VoxelGrid, tags: Uint8Array) {
+  const out = new Map<number, CellBounds>();
+  for (let y = 0; y < g.sy; y++)
+    for (let z = 0; z < g.sz; z++)
+      for (let x = 0; x < g.sx; x++) {
+        const i = x + g.sx * (z + g.sz * y);
+        if (!g.data[i]) continue;
+        let b = out.get(tags[i]);
+        if (!b) out.set(tags[i], (b = { min: [x, y, z], max: [x + 1, y + 1, z + 1], chunks: new Set() }));
+        if (x < b.min[0]) b.min[0] = x;
+        if (z < b.min[2]) b.min[2] = z;
+        if (x + 1 > b.max[0]) b.max[0] = x + 1;
+        if (y + 1 > b.max[1]) b.max[1] = y + 1;
+        if (z + 1 > b.max[2]) b.max[2] = z + 1;
+        b.chunks.add(chunkKey(Math.floor(x / CHUNK), Math.floor(y / CHUNK), Math.floor(z / CHUNK)));
+      }
+  return out;
+}
+
+/** Joins meshes from `greedyMesh` (same attributes) into one. */
+function concatGeometries(geos: THREE.BufferGeometry[]) {
+  const names = ['position', 'normal', 'color', 'aSurf'];
+  let verts = 0;
+  let idx = 0;
+  for (const g of geos) {
+    verts += g.attributes.position.count;
+    idx += g.index!.count;
+  }
+  const out = new THREE.BufferGeometry();
+  for (const name of names) {
+    const size = geos[0].attributes[name].itemSize;
+    const arr = new Float32Array(verts * size);
+    let o = 0;
+    for (const g of geos) {
+      const a = g.attributes[name].array as Float32Array;
+      arr.set(a, o);
+      o += a.length;
+    }
+    out.setAttribute(name, new THREE.BufferAttribute(arr, size));
+  }
+  const index = verts > 65535 ? new Uint32Array(idx) : new Uint16Array(idx);
+  let o = 0;
+  let base = 0;
+  for (const g of geos) {
+    const a = g.index!.array;
+    for (let k = 0; k < a.length; k++) index[o++] = a[k] + base;
+    base += g.attributes.position.count;
+    g.dispose();
+  }
+  out.setIndex(new THREE.BufferAttribute(index, 1));
+  out.computeBoundingBox();
+  out.computeBoundingSphere();
+  return out;
 }
 
 /**

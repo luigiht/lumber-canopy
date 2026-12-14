@@ -13,6 +13,8 @@ import { BIRDS } from '@/config/birds';
 import { WILDLIFE, WILDLIFE_BY_SEASON, WILDLIFE_DEFS, type WildlifeId } from '@/config/wildlife';
 import { FIELD, fieldBeds } from '@/config/field';
 import { GREENHOUSE, GREENHOUSE_CAPACITY } from '@/config/greenhouse';
+import { SPIRE_HOUSE } from '@/config/spireHouse';
+import { HOUSE_ROOM_NAMES, HOUSE_SLOTS, type HouseFloor } from '@/config/houseInterior';
 import { FRIEND_FEEDS, OTTER_DEFAULT_NAME, OTTER_LEVELS, checkOtterName, isBestFriend, isFriend, otterLevel } from './otter';
 import { SEED_FACTOR, SPECIES, potStage, seedPrice, type Bed, type Pot, type SpeciesId } from './plants';
 import { ROCK_MAX, ROCK_REFILL_HOURS, TREE_REGROW_HOURS, type NodeState } from './save';
@@ -192,7 +194,8 @@ export function pickCanoe() {
   const engine = s.engine;
   if (s.canoe !== 'built' || !engine) return;
   if (s.area === 'lake') {
-    if (s.riding) engine.paddleToNearestJetty();
+    if (s.inside) toast(t('Step outside first: your canoe is tied up at a jetty.'));
+    else if (s.riding) engine.paddleToNearestJetty();
     else if (engine.canoeJetty) engine.goTo(engine.canoeJetty);
     return;
   }
@@ -204,13 +207,20 @@ export function pickCanoe() {
 }
 
 /** The canoe trip's screen fade, and a word on arrival. */
-export function onTripPhase(phase: 'fade' | 'clear' | 'done', to: 'lake' | 'valley') {
+export function onTripPhase(phase: 'fade' | 'loading' | 'clear' | 'done', to: 'lake' | 'valley') {
   if (phase === 'fade') set({ trip: { phase: 'fading', to }, panel: null });
+  else if (phase === 'loading') set({ trip: { phase: 'fading', to, loading: true } });
   else if (phase === 'clear') set({ trip: { phase: 'clearing', to } });
   else {
     set({ trip: null });
-    if (to === 'lake') once('lake', t('Welcome to the lake! The farmers market is up the path from the jetty.'), 'good');
-    else toast(t('Home again. Your canoe is tied up at the jetty.'));
+    if (to === 'lake') {
+      once('lake', t('Welcome to the lake! The farmers market is up the path from the jetty.'), 'good');
+      const h = get().spireHouse;
+      if (!h.visited) {
+        set({ spireHouse: { ...h, visited: true } });
+        toast(t('Across the lake from the market stand the ruins of an old spire house. Bring materials to rebuild it.'), 'rare');
+      }
+    } else toast(t('Home again. Your canoe is tied up at the jetty.'));
     requestSave();
   }
 }
@@ -342,7 +352,7 @@ export function interact(stationId: string) {
       break;
     case 'slot':
       if (def.slot === undefined || !slotAvailable(def.slot)) return;
-      set({ placeSlot: def.slot });
+      set({ placeSlot: def.slot, placeIn: 'cabin' });
       openPanel('place');
       break;
     case 'greenhouse':
@@ -368,6 +378,24 @@ export function interact(stationId: string) {
       set({ marketStall: stationId === 'market:goods' ? 'goods' : 'plants' });
       openPanel('market');
       once('market', t('The farmers market takes coins and goods for its plants and materials, and buys driftwood, scrap wood and stones.'));
+      break;
+    case 'spireDoor':
+      if (get().spireHouseBuild.phase !== 'done') goBuild('spireHouse');
+      else {
+        get().engine?.enterHouse();
+        once('house', t('The spire house is yours to fill with plants. Click a saucer to place one, on any of its three floors.'), 'good');
+      }
+      break;
+    case 'houseExit':
+      get().engine?.exitHouse();
+      break;
+    case 'houseStairs':
+      get().engine?.setHouseFloor(Number(stationId.split(':')[2]) as HouseFloor);
+      break;
+    case 'houseSlot':
+      if (def.slot === undefined) return;
+      set({ placeSlot: def.slot, placeIn: 'house' });
+      openPanel('place');
       break;
     default:
       openPanel(def.kind);
@@ -1190,6 +1218,36 @@ export function placePlant(species: SpeciesId, slot: number) {
   requestSave();
 }
 
+/** Puts a plant from the bag on display in one of the spire house's spots. */
+export function placeHousePlant(species: SpeciesId, slot: number) {
+  const h = get().spireHouse;
+  if (!HOUSE_SLOTS[slot]) return;
+  if (h.decor[slot]) {
+    toast(t('There’s already a plant there.'), 'warn');
+    return;
+  }
+  if (!spend({ [`plant:${species}`]: 1 })) return;
+  const decor = h.decor.slice();
+  decor[slot] = species;
+  set({ spireHouse: { ...get().spireHouse, decor } });
+  const room = t(HOUSE_ROOM_NAMES[HOUSE_SLOTS[slot].room]).toLowerCase();
+  toast(t('Placed a {name} in the {room}.', { name: t(SPECIES[species].name), room }), 'good');
+  if (decor.every(Boolean)) toast(t('Every spot in the spire house has a plant. What a home for them!'), 'rare');
+  requestSave();
+}
+
+/** Takes a plant on display in the spire house back into the bag. */
+export function pickUpHousePlant(slot: number) {
+  const h = get().spireHouse;
+  const sp = h.decor[slot];
+  if (!sp) return;
+  const decor = h.decor.slice();
+  decor[slot] = null;
+  set({ spireHouse: { ...h, decor } });
+  give({ [`plant:${sp}`]: 1 });
+  requestSave();
+}
+
 /** Takes a displayed plant back into the bag. */
 export function pickUpPlant(slot: number) {
   const sp = get().decor[slot];
@@ -1301,10 +1359,14 @@ export const readyBeds = () => {
 
 // ---- Cabin and greenhouse ---------------------------------------------------------------------
 
-/** The two things built in stages on site. */
-export type BuildSiteId = 'cabin' | 'greenhouse';
+/** The things built in stages on site. */
+export type BuildSiteId = 'cabin' | 'greenhouse' | 'spireHouse';
 
-const SITE_STAGES: Record<BuildSiteId, readonly { name: string; cost: Cost }[]> = { cabin: CABIN.stages, greenhouse: GREENHOUSE.stages };
+const SITE_STAGES: Record<BuildSiteId, readonly { name: string; cost: Cost }[]> = {
+  cabin: CABIN.stages,
+  greenhouse: GREENHOUSE.stages,
+  spireHouse: SPIRE_HOUSE.stages,
+};
 
 export const stageCost = (stageIndex: number, site: BuildSiteId = 'cabin'): Cost => SITE_STAGES[site][stageIndex]?.cost ?? {};
 
@@ -1316,7 +1378,9 @@ export function payStage(stageIndex: number, site: BuildSiteId = 'cabin') {
   toast(
     site === 'greenhouse' && stageIndex === 0
       ? t('Used {cost} to mark out the plot.', { cost: formatCost(cost) })
-      : t('Used {cost} for the {stage}.', { cost: formatCost(cost), stage: t(SITE_STAGES[site][stageIndex].name).toLowerCase() }),
+      : site === 'spireHouse' && stageIndex === 0
+        ? t('Used {cost} to haul the rubble away.', { cost: formatCost(cost) })
+        : t('Used {cost} for the {stage}.', { cost: formatCost(cost), stage: t(SITE_STAGES[site][stageIndex].name).toLowerCase() }),
   );
   requestSave();
   return true;
@@ -1327,6 +1391,7 @@ export function goBuild(site: BuildSiteId = 'cabin') {
   if (!engine) return;
   selectTool('hammer');
   if (site === 'greenhouse') engine.goBuildGreenhouse();
+  else if (site === 'spireHouse') engine.goBuildSpireHouse();
   else engine.goBuild();
 }
 
@@ -1394,6 +1459,29 @@ export function onGreenhouseBuild(build: BuildState) {
   } else if (prev.stageCount !== 0 && build.stageNumber !== prev.stageNumber) requestSave();
 }
 
+/**
+ * React to the spire house's build updates from the engine: the cleared rubble's stone and driftwood
+ * go in the bag, each stage is saved, and the finish is celebrated.
+ */
+export function onSpireHouseBuild(build: BuildState) {
+  const prev = get().spireHouseBuild;
+  set({ spireHouseBuild: build });
+  const h = get().spireHouse;
+  // Checked on every report, like the greenhouse's logs, so a save made in between still gets them.
+  if ((build.phase === 'done' || build.stageNumber > 1) && !h.rubbleBack) {
+    set({ spireHouse: { ...get().spireHouse, rubbleBack: true } });
+    give(SPIRE_HOUSE.rubble);
+    toast(t('Rubble cleared: {items} in your bag.', { items: formatCost(SPIRE_HOUSE.rubble) }), 'good');
+    requestSave();
+  }
+  if (build.phase === 'done' && h.builtDay === null) {
+    set({ spireHouse: { ...get().spireHouse, builtDay: get().day } });
+    if (prev.stageCount !== 0)
+      toast(t('Spire house rebuilt! Step inside: it has three floors of spots for plants.'), 'rare');
+    requestSave();
+  } else if (prev.stageCount !== 0 && build.stageNumber !== prev.stageNumber) requestSave();
+}
+
 // ---- Cabin upgrade ------------------------------------------------------------------------------
 
 /** The Upgrade cabin tab is on the workbench (locked or not) once the cabin is finished, like the greenhouse. */
@@ -1448,10 +1536,23 @@ export const cabinUpgradeHoursLeft = () => {
 export function currentGoal(): string | null {
   const s = get();
   if (!s.arrived || !s.tutorial.done) return null;
-  if (s.area === 'lake')
-    return s.riding
-      ? t('Paddle across the lake, land at a jetty, or paddle into the river mouth to go home.')
-      : t('Visit the farmers market, or take the canoe out on the lake.');
+  if (s.area === 'lake') {
+    if (s.riding) return t('Paddle across the lake, land at a jetty, or paddle into the river mouth to go home.');
+    const hb = s.spireHouseBuild;
+    if (hb.stageCount > 0 && hb.phase !== 'done') {
+      const missing = hb.stagePaid ? {} : missingFor(stageCost(hb.stageNumber - 1, 'spireHouse'));
+      if (Object.keys(missing).length)
+        return t('Spire house, {stage}: you still need {cost}.', { stage: t(hb.stageName).toLowerCase(), cost: formatCost(missing) });
+      return hb.phase === 'plot'
+        ? t('You have the materials: click “Clear the rubble” at the ruins on the west shore.')
+        : t('Keep rebuilding the spire house on the west shore.');
+    }
+    if (s.inside) {
+      const empty = s.spireHouse.decor.filter((d) => !d).length;
+      if (empty) return t('{n} spots in the spire house are waiting for plants.', { n: empty });
+    }
+    return t('Visit the farmers market, or take the canoe out on the lake.');
+  }
   if (s.build.phase !== 'done') {
     const missing = s.build.stagePaid ? {} : missingFor(stageCost(s.build.stageNumber - 1));
     const ids = Object.keys(missing);

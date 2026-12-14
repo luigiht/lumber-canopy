@@ -190,6 +190,10 @@ const MARKER_ICON: Record<string, string> = {
   berth: 'canoe',
   market: 'market',
   guestGift: 'parcel',
+  spireDoor: 'door',
+  houseExit: 'door',
+  houseStairs: 'stairs',
+  houseSlot: 'pot',
 };
 
 const CHEER_MS = 2600;
@@ -243,6 +247,8 @@ export function WorldMarkers() {
   const inside = useGame((s) => s.inside);
   const floor = useGame((s) => s.floor);
   const decor = useGame((s) => s.decor);
+  const houseDecor = useGame((s) => s.spireHouse.decor);
+  const houseDone = useGame((s) => s.spireHouseBuild.phase === 'done');
   const cabinDone = useGame((s) => s.build.phase === 'done');
   const greenhouseDone = useGame((s) => s.greenhouseBuild.phase === 'done');
   const greenhouseReady = useGame((s) => s.greenhouse.pots.some((p) => potStage(p, s.growth.greenhouse) === 3));
@@ -259,8 +265,12 @@ export function WorldMarkers() {
   const canoeAt = useGame((s) => s.canoeAt);
   const canoeBuilt = useGame((s) => s.canoe === 'built');
   const shown = STATIONS.filter((s) => {
+    // In the spire house: the way out, the stairs and the plant spots on this floor.
+    if (s.area === 'house') return area === 'lake' && inside && (s.floor ?? 0) === floor;
     // At the lake: on foot, the stalls and the jetty the canoe is at; paddling, every jetty to land at.
-    if (s.area === 'lake') return area === 'lake' && (s.kind === 'berth' ? riding || s.id === canoeAt : !riding);
+    // The spire house's door once it's rebuilt (until then it has its build prompt).
+    if (s.area === 'lake')
+      return area === 'lake' && !inside && (s.kind === 'berth' ? riding || s.id === canoeAt : !riding && (s.kind !== 'spireDoor' || houseDone));
     if (area === 'lake') return false;
     // The canoe jetty once there's a canoe tied up at it.
     if (s.kind === 'jetty') return canoeBuilt && !inside;
@@ -309,7 +319,8 @@ export function WorldMarkers() {
         const index = Number(s.id.split(':')[1]);
         const empty =
           (s.kind === 'rocks' && rocks[index]?.left <= 0) || (s.kind === 'tree' && treeClock < (seedTrees[index]?.readyAt ?? 0));
-        const planted = s.kind === 'slot' && s.slot !== undefined ? decor[s.slot] : null;
+        const planted =
+          s.slot === undefined ? null : s.kind === 'slot' ? decor[s.slot] : s.kind === 'houseSlot' ? houseDecor[s.slot] : null;
         // The garden field says when its seeds are ready, and the greenhouse when a plant is.
         const hint =
           s.kind === 'field' && fieldReady

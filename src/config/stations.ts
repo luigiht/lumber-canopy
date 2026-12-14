@@ -2,7 +2,9 @@ import { WORLD, roadCenterX } from './world';
 import { FIELD } from './field';
 import { GREENHOUSE } from './greenhouse';
 import { LAKE_JETTIES, MARKET_STALLS, VALLEY_JETTY } from './lake';
-import { GUEST_ROOM, INTERIOR_SLOTS, INTERIOR_SPOTS, ROOM_NAMES, slotLayout, type Floor, type InteriorSlot } from './interior';
+import { GUEST_ROOM, INTERIOR_SLOTS, INTERIOR_SPOTS, ROOM_NAMES, slotLayout, type InteriorSlot } from './interior';
+import { SPIRE_HOUSE, SPIRE_HOUSE_DOOR } from './spireHouse';
+import { HOUSE_DOOR_SPOT, HOUSE_DOORS, HOUSE_ROOM_NAMES, HOUSE_SLOTS, HOUSE_STAIRS } from './houseInterior';
 
 /**
  * Things the player can walk up to and use, plus the spots where finished plants are displayed.
@@ -40,7 +42,15 @@ export type StationKind =
   /** The lake: a market stall. */
   | 'market'
   /** Inside: a guest's thank-you gift on the guest bedroom's chest (see config/guests.ts). */
-  | 'guestGift';
+  | 'guestGift'
+  /** The lake: the spire house's front steps (go in once it's rebuilt). */
+  | 'spireDoor'
+  /** In the spire house: back out through the front door. */
+  | 'houseExit'
+  /** In the spire house: a stair up or down (its id is `houseStairs:<from floor>:<to floor>`). */
+  | 'houseStairs'
+  /** In the spire house: a spot for a plant (`slot` indexes HOUSE_SLOTS). */
+  | 'houseSlot';
 
 export interface StationDef {
   id: string;
@@ -54,10 +64,13 @@ export interface StationDef {
   rot?: number;
   spot: [number, number];
   face: [number, number];
-  /** Inside the cabin (interior coordinates) on this floor, or at the lake; in the valley when absent. */
-  area?: 'inside' | 'lake';
-  floor?: Floor;
-  /** For 'slot' stations: index into DECOR_SLOTS. */
+  /**
+   * Inside the cabin or the spire house (interior coordinates) on this floor, or at the lake; in the
+   * valley when absent.
+   */
+  area?: 'inside' | 'lake' | 'house';
+  floor?: 0 | 1 | 2;
+  /** For 'slot' stations: index into DECOR_SLOTS (for 'houseSlot', into HOUSE_SLOTS). */
   slot?: number;
   /** A plant spot in the wing: there (and usable) only once the cabin upgrade is done. */
   expansion?: true;
@@ -393,6 +406,78 @@ STATIONS.push(
       spot: [m.x - 1.45, m.z],
       face: [m.x, m.z],
       area: 'lake',
+    }),
+  ),
+);
+
+/** The spire house: its front steps at the lake, and inside, the way out, the stairs and the plant spots. */
+STATIONS.push(
+  {
+    id: 'spireHouse:door',
+    kind: 'spireDoor',
+    name: 'Spire house',
+    hint: 'Go inside',
+    x: SPIRE_HOUSE_DOOR.x,
+    z: SPIRE_HOUSE_DOOR.z,
+    spot: [SPIRE_HOUSE.workSpot.x, SPIRE_HOUSE.workSpot.z],
+    face: [SPIRE_HOUSE_DOOR.x, SPIRE_HOUSE_DOOR.z],
+    area: 'lake',
+  },
+  {
+    id: 'houseExit',
+    kind: 'houseExit',
+    name: 'Front door',
+    hint: 'Go outside',
+    x: (HOUSE_DOORS.front.x0 + HOUSE_DOORS.front.x1) / 2,
+    z: 3.9,
+    spot: [HOUSE_DOOR_SPOT.x, HOUSE_DOOR_SPOT.z],
+    face: [HOUSE_DOOR_SPOT.x, 4.4],
+    area: 'house',
+    floor: 0,
+  },
+  ...HOUSE_STAIRS.flatMap((s): StationDef[] => {
+    const x = (s.x0 + s.x1) / 2;
+    const up = s.from + 1;
+    return [
+      {
+        id: `houseStairs:${s.from}:${up}`,
+        kind: 'houseStairs',
+        name: 'Stairs',
+        hint: up === 1 ? 'Up to the plant loft' : 'Up to the tower gallery',
+        x,
+        z: s.bottomZ - 0.4,
+        spot: [s.bottom.x, s.bottom.z],
+        face: [x, s.bottomZ],
+        area: 'house',
+        floor: s.from,
+      },
+      {
+        id: `houseStairs:${up}:${s.from}`,
+        kind: 'houseStairs',
+        name: 'Stairs',
+        hint: s.from === 0 ? 'Down to the tower hall' : 'Down to the landing',
+        x,
+        z: s.topZ + 0.3,
+        spot: [s.top.x, s.top.z],
+        face: [x, s.topZ + 0.5],
+        area: 'house',
+        floor: up as 1 | 2,
+      },
+    ];
+  }),
+  ...HOUSE_SLOTS.map(
+    (s, i): StationDef => ({
+      id: `houseSlot:${i}`,
+      kind: 'houseSlot',
+      name: `${HOUSE_ROOM_NAMES[s.room]} plant spot`,
+      hint: 'Place a plant here',
+      x: s.x,
+      z: s.z,
+      spot: s.spot,
+      face: [s.x, s.z],
+      area: 'house',
+      floor: s.floor,
+      slot: i,
     }),
   ),
 );

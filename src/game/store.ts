@@ -3,7 +3,7 @@ import type { Engine } from '@/engine/Engine';
 import type { Account } from '@/services/account';
 import type { SpeciesId, Pot } from './plants';
 import type { ToolId } from './tools';
-import { newGameState, type BirdSave, type CabinUpgradeSave, type FieldSave, type GreenhouseSave, type GrowthClocks, type NodeState, type Stats, type SaveState, type WildlifeSave, type CanoeState, type GuestSave } from './save';
+import { newGameState, type BirdSave, type CabinUpgradeSave, type FieldSave, type GreenhouseSave, type SpireHouseSave, type GrowthClocks, type NodeState, type Stats, type SaveState, type WildlifeSave, type CanoeState, type GuestSave } from './save';
 import type { WildlifeId } from '@/config/wildlife';
 import type { WeatherKind } from '@/config/seasons';
 import type { OtterSave } from './otter';
@@ -91,6 +91,7 @@ export interface Progress {
   growth: GrowthClocks;
   field: FieldSave;
   greenhouse: GreenhouseSave;
+  spireHouse: SpireHouseSave;
   cabinUpgrade: CabinUpgradeSave;
   arrived: boolean;
   tutorial: { done: boolean; step: number };
@@ -112,6 +113,8 @@ interface GameState extends Progress {
   build: BuildState;
   /** The greenhouse's build, as the engine reports it. */
   greenhouseBuild: BuildState;
+  /** The spire house's rebuild, as the engine reports it. */
+  spireHouseBuild: BuildState;
   engine: Engine | null;
   ready: boolean;
   hour: number;
@@ -141,21 +144,23 @@ interface GameState extends Progress {
   /** A newer save made on another device; saving pauses until the player picks one. */
   newerSave: SaveState | null;
   panel: Panel;
-  /** Inside the cabin, and on which floor (0 ground, 1 bedroom loft). */
+  /** Indoors (the cabin, or the spire house when `area` is 'lake'), and on which floor. */
   inside: boolean;
   /** Where the player is: the valley (with the cabin), or the lake down the river. */
   area: 'valley' | 'lake';
   /** In the canoe, including trips between the valley and lake. */
   riding: boolean;
   /** The canoe trip's fade: going dark, coming back, or none. */
-  trip: { phase: 'fading' | 'clearing'; to: 'lake' | 'valley' } | null;
+  trip: { phase: 'fading' | 'clearing'; to: 'lake' | 'valley'; /** The lake is being made (the first trip there). */ loading?: boolean } | null;
   /** Which lake jetty the canoe is tied up at (while the player's ashore there). */
   canoeAt: string;
   /** Which stall the market panel opens on. */
   marketStall: 'plants' | 'goods';
-  floor: 0 | 1;
+  floor: 0 | 1 | 2;
   /** The plant spot the 'place' panel is for. */
   placeSlot: number | null;
+  /** Which set of spots `placeSlot` is in: the cabin's or the spire house's. */
+  placeIn: 'cabin' | 'house';
   /** The otter is off diving for a find. */
   otterBusy: boolean;
   /** performance.now() when the otter last celebrated (hearts pop above it). */
@@ -189,9 +194,9 @@ export const SPEEDS = [
 ] as const;
 
 export function progressOf(save: SaveState): Progress {
-  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, wildlife, guests, canoe, journal } =
+  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, spireHouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, wildlife, guests, canoe, journal } =
     save;
-  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, wildlife, guests, canoe, journal };
+  return { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, spireHouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, wildlife, guests, canoe, journal };
 }
 
 /** A build before the engine's first report. */
@@ -214,6 +219,7 @@ export const useGame = create<GameState>(() => ({
   engine: null,
   build: NO_BUILD,
   greenhouseBuild: NO_BUILD,
+  spireHouseBuild: NO_BUILD,
   ready: false,
   hour: 8,
   day: 1,
@@ -240,6 +246,7 @@ export const useGame = create<GameState>(() => ({
   inside: false,
   floor: 0,
   placeSlot: null,
+  placeIn: 'cabin',
   otterBusy: false,
   otterCheer: 0,
   renameOffer: false,

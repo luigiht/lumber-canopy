@@ -33,11 +33,16 @@ import { Wildlife, type WildPlace } from '@/world/wildlife';
 import { IndoorGuest, OutdoorGuest } from '@/world/guest';
 import type { GuestId } from '@/config/guests';
 import { LakeArea, jettyDeck, jettyMesh } from '@/world/lake';
+import { buildSpireHouseMeshes, requestSpireHouseMeshes, type SpireHouseMeshes } from '@/world/spireHouseMeshes';
 import { JETTY, LAKE_JETTIES, RIVER_MOUTH, TRIP, VALLEY_JETTY, berthOf } from '@/config/lake';
 import { canoe as canoeModel } from '@/voxel/models/lake';
 import { meshModel } from '@/voxel/greedyMesh';
 import { WILDLIFE_DEFS, WILDLIFE_IDS, type WildlifeId } from '@/config/wildlife';
-import { INTERIOR, INTERIOR_SPOTS, type Floor } from '@/config/interior';
+import { INTERIOR, INTERIOR_SPOTS } from '@/config/interior';
+import { HouseInterior } from '@/world/houseInterior';
+import { HOUSE_DOOR_SPOT, HOUSE_STAIRS, houseRoomAt, type HouseFloor } from '@/config/houseInterior';
+import { SPIRE_HOUSE, spireToWorld } from '@/config/spireHouse';
+import type { SpeciesId } from '@/game/plants';
 import { CABIN } from '@/config/cabin';
 import { ARRIVAL, GATE_X, GROUND_LANTERNS, TAXI_LANE, stationById } from '@/config/stations';
 import type { BuildState } from '@/game/store';
@@ -56,9 +61,11 @@ export interface EngineEvents {
   onBuild?: (state: BuildState) => void;
   /** Pay for a cabin stage's materials. Return true if the player had them (and they were used). */
   payStage?: (stageIndex: number) => boolean;
-  /** The same two for the greenhouse. */
+  /** The same two for the greenhouse, and for the spire house at the lake. */
   onGreenhouseBuild?: (state: BuildState) => void;
   payGreenhouseStage?: (stageIndex: number) => boolean;
+  onSpireHouseBuild?: (state: BuildState) => void;
+  paySpireHouseStage?: (stageIndex: number) => boolean;
   /** The player reached a station they were sent to. */
   onArrive?: (stationId: string) => void;
   /** The player clicked somewhere and started walking. */
@@ -69,10 +76,13 @@ export interface EngineEvents {
   onArrivalDone?: () => void;
   /** The weather turned (a new spell began). */
   onWeather?: (kind: WeatherKind) => void;
-  /** The player went inside or outside the cabin, changed floor, or arrived in the valley or at the lake. */
-  onArea?: (inside: boolean, floor: Floor, area: 'valley' | 'lake') => void;
+  /**
+   * The player went inside or outside (the cabin in the valley, the spire house at the lake), changed
+   * floor, or arrived in the valley or at the lake.
+   */
+  onArea?: (inside: boolean, floor: 0 | 1 | 2, area: 'valley' | 'lake') => void;
   /** The canoe trip: the screen should fade out, clear again, or the trip is over. */
-  onTrip?: (phase: 'fade' | 'clear' | 'done', to: 'lake' | 'valley') => void;
+  onTrip?: (phase: 'fade' | 'loading' | 'clear' | 'done', to: 'lake' | 'valley') => void;
   /** The player got into the canoe at the lake, or out of it (and where it's tied up now). */
   onRiding?: (on: boolean, jetty: string | null) => void;
   /** A timed task stopped early because the player walked away. */
@@ -99,12 +109,28 @@ interface Arrival {
  */
 interface Trip {
   to: 'lake' | 'valley';
-  phase: 'leave' | 'arrive';
+  /** 'load': the screen is dark, the area being built (the first time) and swapped in. */
+  phase: 'leave' | 'load' | 'arrive';
   t: number;
   leave: Route;
   arrive: Route | null;
   faded: boolean;
+  /** The other area is showing (behind the dark screen), and frames drawn of it since. */
+  swapped: boolean;
+  settle: number;
+  /** The loading notice is up. */
+  loading: boolean;
 }
+
+/** The lake being built a step at a time (see LakeArea.build), and the spire house's meshes once made. */
+interface LakeLoad {
+  lake: LakeArea;
+  steps: Generator<string, void>;
+  house: SpireHouseMeshes | null;
+}
+
+/** Frames drawn of the new area behind the dark screen before it clears: its shaders compile there. */
+const SETTLE_FRAMES = 3;
 
 /** A path for the canoe: points along the water, their running lengths, and how long to take. */
 interface Route {
@@ -161,6 +187,16 @@ export class Engine {
   readonly greenhouse: Greenhouse;
   private readonly cabinSite: BuildSite;
   private readonly greenhouseSite: BuildSite;
+  /** The spire house's building site, made with the lake (the first time the player paddles there). */
+  private houseSite: BuildSite | null = null;
+  /** How far the spire house was built in the save, until the lake is made and takes it over. */
+  private houseSave: CabinSave | null = null;
+  /** The spire house's rooms, made the first time the player goes in, and the plants in them till then. */
+  private houseRooms: HouseInterior | null = null;
+  private houseDecor: (SpeciesId | null)[] = [];
+  /** In the spire house (at the lake), and the room the camera is on. */
+  private inHouse = false;
+  private houseRoom = '';
   /** The log pile on the greenhouse plot, and how much of it is left (1 whole, 0 cleared). */
   private readonly logPile: PropInstance | undefined;
   private pileScale = 1;
@@ -191,13 +227,15 @@ export class Engine {
   /** At the lake (the valley is hidden), and the lake itself once it's been built. */
   private atLake = false;
   private lake: LakeArea | null = null;
+  private lakeLoad: LakeLoad | null = null;
   private trip: Trip | null = null;
   /** Materials the lake is built with, kept for when it's first needed. */
   private readonly lakeMaterials: ConstructorParameters<typeof LakeArea>[0];
   /** The canoe tied up at the valley's jetty, once built (while the player's in the valley). */
   private readonly valleyCanoe: THREE.Mesh;
   private canoeBuilt = false;
-  private floor: Floor = 0;
+  /** The floor the player is on, indoors: the cabin's 0 or 1, the spire house's 0 to 2. */
+  private floor: 0 | 1 | 2 = 0;
   private outsideView: { x: number; z: number; zoom: number } | null = null;
   /** No clicks or keys move the player (during the taxi intro, or before the game starts). */
   inputLocked = true;
@@ -458,6 +496,10 @@ export class Engine {
       this.interior.update(this.iso.yawAngle, this.dayNight.nightFactor, this.cozy, this.character.x);
       this.followIntoWing();
     }
+    if (this.inHouse && this.houseRooms) {
+      this.houseRooms.update(this.iso.yawAngle, this.dayNight.nightFactor, this.cozy, this.character.x, this.character.z);
+      this.followHouseRoom();
+    }
     (this.atLake && this.lake ? this.lake.mist : this.mist).update(
       dt,
       this.time,
@@ -512,9 +554,9 @@ export class Engine {
     dn.sunStrength = lookValue(moment, (l) => l.sunIntensity);
     dn.cloud = w.cloud;
     dn.fogAmount = w.fog;
-    // The flash only lights up the valley, not the cabin interior.
+    // The flash only lights up the outdoors, not the rooms indoors.
     const flash = this.updateLightning(dt, w.storm);
-    dn.flash = this.inside ? 0 : flash;
+    dn.flash = this.inside || this.inHouse ? 0 : flash;
 
     updateSeasonLook({ moment, snow: this.weather.snowCover, wet: this.weather.wet, rain: w.rain, time: this.time });
     lookColor(this.waterTint, moment, (l) => l.water.tint);
@@ -652,6 +694,7 @@ export class Engine {
     weather?: WeatherSave;
     greenhouse?: { started: boolean };
     greenhouseBuild?: CabinSave;
+    spireHouseBuild?: CabinSave;
   }) {
     this.dayNight.day = save.clock.day;
     this.dayNight.elapsed = save.clock.elapsed;
@@ -670,7 +713,16 @@ export class Engine {
     this.greenhouseSite.resync();
     this.updatePlot();
     this.updateRoof();
+    // The spire house: kept until the lake is made (or applied now, if it already is).
+    this.houseSave = save.spireHouseBuild ?? null;
+    const lake = this.lake;
+    if (lake && this.houseSite && this.houseSave && lake.spireHouse.phase === 'plot') {
+      lake.spireHouse.restore(this.houseSave.phase, this.houseSave.stageIndex, this.houseSave.stageT);
+      this.houseSite.paidStage = this.houseSave.paidStage;
+      this.houseSite.resync();
+    }
     // A game always starts in the valley, on foot.
+    if (this.inHouse) this.leaveHouse();
     this.trip = null;
     this.character.setRiding(false);
     this.events.onRiding?.(false, null);
@@ -700,6 +752,15 @@ export class Engine {
         stageT: this.greenhouse.stageT,
         paidStage: this.greenhouseSite.paidStage,
       } satisfies CabinSave,
+      // Until the lake has been made, the save's spire house is carried over as it was.
+      spireHouseBuild: (this.lake && this.houseSite
+        ? {
+            phase: this.lake.spireHouse.phase,
+            stageIndex: this.lake.spireHouse.stageIndex,
+            stageT: this.lake.spireHouse.stageT,
+            paidStage: this.houseSite.paidStage,
+          }
+        : (this.houseSave ?? { phase: 'plot', stageIndex: 0, stageT: 0, paidStage: -1 })) satisfies CabinSave,
       weather: p ? p.weather : this.weather.snapshot(),
       // Saved games always resume in the valley outdoors: just outside the door if you were inside,
       // on the canoe jetty if you were at the lake or on the way.
@@ -760,8 +821,8 @@ export class Engine {
   goTo(stationId: string) {
     const def = stationById(stationId);
     if (!def || this.inputLocked || this.blockedByGate(def.spot[0])) return false;
-    // Stations belong to one place: the valley, one floor of the cabin, or the lake.
-    if ((def.area ?? 'valley') !== this.areaHere || (this.inside && (def.floor ?? 0) !== this.floor)) return false;
+    // Stations belong to one place: the valley, one floor of the cabin, the lake, or one floor of the spire house.
+    if ((def.area ?? 'valley') !== this.areaHere || ((this.inside || this.inHouse) && (def.floor ?? 0) !== this.floor)) return false;
     // Paddling: only the jetties can be reached, by water.
     if (this.character.inCanoe) return def.kind === 'berth' ? this.paddleToBerth(def.id) : false;
     this.stopTask();
@@ -781,8 +842,15 @@ export class Engine {
     if (this.greenhouseSite.open) this.goToSite(this.greenhouseSite);
   }
 
+  /** Sends the player to the spire house's front steps to build (at the lake, on foot). */
+  goBuildSpireHouse() {
+    if (this.houseSite) this.goToSite(this.houseSite);
+  }
+
   private goToSite(site: BuildSite) {
-    if (this.inputLocked || this.away || this.blockedByGate(site.spot.x)) return;
+    // The cabin and the greenhouse are built in the valley, the spire house at the lake (on foot).
+    const here = site === this.houseSite ? this.atLake && !this.inHouse && !this.character.inCanoe && !this.trip : !this.away;
+    if (this.inputLocked || !here || this.blockedByGate(site.spot.x)) return;
     this.stopTask();
     this.pending = null;
     this.notHeading();
@@ -793,6 +861,7 @@ export class Engine {
   private notHeading() {
     this.cabinSite.heading = false;
     this.greenhouseSite.heading = false;
+    if (this.houseSite) this.houseSite.heading = false;
   }
 
   /** The greenhouse project has been started at the workbench: its plot is open for building. */
@@ -933,8 +1002,18 @@ export class Engine {
     this.updatePlot();
     this.updateRoof();
     this.lanterns.update(night);
+    // The spire house, at the lake: built from its front steps.
+    const houseSite = this.houseSite;
+    const lake = this.lake;
+    let houseWork = false;
+    if (houseSite && lake) {
+      const atHouse = this.atLake && !this.inHouse && !this.trip && !this.task && !this.character.inCanoe && this.atSpot(SPIRE_HOUSE.workSpot);
+      houseWork = houseSite.update(this.time, atHouse, walking);
+      lake.spireHouse.update(dt, houseWork, this.buildSpeed, night);
+      if (this.atLake) houseSite.report(this.time);
+    }
     if (this.task) this.character.setWorkTarget(this.task.face, this.task.mode);
-    else this.character.setWorkTarget(cabinWork ? [CABIN.x, CABIN.z] : ghWork ? [GREENHOUSE.x, GREENHOUSE.z] : null);
+    else this.character.setWorkTarget(cabinWork ? [CABIN.x, CABIN.z] : ghWork ? [GREENHOUSE.x, GREENHOUSE.z] : houseWork ? spireToWorld(0, 4) : null);
     this.cabinSite.report(this.time);
     this.greenhouseSite.report(this.time);
   }
@@ -991,7 +1070,9 @@ export class Engine {
   stationAnchor(id: string) {
     const p = this.inside
       ? this.interior.markerPoint(id, this.tmp)
-      : this.atLake
+      : this.inHouse
+        ? (this.houseRooms?.markerPoint(id, this.tmp) ?? null)
+        : this.atLake
         ? (this.lake?.markerPoint(id, this.tmp) ?? null)
         : this.stations.markerPoint(id, this.tmp);
     return p ? this.toScreen(p.x, p.y, p.z) : null;
@@ -1264,6 +1345,7 @@ export class Engine {
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.iso.camera);
     if (this.inside) return this.onTapInside();
+    if (this.inHouse) return this.onTapHouse();
     if (this.atLake) return this.onTapLake();
     const hit = this.raycaster.intersectObjects(
       [...this.bird.pickables, ...this.wildlife.pickables, ...this.guest.pickables, ...this.otter.pickables, ...this.stations.pickables, ...this.greenhouse.pickables, ...this.pickables],
@@ -1315,7 +1397,7 @@ export class Engine {
       this.events.onArrive?.('guestChat');
       return;
     }
-    const floor = hit.object.userData.floor as Floor;
+    const floor = hit.object.userData.floor as 0 | 1;
     if (floor !== this.floor) {
       if (this.goTo(this.floor === 0 ? 'stairsUp' : 'stairsDown')) this.events.onWalk?.();
       return;
@@ -1338,8 +1420,8 @@ export class Engine {
   }
 
   /** Which place the player is in, as stations name it. */
-  private get areaHere(): 'valley' | 'inside' | 'lake' {
-    return this.inside ? 'inside' : this.atLake ? 'lake' : 'valley';
+  private get areaHere(): 'valley' | 'inside' | 'lake' | 'house' {
+    return this.inside ? 'inside' : this.inHouse ? 'house' : this.atLake ? 'lake' : 'valley';
   }
 
   get isAtLake() {
@@ -1353,14 +1435,63 @@ export class Engine {
   }
 
   /** The lake area, built the first time it's needed (behind the trip's fade). */
+  /**
+   * Starts making the lake: the spire house's meshes on a worker straight away, and the rest a step
+   * at a time when `stepLake` is called (on the trip there, while the screen is dark).
+   */
+  private startLakeLoad() {
+    if (this.lake) return null;
+    if (!this.lakeLoad) {
+      const lake = new LakeArea(this.lakeMaterials);
+      const load: LakeLoad = { lake, steps: lake.build(() => load.house), house: null };
+      this.lakeLoad = load;
+      const t0 = performance.now();
+      void requestSpireHouseMeshes().then((m) => {
+        load.house ??= m;
+        console.info(`[house] meshes ready after ${Math.round(performance.now() - t0)} ms`);
+      });
+    }
+    return this.lakeLoad;
+  }
+
+  /** One step of making the lake; true once it's finished. */
+  private stepLake() {
+    const load = this.startLakeLoad();
+    if (!load) return true;
+    const t0 = performance.now();
+    const r = load.steps.next();
+    if (r.value) console.info(`[lake] ${r.value} in ${Math.round(performance.now() - t0)} ms`);
+    if (!r.done) return false;
+    this.finishLake(load.lake);
+    return true;
+  }
+
+  /** The lake, made right now if it isn't yet (all at once, so only where a pause doesn't show). */
   private ensureLake() {
     if (!this.lake) {
-      const t0 = performance.now();
-      this.lake = new LakeArea(this.lakeMaterials);
-      this.scene.add(this.lake.group);
-      console.info(`[lake] built in ${Math.round(performance.now() - t0)} ms`);
+      const load = this.startLakeLoad()!;
+      load.house ??= buildSpireHouseMeshes();
+      while (!load.steps.next().done);
+      this.finishLake(load.lake);
     }
-    return this.lake;
+    return this.lake!;
+  }
+
+  /** The lake is made: into the scene, with the spire house's building site carrying on from the save. */
+  private finishLake(lake: LakeArea) {
+    this.lakeLoad = null;
+    this.lake = lake;
+    this.scene.add(lake.group);
+    const house = lake.spireHouse;
+    this.houseSite = new BuildSite(house, SPIRE_HOUSE.workSpot, {
+      pay: (i) => this.events.paySpireHouseStage?.(i) ?? false,
+      report: (s) => this.events.onSpireHouseBuild?.(s),
+    });
+    const hs = this.houseSave;
+    if (hs) {
+      house.restore(hs.phase, hs.stageIndex, hs.stageT);
+      this.houseSite.paidStage = hs.paidStage;
+    }
   }
 
   /**
@@ -1368,7 +1499,7 @@ export class Engine {
    * river mouth at the lake back up to the valley. Input is locked until the canoe lands.
    */
   startTrip(to: 'lake' | 'valley') {
-    if (this.trip || this.inside || (to === 'lake') === this.atLake) return false;
+    if (this.trip || this.inside || this.inHouse || (to === 'lake') === this.atLake) return false;
     if (to === 'lake' && !this.canoeBuilt) return false;
     this.stopTask();
     this.pending = null;
@@ -1377,6 +1508,8 @@ export class Engine {
     this.marker.group.visible = false;
     let leave: Route;
     if (to === 'lake') {
+      // The first time, the lake's spire house starts being made now, on a worker, while the canoe drifts.
+      this.startLakeLoad();
       // Down the valley's river from the jetty, past the edge of the woods.
       this.otter.park(stationById(VALLEY_JETTY.id)!.spot);
       this.valleyCanoe.visible = false;
@@ -1392,7 +1525,7 @@ export class Engine {
       leave = route(pts, TRIP.floatSeconds * 0.75);
     }
     this.character.setRiding(true);
-    this.trip = { to, phase: 'leave', t: 0, leave, arrive: null, faded: false };
+    this.trip = { to, phase: 'leave', t: 0, leave, arrive: null, faded: false, swapped: false, settle: 0, loading: false };
     this.events.onRiding?.(true, null);
     return true;
   }
@@ -1400,6 +1533,10 @@ export class Engine {
   private updateTrip(dt: number) {
     const trip = this.trip;
     if (!trip) return;
+    if (trip.phase === 'load') {
+      this.loadTrip(trip);
+      return;
+    }
     trip.t += dt;
     const r = trip.phase === 'leave' ? trip.leave : trip.arrive!;
     const u = trip.t / r.seconds;
@@ -1415,13 +1552,7 @@ export class Engine {
         this.events.onTrip?.('fade', trip.to);
       }
       if (u < 1) return;
-      this.swapArea(trip.to === 'lake');
-      trip.arrive = this.arrivalRoute(trip.to);
-      trip.phase = 'arrive';
-      trip.t = 0;
-      const start = along(trip.arrive, 0);
-      this.iso.focus(start.x, start.z);
-      this.events.onTrip?.('clear', trip.to);
+      trip.phase = 'load';
       return;
     }
     if (u < 1) return;
@@ -1442,6 +1573,37 @@ export class Engine {
     }
     this.inputLocked = false;
     this.events.onTrip?.('done', trip.to);
+  }
+
+  /**
+   * The dark part of the trip: the first time to the lake, it's made a step a frame (a notice comes
+   * up while that takes a moment); then it's swapped in and a few frames of it are drawn while the
+   * screen is still dark, so its meshes upload and shaders compile before anyone sees it.
+   */
+  private loadTrip(trip: Trip) {
+    if (trip.to === 'lake' && !this.lake) {
+      if (!trip.loading) {
+        trip.loading = true;
+        this.events.onTrip?.('loading', trip.to);
+      }
+      this.stepLake();
+      return;
+    }
+    if (!trip.swapped) {
+      this.swapArea(trip.to === 'lake');
+      trip.swapped = true;
+      trip.arrive = this.arrivalRoute(trip.to);
+      const start = along(trip.arrive, 0);
+      const t = trip.to === 'lake' ? this.lake!.terrain : this.terrain;
+      this.character.pose(start.x, t.waterHeightAt(start.x, start.z) - 0.03, start.z, start.yaw, true);
+      this.iso.focus(start.x, start.z);
+      this.renderer.compile(this.scene, this.iso.camera);
+      return;
+    }
+    if (++trip.settle < SETTLE_FRAMES) return;
+    trip.phase = 'arrive';
+    trip.t = 0;
+    this.events.onTrip?.('clear', trip.to);
   }
 
   /** The way in at the other end: down the lake's river to the market jetty, or up the valley's river to its jetty. */
@@ -1559,6 +1721,14 @@ export class Engine {
       if (this.goTo(lake.canoeAt)) this.events.onWalk?.();
       return;
     }
+    // The spire house: go and build it, or in through the front door once it's rebuilt.
+    if (hit.object.userData.spireHouse && !this.character.inCanoe) {
+      if (lake.spireHouse.phase !== 'done') {
+        this.goBuildSpireHouse();
+        this.events.onWalk?.();
+      } else if (this.goTo('spireHouse:door')) this.events.onWalk?.();
+      return;
+    }
     if (stationId) {
       if (this.goTo(stationId)) this.events.onWalk?.();
       return;
@@ -1610,7 +1780,7 @@ export class Engine {
   }
 
   /** Puts the player on a cabin floor (via the stairs, or coming in the door). */
-  setFloor(floor: Floor, at: { x: number; z: number } = floor === 1 ? INTERIOR_SPOTS.stairsTop : INTERIOR_SPOTS.stairsBottom) {
+  setFloor(floor: 0 | 1, at: { x: number; z: number } = floor === 1 ? INTERIOR_SPOTS.stairsTop : INTERIOR_SPOTS.stairsBottom) {
     if (!this.inside) return;
     this.floor = floor;
     this.nav = this.interior.navs[floor];
@@ -1620,6 +1790,138 @@ export class Engine {
     this.inWing = false;
     this.focusRoom();
     this.events.onArea?.(true, floor, 'valley');
+  }
+
+  // ---- The spire house's rooms ------------------------------------------------------------------
+
+  /** The house's rooms, made the first time they're needed. */
+  private ensureHouseRooms() {
+    if (!this.houseRooms) {
+      this.houseRooms = new HouseInterior(this.lakeMaterials.voxel);
+      this.houseRooms.setDecor(this.houseDecor);
+      this.scene.add(this.houseRooms.group);
+    }
+    return this.houseRooms;
+  }
+
+  /** Plants placed in the spire house (shown once its rooms are made). */
+  setHouseDecor(decor: (SpeciesId | null)[]) {
+    this.houseDecor = decor;
+    this.houseRooms?.setDecor(decor);
+  }
+
+  get isInHouse() {
+    return this.inHouse;
+  }
+
+  /** Through the spire house's front door, into its cutaway rooms (once it's rebuilt). */
+  enterHouse() {
+    const lake = this.lake;
+    if (!this.atLake || !lake || this.inHouse || this.inside || lake.spireHouse.phase !== 'done') return;
+    this.stopTask();
+    const rooms = this.ensureHouseRooms();
+    this.outsideView = { x: this.iso.target.x, z: this.iso.target.z, zoom: this.iso.zoomLevel };
+    this.inHouse = true;
+    lake.group.visible = false;
+    rooms.group.visible = true;
+    this.dayNight.indoor = true;
+    this.dayNight.setShadowExtent(11);
+    this.iso.setZoom(1.5);
+    this.houseRoom = '';
+    this.setHouseFloor(0, HOUSE_DOOR_SPOT);
+    this.character.face(HOUSE_DOOR_SPOT.x, 0);
+  }
+
+  /** Back out through the front door onto the spire house's steps. */
+  exitHouse() {
+    if (!this.inHouse) return;
+    this.leaveHouse();
+    const lake = this.lake!;
+    this.nav = lake.nav;
+    this.character.setNav(this.nav);
+    const [x, z] = this.nav.snap(SPIRE_HOUSE.workSpot.x, SPIRE_HOUSE.workSpot.z);
+    this.character.place(x, z);
+    this.character.face(x + 1, z);
+    const v = this.outsideView;
+    this.iso.focus(v?.x ?? x - 1, v?.z ?? z);
+    this.iso.setZoom(v?.zoom ?? 1);
+    this.events.onArea?.(false, 0, 'lake');
+  }
+
+  /** Takes the rooms away and puts the lake back (the player is placed by the caller). */
+  private leaveHouse() {
+    this.stopTask();
+    this.inHouse = false;
+    this.floor = 0;
+    if (this.lake) this.lake.group.visible = this.atLake;
+    if (this.houseRooms) this.houseRooms.group.visible = false;
+    this.dayNight.indoor = false;
+    this.dayNight.setShadowExtent(19);
+  }
+
+  /** Puts the player on a floor of the spire house (up or down a stair, or coming in the door). */
+  setHouseFloor(floor: HouseFloor, at?: { x: number; z: number }) {
+    const rooms = this.houseRooms;
+    if (!this.inHouse || !rooms) return;
+    if (!at) {
+      // Arriving by a stair: at its top going up, at its foot going down.
+      const up = HOUSE_STAIRS.find((s) => s.from + 1 === floor);
+      const down = HOUSE_STAIRS.find((s) => s.from === floor);
+      at = floor > this.floor && up ? up.top : (down?.bottom ?? up!.top);
+    }
+    this.floor = floor;
+    this.nav = rooms.navs[floor];
+    this.character.setNav(this.nav);
+    const [x, z] = this.nav.snap(at.x, at.z);
+    this.character.place(x, z);
+    rooms.setFloor(floor);
+    this.houseRoom = '';
+    this.followHouseRoom();
+    this.events.onArea?.(true, floor, 'lake');
+  }
+
+  /** Indoors in the spire house: the camera moves to the room the player walks into. */
+  private followHouseRoom() {
+    const rooms = this.houseRooms;
+    if (!rooms) return;
+    const f = this.floor as HouseFloor;
+    const room = houseRoomAt(f, this.character.x, this.character.z);
+    // In a doorway: keep looking at the room they came from.
+    if (!room) return;
+    const key = `${f}:${room.id}`;
+    if (key === this.houseRoom) return;
+    this.houseRoom = key;
+    const p = rooms.focusPoint(f, this.character.x, this.character.z);
+    this.iso.focus(p.x, p.z);
+  }
+
+  /** Clicks in the spire house: walk on this floor (floors above are hidden, so it's always this one). */
+  private onTapHouse() {
+    const rooms = this.houseRooms;
+    if (!rooms) return;
+    const hit = this.raycaster.intersectObjects(rooms.pickables, false).find((h) => h.object.visible && h.object.parent?.visible);
+    if (!hit) return;
+    const floor = hit.object.userData.floor as HouseFloor;
+    if (floor !== this.floor) {
+      // A floor below, seen down a stairwell: head for the stair down.
+      const s = HOUSE_STAIRS.find((st) => st.from + 1 === this.floor);
+      if (s && floor < this.floor && this.goTo(`houseStairs:${this.floor}:${s.from}`)) this.events.onWalk?.();
+      return;
+    }
+    this.stopTask();
+    if (!this.walkPath(this.nav.snap(hit.point.x, hit.point.z))) return;
+    this.pending = null;
+    this.events.onWalk?.();
+  }
+
+  /** Where the spire house's build prompt floats: over the porch, higher as the house goes up. */
+  spireHouseAnchor() {
+    const house = this.lake?.spireHouse;
+    if (!house || !this.atLake || this.inHouse || this.trip) return null;
+    const [x, z] = spireToWorld(-0.4, 5.5);
+    // In model units: over the ruins, then rising with the walls.
+    const lift = house.phase === 'plot' ? 5.6 : 6.4 + Math.min(house.stageIndex, 6) * 1.8;
+    return this.toScreen(x, house.group.position.y + lift * SPIRE_HOUSE.scale, z);
   }
 
   /** The player is in the wing the cabin upgrade adds (the camera looks at it instead of the main room). */
@@ -1646,7 +1948,7 @@ export class Engine {
   setInteriorExpanded(on: boolean) {
     if (!this.interior.setExpanded(on) || !this.inside) return;
     this.dayNight.setShadowExtent(13);
-    this.nav = this.interior.navs[this.floor];
+    this.nav = this.interior.navs[this.floor as 0 | 1];
     this.character.setNav(this.nav);
     const [x, z] = this.nav.snap(this.character.x, this.character.z);
     this.character.place(x, z);

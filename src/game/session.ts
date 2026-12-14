@@ -186,7 +186,7 @@ export function startPlaying() {
   // A restored engine re-reports both builds. Clearing them first makes that the first report after
   // load, so a cabin (or greenhouse) saved as built isn't celebrated again on every sign-in.
   const restore = (from: Parameters<Engine['restore']>[0]) => {
-    set({ build: NO_BUILD, greenhouseBuild: NO_BUILD });
+    set({ build: NO_BUILD, greenhouseBuild: NO_BUILD, spireHouseBuild: NO_BUILD });
     engine.restore(from);
   };
   if (save.arrived) restore(save);
@@ -223,7 +223,7 @@ export function onArrivalDone() {
 export function buildSave(): SaveState | null {
   const s = get();
   if (!s.engine || s.engine !== playingEngine) return null;
-  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, wildlife, guests, canoe, journal } = s;
+  const { inventory, coins, tools, selectedTool, pots, nextPotId, decor, rocks, compost, compostLevel, seedTrees, growth, field, greenhouse, spireHouse, cabinUpgrade, arrived, tutorial, stats, otter, bird, wildlife, guests, canoe, journal } = s;
   return {
     version: 1,
     inventory,
@@ -240,6 +240,7 @@ export function buildSave(): SaveState | null {
     growth,
     field,
     greenhouse,
+    spireHouse,
     cabinUpgrade,
     arrived,
     tutorial,

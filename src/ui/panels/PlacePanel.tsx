@@ -4,32 +4,37 @@ import { t } from '@/i18n';
 
 import { useGame } from '@/game/store';
 import { slotPlace } from '@/config/stations';
+import { HOUSE_ROOM_NAMES, HOUSE_SLOTS } from '@/config/houseInterior';
 import { parsePlantItem, plantIcon } from '@/game/items';
 import { SPECIES } from '@/game/plants';
-import { pickUpPlant, placePlant } from '@/game/actions';
+import { pickUpHousePlant, pickUpPlant, placeHousePlant, placePlant } from '@/game/actions';
 import { Dialog } from '../Dialog';
 import { ItemIcon } from '../ItemIcon';
 import ui from '../ui.module.css';
 
-/** A plant spot (on the porch or inside the cabin): choose a grown plant for it, or pick up the one that's there. */
+/** A plant spot (on the porch, inside the cabin or in the spire house): choose a grown plant for it, or pick up the one that's there. */
 export function PlacePanel() {
   const slot = useGame((s) => s.placeSlot);
-  const decor = useGame((s) => s.decor);
+  const house = useGame((s) => s.placeIn === 'house');
+  const decor = useGame((s) => (house ? s.spireHouse.decor : s.decor));
   const inventory = useGame((s) => s.inventory);
   const upgraded = useGame((s) => s.cabinUpgrade.done);
-  if (slot === null) return null;
+  if (slot === null || (house && !HOUSE_SLOTS[slot])) return null;
   const current = decor[slot];
+  const place = house ? HOUSE_ROOM_NAMES[HOUSE_SLOTS[slot].room] : slotPlace(slot, upgraded);
+  const put = house ? placeHousePlant : placePlant;
+  const pickUp = house ? pickUpHousePlant : pickUpPlant;
   const close = () => useGame.setState({ panel: null, placeSlot: null });
   const plants = Object.keys(inventory).filter((id) => parsePlantItem(id)?.kind === 'plant' && inventory[id] > 0);
 
   return (
-    <Dialog title={t('{place} plant spot', { place: t(slotPlace(slot, upgraded)) })} onClose={close}>
+    <Dialog title={t('{place} plant spot', { place: t(place) })} onClose={close}>
       {current ? (
         <div className={ui.spread}>
           <span className={ui.p}>
             <ItemIcon icon={plantIcon(current)} /> {t('{name} lives here.', { name: t(SPECIES[current].name) })}
           </span>
-          <button className={ui.text} onClick={() => pickUpPlant(slot)}>
+          <button className={ui.text} onClick={() => pickUp(slot)}>
             {t('Pick up')}
           </button>
         </div>
@@ -51,7 +56,7 @@ export function PlacePanel() {
                   <button
                     className={`${ui.text} ${ui.primary}`}
                     onClick={() => {
-                      placePlant(species, slot);
+                      put(species, slot);
                       close();
                     }}
                   >

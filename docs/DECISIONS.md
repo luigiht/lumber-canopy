@@ -127,6 +127,20 @@ The character carries a hammer, rod or pickaxe; the original axe was removed.
 
 **How it's built:** the cabin and the greenhouse share one staged build (`src/world/staged.ts`) and one site controller (`src/engine/BuildSite.ts`).
 
+### The spire house: ruins cut from the finished model
+
+**Decision:**
+
+- **One model, three uses.** `src/voxel/models/spireHouse.ts` rasterises the whole house once (a port of the reference scene's shapes, at half a tile per unit, 8 voxels per unit) and tags every voxel with its stage. The ruins are the stony voxels of the terrace, walls and tower below a jagged noise height, recoloured weathered and mossy; each stage's mesh is its own tag minus those voxels, so the stages rise over the old stone with nothing doubled up, and the finished house keeps its weathered base. The rubble, fallen beams and weeds are a separate model that sinks away as the rubble is cleared.
+- **Built at the cabin's scale, from 1/16-tile voxels.** Half a tile per model unit puts its doors at the cabin's height and matches the interior's layout; a first version at a quarter tile per unit came out with doors shorter than the player. The lake's west shore was pulled in 2 tiles (the east shore and the market didn't move) so the house, 15 tiles across and 8.5 deep with a spire 21 tiles high, fits inside the detailed terrain.
+- **Meshed from tags, not one grid per stage.** One master grid (256×344×156) and a tag array, meshed in 32-voxel chunks that skip what a part isn't in. Faces are hidden where a part touches the ruins or an earlier stage, since those always show with it, and speckled colours (moss, slate, weathering) come in 2-voxel blocks so faces still merge. The finished house is about 220k triangles and takes about 1.3 s to make on desktop, so it's made on a Web Worker during the canoe trip; the rest of the lake is made a step per frame while the screen is dark, with a loading ripple, rather than in one frame (which froze the game for 2.5 s on desktop and about 10 s at a phone's speed). The first trip's dark screen lasts longer on slow devices instead.
+- **Front steps on whole voxels.** Three steps of two voxels each up to the terrace, so the lowest tread stands an eighth of a tile clear of the grass (a tread flush with the ground flickered against it), and the planters and cheek walls stop where the steps do, inside the plot's blocked rectangle.
+- **Its own interior scene,** laid out from the exterior's footprint, rather than reusing the cabin's `Interior`: the floor plans, stairs and three floors differ too much to share.
+- **Unlocked on the first lake visit, for plants only:** the user's choices when the feature was planned.
+- **The plot is levelled, with an apron.** The west shore rises toward the hill, so a `flat` rectangle in the lake's world config levels the ground under the terrace and for 1.5 tiles round its back and ends before easing back into the hill; with less, the slope climbed over the terrace's stone sides within a tile. The house stands with its front door straight up the steps from the west shore jetty.
+
+**Implication:** the stage costs only use items the player already gathers or buys at the market. New spots go only on the end of `HOUSE_SLOTS`, since the saved decor is read by index.
+
 ## Seasons and weather
 
 ### Season colours come from a shader, not new models

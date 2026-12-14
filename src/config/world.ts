@@ -244,6 +244,11 @@ export type WorldConfig = typeof WORLD & {
   lake?: LakeShape;
   /** Ground the scatter keeps clear of (the valley derives its own from the stations). */
   keepClear?: { x: number; z: number; r: number }[];
+  /**
+   * Building plots where the hills are levelled to ground height (y = 0): flat inside the rect,
+   * easing back into the land over `ease` tiles around it.
+   */
+  flat?: { minX: number; maxX: number; minZ: number; maxZ: number; ease: number }[];
 };
 
 /** x of the road's centre line at z. */

@@ -186,6 +186,7 @@ export function Hud() {
   const uiHidden = useGame((s) => s.uiHidden);
   const photo = useGame((s) => s.photo);
   const area = useGame((s) => s.area);
+  const riding = useGame((s) => s.riding);
   useHotkeys(playing);
   // Once the world is built, the loading screen lingers over the live valley for a moment (so it's
   // seen), then stays while it fades out.
@@ -265,6 +266,7 @@ export function Hud() {
         <>
           {!inside && area === 'valley' && <BuildPrompt />}
           {!inside && area === 'valley' && <BuildPrompt site="greenhouse" />}
+          {!inside && area === 'lake' && !riding && <BuildPrompt site="spireHouse" />}
           <Coach />
           <ToolBar />
           <FishingGame />

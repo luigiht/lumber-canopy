@@ -516,6 +516,27 @@ export const PIXEL_ICONS = {
       '................',
     ],
   },
+  spireHouse: {
+    palette: { O: '#24303a', S: '#5b6b7a', s: '#3f4c58', W: '#c9bfae', w: '#a89c88', Y: '#ffd27a', B: '#7a5233', G: '#5f8a3f' },
+    rows: [
+      '.......O........',
+      '......OSO.......',
+      '......OSO.......',
+      '.....OSsSO......',
+      '.....OSsSO......',
+      '....OSSsSSO.....',
+      '....OWWWWWO.OO..',
+      '..OOOWYWYWOOSSO.',
+      '.OSSOWWWWWOSSssO',
+      'OSSsSOWWWOWWWWWO',
+      'OWWWWOWYWOWYWYWO',
+      'OWYWWOWWWOWWWWWO',
+      'OWWWWOWBWOWWWWWO',
+      'OwwwwOwBwOwwwwwO',
+      'GGGGGGGGGGGGGGGG',
+      '................',
+    ],
+  },
   sun: {
     palette: { O: '#6a3f08', W: '#fff6d6', Y: '#ffd36b', y: '#f5b43c', D: '#d98c26' },
     rows: [

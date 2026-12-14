@@ -12,6 +12,9 @@ import { NavGrid, type Deck } from './nav';
 import { Mist } from './mist';
 import { Precipitation } from './precipitation';
 import { Lanterns } from './lanterns';
+import { SpireHouse } from './spireHouse';
+import { buildSpireHouseMeshes, type SpireHouseMeshes } from './spireHouseMeshes';
+import { SPIRE_HOUSE, SPIRE_HOUSE_RECT } from '@/config/spireHouse';
 
 const V = PROP_VOXEL;
 
@@ -46,41 +49,68 @@ export function jettyMesh(j: JettySpec, y: number, material: THREE.Material) {
  */
 export class LakeArea {
   readonly group = new THREE.Group();
-  readonly terrain: Terrain;
-  readonly water: Water;
-  readonly mist: Mist;
-  readonly precip: Precipitation;
-  readonly lanterns: Lanterns;
-  readonly props: Props;
+  // All set by `build`, which the area isn't used before finishing.
+  terrain!: Terrain;
+  water!: Water;
+  mist!: Mist;
+  precip!: Precipitation;
+  lanterns!: Lanterns;
+  props!: Props;
   /** Walking: the shore, the market and the jetties. */
-  readonly nav: NavGrid;
+  nav!: NavGrid;
   /** Paddling: open water, clear of the banks and the jetties. */
-  readonly waterNav: NavGrid;
+  waterNav!: NavGrid;
   /** Clickable: the ground and the water, the jetties, the stalls and the moored canoe. */
   readonly pickables: THREE.Object3D[] = [];
+  /** The spire house on the west shore: a ruin until the player rebuilds it. */
+  spireHouse!: SpireHouse;
   /** The jetty the canoe is tied up at (while the player is ashore). */
   canoeAt = LAKE_JETTIES[0].id;
-  private readonly moored: THREE.Mesh;
+  private roofed = false;
+  private moored!: THREE.Mesh;
   private readonly heights = new Map<string, number>();
 
-  constructor(materials: PropMaterials & { voxel: THREE.Material }) {
+  constructor(private readonly materials: PropMaterials & { voxel: THREE.Material }) {
     this.group.name = 'lake';
     this.group.visible = false;
+  }
+
+  /** Builds it all at once (where a pause doesn't matter, or the house's meshes are already made). */
+  static create(materials: PropMaterials & { voxel: THREE.Material }, house: SpireHouseMeshes = buildSpireHouseMeshes()) {
+    const lake = new LakeArea(materials);
+    const steps = lake.build(() => house);
+    while (!steps.next().done);
+    return lake;
+  }
+
+  /**
+   * Builds the area a step at a time, yielding between steps so the work spreads over frames (each
+   * step is one big piece: the terrain, the scenery, the paths and so on). `house` gives the spire
+   * house's meshes once they're made (on a worker, see spireHouseMeshes.ts); until then the last
+   * steps wait.
+   */
+  *build(house: () => SpireHouseMeshes | null): Generator<string, void> {
+    const materials = this.materials;
     this.terrain = new Terrain(LAKE);
+    yield 'terrain';
     const far = new FarTerrain(this.terrain);
     this.terrain.outsideHeight = (x, z) => far.heightAt(x, z);
     this.group.add(far.buildMesh());
+    yield 'far terrain';
     for (const m of this.terrain.buildTerrainMeshes(materials.scenery)) {
       this.group.add(m);
       this.pickables.push(m);
     }
+    yield 'ground';
     this.water = new Water(this.terrain, far);
     this.water.flowScale = 0.25;
     this.group.add(this.water.group);
     this.pickables.push(this.water.group);
+    yield 'water';
     const props = new Props(new Ground(this.terrain, far), materials, LAKE);
     this.props = props;
     this.group.add(props.group);
+    yield 'scenery';
 
     // Jetties: decks from the shore (at bank height) out over the water.
     const decks = LAKE_JETTIES.map((j) => {
@@ -94,6 +124,7 @@ export class LakeArea {
     this.nav = NavGrid.forWorld(this.terrain, props.instances, decks);
     this.waterNav = NavGrid.forWater(this.terrain);
     for (const d of decks) this.waterNav.blockRect({ minX: d.minX - 0.15, maxX: d.maxX, minZ: d.minZ - 0.1, maxZ: d.maxZ + 0.1 });
+    yield 'paths';
 
     // The market: two stalls facing the path (-x), their keepers behind the counters, and lanterns.
     MARKET_STALLS.forEach((s, i) => {
@@ -128,6 +159,20 @@ export class LakeArea {
     this.group.add(this.moored);
     this.pickables.push(this.moored);
     this.moor(null);
+
+    // The spire house: its plot is solid, ruins or not; the player works and goes in at the front steps.
+    let meshes = house();
+    while (!meshes) {
+      yield 'waiting for the house';
+      meshes = house();
+    }
+    const houseY = Math.max(0, this.terrain.heightAt(SPIRE_HOUSE.x, SPIRE_HOUSE.z));
+    this.spireHouse = new SpireHouse(houseY, meshes);
+    this.group.add(this.spireHouse.group);
+    this.pickables.push(...this.spireHouse.pickables);
+    this.nav.blockRect(SPIRE_HOUSE_RECT);
+    // Its marker floats at the porch's lintel (2.4 model units up).
+    this.heights.set('spireHouse:door', houseY + 2.4 * SPIRE_HOUSE.scale);
 
     this.mist = new Mist(LAKE, this.terrain);
     this.group.add(this.mist.mesh);
@@ -166,6 +211,12 @@ export class LakeArea {
   update(dt: number, time: number, night: number) {
     this.water.update(dt, time, night);
     this.lanterns.update(night);
+    // Rain and snow stop at the spire house's roofs once it's rebuilt.
+    const done = this.spireHouse.phase === 'done';
+    if (done !== this.roofed) {
+      this.roofed = done;
+      this.precip.setRoofs(done ? [this.spireHouse.group] : []);
+    }
   }
 }
 

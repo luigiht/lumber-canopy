@@ -284,6 +284,34 @@ Three tools, three levels each, upgraded at the workbench (`src/game/tools.ts`).
 | Fishing rod | 10 coins, 2 rope, 1 metal | 30 coins, 3 metal, 1 copper |
 | Pickaxe | 10 coins, 2 metal, 2 driftwood | 30 coins, 3 metal, 1 copper |
 
+## The spire house
+
+The ruins of an old stone house stand on the lake's west shore, behind the west jetty and across the water from the market (`src/config/spireHouse.ts`). Rebuilt, it's a three-storey home for plants: a stone terrace and steps, a square tower with a timber gallery under a flared slate spire and four turrets, a stone wing with a half-timbered upper storey on each side, an arched porch, a balcony and two chimneys.
+
+1. **Found on the first lake visit.** A notice points the player to the ruins, and a **Spire house ruins** label floats over them with the button to start.
+2. **Build on site**, the same way as the cabin and the greenhouse: stand at the foot of the terrace steps, each stage's materials are used when work on it begins, and the stage rises over the old stone as the player works. Each stage is built on top of the walls still standing, so the finished house keeps their weathered base.
+
+| Stage | Cost |
+| --- | --- |
+| Clear the rubble | 2 rope (the rubble goes in the bag: 10 stones, 4 driftwood) |
+| Terrace and steps | 16 stones |
+| Stone walls | 24 stones, 4 nails |
+| Tower and gallery | 16 stones, 8 driftwood, 4 nails |
+| Timber storeys | 16 driftwood, 10 scrap wood, 6 nails |
+| Windows, doors and balcony | 10 glass, 6 scrap wood, 2 metal |
+| Roofs, spire and turrets | 12 stones, 6 metal, 2 copper |
+| Chimneys, lamps and weather vane | 2 copper, 2 rope, 2 glass |
+
+Once built, its marker leads up the steps and in through the porch. Inside is a cutaway scene laid out like the outside (`src/config/houseInterior.ts`), with **34 plant spots** over three floors:
+
+- **Ground floor (stone):** the vestibule behind the porch, the tower hall with the stair, the garden hall in the left wing (long plant benches and a stepped stand under arched windows), and the library in the right wing (a hearth, bookshelves and sofas).
+- **Upper floor (timber):** the plant loft under the left wing's gable, the tower landing, the reading room in the right wing, and the balcony off it.
+- **Tower gallery:** a small room with windows on four sides at the top of the stair.
+
+The house is for plants only: no bed and no growing pots. Clicking a saucer opens the same panel as the cabin's spots. Lamps light up at night; the windows glow from outside, snow lies on the roofs and rain stops at them once it's finished.
+
+- **Saved** as `spireHouse` (whether the ruins have been pointed out, whether the rubble's been handed over, the day it was finished, and the plant in each spot) and `spireHouseBuild` (how far it's built). Older saves load with the house in ruins.
+
 ## The canoe
 
 Made once, at the workbench's **Make** tab (`src/config/canoe.ts`), from **12 driftwood and 4 rope**.

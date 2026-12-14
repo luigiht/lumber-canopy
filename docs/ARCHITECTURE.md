@@ -39,7 +39,15 @@ app/page.tsx ──► src/game/Game.tsx ──► Engine (three.js)  ◄── 
 
 1. `engine.work(stationId, seconds, onDone)` or `engine.fish()` puts the character in a work pose.
 2. Walking away cancels the task.
-3. Building is driven by `Engine.updateBuild`, with one `BuildSite` each for the cabin and the greenhouse (both are a `StagedBuild`, `src/world/staged.ts`). A site asks `payStage(i)` before starting each stage.
+3. Building is driven by `Engine.updateBuild`, with one `BuildSite` each for the cabin, the greenhouse and the lake's spire house (all three are a `StagedBuild`, `src/world/staged.ts`). A site asks `payStage(i)` before starting each stage. The spire house's site is made with the lake (on the first trip there), so its saved state waits in the engine until then.
+
+**Making the lake** (the first trip there)
+
+1. When the canoe pushes off, the spire house's meshes start on a Web Worker (`src/world/spireHouse.worker.ts`, via `requestSpireHouseMeshes` in `spireHouseMeshes.ts`); they come back as transferred typed arrays.
+2. Once the screen is dark, `LakeArea.build()` (a generator) makes the rest one step per frame (terrain, far terrain, ground meshes, water, scenery, paths, then the house once its meshes are in). The overlay shows a loading ripple meanwhile.
+3. The lake is swapped in and drawn for a few frames behind the dark screen, so its meshes upload and its shaders compile before it fades in.
+
+`LakeArea.create()` builds it all at once, for scripts run in Node and for any path that needs the lake straight away.
 
 **Keeping the world in sync with state**
 
@@ -60,10 +68,10 @@ app/page.tsx ──► src/game/Game.tsx ──► Engine (three.js)  ◄── 
 - **Detailed terrain:** 40×40 tiles at 1/8-tile voxels.
 - **Far terrain:** a heightmap ring out to 96 tiles, with 1/8-tile columns, animated seasonal water and full-detail forest and bank scenery. It is drawn in 32-tile chunks, and the forest outside the play area in 24-tile cells, so the camera skips what it can't see; trees in the mist switch to a half-resolution copy while a prop voxel covers under about 1.5 screen pixels (`Props.setDetail`, called each frame by the engine). Navigation remains limited to the detailed terrain.
 - **Props and characters:** 1/16-tile voxels.
-- **Interior:** its own scene centred on the origin; outdoors is hidden while you're inside.
+- **Interior:** its own scene centred on the origin; outdoors is hidden while you're inside. The spire house has another (`HouseInterior`, `src/world/houseInterior.ts`) with three floors; while in it the store has `inside: true` and `area: 'lake'`, and its stations have `area: 'house'`.
 - **Navigation:** `NavGrid` (4 cells per tile, A*) is built over a `NavSurface`.
   - Outdoors: `NavGrid.forWorld`.
-  - Inside: one grid per cabin floor.
+  - Inside: one grid per floor, in the cabin and in the spire house.
   - Station footprints and the cabin are blocked with `blockRect`.
 
 ## How to…

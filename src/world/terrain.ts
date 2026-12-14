@@ -85,6 +85,8 @@ export function landHeight(cfg: WorldConfig, x: number, z: number, streamDist: n
   h *= clamp01((streamDist - stream.halfWidth - 1) / hills.valley);
   // The road and its path stay flat, easing back into the land over a couple of tiles.
   h *= clamp01((roadDist(cfg, x, z) - 0.4) / 2.5);
+  // Building plots are levelled.
+  for (const r of cfg.flat ?? []) h *= clamp01(Math.hypot(Math.max(r.minX - x, 0, x - r.maxX), Math.max(r.minZ - z, 0, z - r.maxZ)) / r.ease);
   return Math.max(0, h);
 }
 

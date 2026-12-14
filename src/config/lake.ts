@@ -1,4 +1,5 @@
 import { WORLD, type WorldConfig } from './world';
+import { SPIRE_HOUSE, SPIRE_HOUSE_RECT } from './spireHouse';
 
 /**
  * The lake: a second outdoor area, reached by canoe down the river from the valley (see
@@ -32,7 +33,7 @@ export const LAKE_JETTIES: JettySpec[] = [
   // By the river mouth, below the market: where the canoe lands from the valley and leaves for home.
   { id: 'berth:market', name: 'Market jetty', shore: 6.4, tip: 4.7, z: -1.6 },
   // Across the lake, on the far west shore.
-  { id: 'berth:far', name: 'West shore jetty', shore: -12.2, tip: -10.7, z: 6.2 },
+  { id: 'berth:far', name: 'West shore jetty', shore: -10.5, tip: -9.0, z: 6.2 },
 ];
 
 /** The two market stalls, facing the path down to the jetty (-x). The player stands in front. */
@@ -67,6 +68,9 @@ export const TRIP = {
   valleyExitZ: 19,
 };
 
+/** Tiles of level ground round the spire house's terrace (it stands 0.45 tiles high). */
+const SPIRE_APRON = 1.5;
+
 const SPOTS_CLEAR = [
   ...LAKE_JETTIES.map((j) => ({ x: j.shore, z: j.z, r: 1.1 })),
   ...MARKET_STALLS.flatMap((s) => [
@@ -77,6 +81,14 @@ const SPOTS_CLEAR = [
   // The path from the market jetty up to the stalls.
   { x: 7.4, z: -1.6, r: 1.0 },
   { x: 8.4, z: -1.5, r: 1.0 },
+  // The spire house's plot, with a margin round it, and its old path to the west shore jetty.
+  ...(() => {
+    const r = SPIRE_HOUSE_RECT;
+    const spots: { x: number; z: number; r: number }[] = [];
+    for (let x = r.minX - 0.4; x <= r.maxX + 0.8; x += 1) for (let z = r.minZ - 0.6; z <= r.maxZ + 0.6; z += 1) spots.push({ x, z, r: 1.1 });
+    return spots;
+  })(),
+  ...SPIRE_HOUSE.path.map(([x, z]) => ({ x, z, r: 0.9 })),
 ];
 
 export const LAKE: WorldConfig = {
@@ -102,15 +114,28 @@ export const LAKE: WorldConfig = {
     steps: [{ zBelow: Infinity, level: -0.125 }],
   },
   ledge: { zBelow: -999, reach: 0, noise: 0 },
-  lake: { x: -2.5, z: 3, rx: 10, rz: 8.5, noise: 1.2, islands: [] },
-  // No road here: a far-off dummy keeps the shaders that read it happy.
-  road: { base: 999, waves: [[0, 0, 0], [0, 0, 0]], halfWidth: 0, paths: [], pathHalfWidth: 0 },
+  // The west shore stops short of the spire house's front steps.
+  lake: { x: -1.5, z: 3, rx: 9, rz: 8.5, noise: 1.2, islands: [] },
+  // No road here: a far-off dummy keeps the shaders that read it happy. The one footpath is the spire
+  // house's, from its front steps to the west shore jetty.
+  road: { base: 999, waves: [[0, 0, 0], [0, 0, 0]], halfWidth: 0, paths: [SPIRE_HOUSE.path], pathHalfWidth: 0.32 },
   keepClear: SPOTS_CLEAR,
+  // The spire house's plot is levelled into the rising shore behind it, with a level apron round the
+  // back and ends before the hill climbs again, so the ground never rises over the terrace's stone.
+  flat: [
+    {
+      ...SPIRE_HOUSE_RECT,
+      minX: SPIRE_HOUSE_RECT.minX - SPIRE_APRON,
+      minZ: SPIRE_HOUSE_RECT.minZ - SPIRE_APRON,
+      maxZ: SPIRE_HOUSE_RECT.maxZ + SPIRE_APRON,
+      ease: 2.5,
+    },
+  ],
   placements: [
     // Boulders and trees along the shore.
     { model: 'boulders', x: 4.6, z: 8.8, rot: 1 },
-    { model: 'smallBoulders', x: -12.6, z: 8.2 },
-    { model: 'boulders', x: -9.8, z: -5.8, rot: 2 },
+    { model: 'smallBoulders', x: -8.9, z: 11.4 },
+    { model: 'boulders', x: -8.6, z: -6.7, rot: 2 },
     { model: 'smallBoulders', x: 1.6, z: 12.4 },
     { model: 'broadleaf', x: -8.4, z: -7.6 },
     { model: 'broadleaf', x: 11.6, z: 4.6 },
