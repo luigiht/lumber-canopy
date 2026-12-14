@@ -7,6 +7,10 @@ import {
   chair,
   coffeeTable,
   fireplace,
+  floorLamp,
+  FLOOR_LAMP_SHADE,
+  gardenLamp,
+  GARDEN_LAMP_HEAD,
   lowBookshelf,
   plantStand,
   railing,
@@ -22,7 +26,7 @@ import {
   GLASS_COLORS,
 } from '@/voxel/models/interior';
 import { flagstones, pier, plankFloor, plantBench, stoneWall, timberWall, type HouseOpening } from '@/voxel/models/houseInterior';
-import { plantVariant, pottedPlant, potStyleFor } from '@/voxel/models/stations';
+import { emptyRailPlanter, plantVariant, pottedPlant, potStyleFor } from '@/voxel/models/stations';
 import { Surf } from '@/voxel/surfaces';
 import { toonMaterial } from '@/engine/toon';
 import {
@@ -50,6 +54,13 @@ const T = 16;
 const V = 1 / T;
 /** The floor slabs are this thick, under each floor's standing height. */
 const SLAB = 4 * V;
+/**
+ * Snaps a length in tiles to whole voxels. Every edge is placed this way, so pieces that meet at the
+ * same line meet exactly: overlapping by a fraction of a voxel, their faces would flicker (z-fight).
+ */
+const vox = (v: number) => Math.round(v * T);
+/** A box's size in voxels and its centre in tiles, from its edges in tiles. */
+const span = (from: number, to: number) => ({ n: vox(to) - vox(from), mid: (vox(from) + vox(to)) / 2 / T });
 
 interface Wall {
   mesh: THREE.Object3D;
@@ -92,22 +103,27 @@ export class HouseInterior {
 
     this.buildFloors();
     for (const w of HOUSE_WALLS) this.addWall(w);
-    for (const p of HOUSE_PIERS)
-      this.add(0, pier(Math.round((p.maxX - p.minX) * T), Math.round(HOUSE_WALL_H[0] * T), Math.round((p.maxZ - p.minZ) * T)), (p.minX + p.maxX) / 2, 0, (p.minZ + p.maxZ) / 2);
+    for (const p of HOUSE_PIERS) {
+      const [x, z] = [span(p.minX, p.maxX), span(p.minZ, p.maxZ)];
+      this.add(0, pier(x.n, vox(HOUSE_WALL_H[0]), z.n), x.mid, 0, z.mid);
+    }
     this.buildStairs();
     this.furnish();
 
-    // Plant spots: a saucer while empty, the plant once placed.
+    // Plant spots: a saucer (or an empty planter on a railing) while empty, the plant once placed.
     HOUSE_SLOTS.forEach((s) => {
-      const dish = new THREE.Mesh(this.geo('saucer', saucer), material);
+      const hanging = s.hang !== undefined;
+      const dish = new THREE.Mesh(hanging ? this.geo('railPlanter', emptyRailPlanter) : this.geo('saucer', saucer), material);
       dish.receiveShadow = true;
       dish.position.set(s.x, s.y, s.z);
+      dish.rotation.y = s.hang ?? 0;
       this.floors[s.floor].add(dish);
       this.slotSaucers.push(dish);
       const plant = new THREE.Mesh(undefined, material);
       plant.castShadow = true;
       plant.visible = false;
       plant.position.set(s.x, s.y, s.z);
+      plant.rotation.y = s.hang ?? 0;
       this.floors[s.floor].add(plant);
       this.slotPlants.push(plant);
     });
@@ -120,16 +136,30 @@ export class HouseInterior {
 
   // ---- Building the rooms ---------------------------------------------------------------------
 
-  /** Flagstones in the stone storey's halls, planks in the library and upstairs; the floors above are open over the stairs. */
+  /**
+   * Flagstones in the stone storey's halls, planks in the library and upstairs; the floors above are
+   * open over the stairs. Each slab stops at the faces of the inside walls along its edges rather
+   * than running under them, so a doorway's sill meets the floor instead of lying in it.
+   */
   private buildFloors() {
+    const inner = HOUSE_WALLS.filter((w) => w.inner);
     const slab = (floor: HouseFloor, r: Rect, kind: 'stone' | 'plank') => {
-      const w = Math.round((r.maxX - r.minX) * T);
-      const d = Math.round((r.maxZ - r.minZ) * T);
-      if (w <= 0 || d <= 0) return;
-      const mesh = this.add(floor, kind === 'stone' ? flagstones(w, d) : plankFloor(w, d), (r.minX + r.maxX) / 2, HOUSE_FLOOR_Y[floor] - SLAB, (r.minZ + r.maxZ) / 2);
-      mesh.castShadow = false;
-      mesh.userData.floor = floor;
-      this.pickables.push(mesh);
+      // Split at the ends of inside walls along the slab's x edges (they all run along z), then
+      // pull each piece's edge back to the wall's face where the wall covers it.
+      const walls = inner.filter((w) => w.floor === floor && w.axis === 'z' && (w.at === r.minX || w.at === r.maxX));
+      const cuts = [r.minZ, r.maxZ, ...walls.flatMap((w) => [w.from, w.to]).filter((z) => z > r.minZ && z < r.maxZ)].sort((a, b) => a - b);
+      for (let i = 0; i + 1 < cuts.length; i++) {
+        const [z0, z1] = [cuts[i], cuts[i + 1]];
+        const covers = (at: number) => walls.some((w) => w.at === at && w.from <= z0 && w.to >= z1);
+        const minX = r.minX + (covers(r.minX) ? HOUSE_WT / 2 : 0);
+        const maxX = r.maxX - (covers(r.maxX) ? HOUSE_WT / 2 : 0);
+        const [x, z] = [span(minX, maxX), span(z0, z1)];
+        if (x.n <= 0 || z.n <= 0) continue;
+        const mesh = this.add(floor, kind === 'stone' ? flagstones(x.n, z.n) : plankFloor(x.n, z.n), x.mid, HOUSE_FLOOR_Y[floor] - SLAB, z.mid);
+        mesh.castShadow = false;
+        mesh.userData.floor = floor;
+        this.pickables.push(mesh);
+      }
     };
     const r = (minX: number, maxX: number, minZ: number, maxZ: number): Rect => ({ minX, maxX, minZ, maxZ });
     const room = (id: string) => HOUSE_ROOMS.find((x) => x.id === id)!.r;
@@ -139,46 +169,54 @@ export class HouseInterior {
     slab(0, room('library'), 'plank');
     slab(1, room('plantLoft'), 'plank');
     slab(1, room('readingRoom'), 'plank');
-    slab(1, { ...room('balcony'), minZ: 3 }, 'plank');
+    // The balcony starts at the wall's outer face, clear of the door's sill.
+    slab(1, room('balcony'), 'plank');
     // The landing, open over the stair up from the hall.
     const [a, b] = HOUSE_STAIRS;
     slab(1, r(-2, 2, -3, a.topZ), 'plank');
     slab(1, r(a.x1, 2, a.topZ, 1), 'plank');
+    slab(1, r(-2, a.x0, a.topZ, 1), 'plank');
     // The gallery, open over the stair up from the landing.
     slab(2, r(-2.4, 2.4, -3.4, b.topZ), 'plank');
     slab(2, r(-2.4, 2.4, b.bottomZ, 1.4), 'plank');
     slab(2, r(-2.4, b.x0, b.topZ, b.bottomZ), 'plank');
     slab(2, r(b.x1, 2.4, b.topZ, b.bottomZ), 'plank');
-    // Railings round the stairwells, and round the balcony.
-    this.add(1, railing(Math.round((1 - a.topZ) * T)), a.x1 + V, HOUSE_FLOOR_Y[1], (a.topZ + 1) / 2, Math.PI / 2);
-    this.add(2, railing(Math.round((b.bottomZ - b.topZ) * T)), b.x0 - V, HOUSE_FLOOR_Y[2], (b.topZ + b.bottomZ) / 2, Math.PI / 2);
-    this.add(2, railing(Math.round((b.x1 - b.x0) * T)), (b.x0 + b.x1) / 2, HOUSE_FLOOR_Y[2], b.bottomZ + V);
+    // Railings (two voxels deep) on the floor's edge round the stairwells and the balcony. Where two
+    // meet, one runs through the corner and the other stops against it.
+    const rail = (floor: HouseFloor, along: 'x' | 'z', at: number, from: number, to: number) => {
+      const s = span(from, to);
+      this.add(floor, railing(s.n), along === 'x' ? s.mid : vox(at) / T, HOUSE_FLOOR_Y[floor], along === 'x' ? vox(at) / T : s.mid, along === 'x' ? 0 : Math.PI / 2);
+    };
+    rail(1, 'z', a.x1 + V, a.topZ, 1);
+    rail(2, 'x', b.bottomZ + V, b.x0 - 2 * V, b.x1);
+    rail(2, 'z', b.x0 - V, b.topZ, b.bottomZ);
     const bal = room('balcony');
-    this.add(1, railing(Math.round((bal.maxX - bal.minX) * T)), (bal.minX + bal.maxX) / 2, HOUSE_FLOOR_Y[1], bal.maxZ);
-    for (const x of [bal.minX, bal.maxX]) this.add(1, railing(Math.round((bal.maxZ - 3) * T)), x, HOUSE_FLOOR_Y[1], (bal.maxZ + 3) / 2, Math.PI / 2);
+    rail(1, 'x', bal.maxZ - V, bal.minX, bal.maxX);
+    rail(1, 'z', bal.minX + V, bal.minZ, bal.maxZ - 2 * V);
+    rail(1, 'z', bal.maxX - V, bal.minZ, bal.maxZ - 2 * V);
   }
 
   private addWall(def: HouseWall) {
     const f = def.floor;
-    const len = Math.round((def.to - def.from) * T);
-    const h = Math.round(HOUSE_WALL_H[f] * T);
+    const run = span(def.from, def.to);
+    const len = run.n;
+    const h = vox(HOUSE_WALL_H[f]);
     // Turn the wall so its inner face looks into the room (away from `out`); its own x then runs
     // along the axis one way or the other.
     const n: [number, number] = def.axis === 'x' ? [0, def.out] : [def.out, 0];
     const rotY = def.axis === 'x' ? (def.out < 0 ? 0 : Math.PI) : def.out < 0 ? Math.PI / 2 : -Math.PI / 2;
     const forward = def.axis === 'x' ? def.out < 0 : def.out > 0;
     const openings: HouseOpening[] = def.openings.map((o) => {
-      const along = forward ? o.c - def.from : def.to - o.c;
-      const c = Math.round(along * T);
+      const c = forward ? vox(o.c) - vox(def.from) : vox(def.to) - vox(o.c);
       const w = Math.round(o.w * T);
       const bottom = o.door ? Math.round(SLAB * T) : Math.round((o.bottom + SLAB) * T);
       return { from: c - Math.floor(w / 2), to: c + Math.ceil(w / 2) - 1, bottom, top: bottom + Math.round(o.h * T), door: o.door, arch: o.arch };
     });
     const model = (height: number) => (def.style === 'stone' ? stoneWall : timberWall)(len, height, openings);
     const off = def.inner ? 0 : (def.out * HOUSE_WT) / 2;
-    const mid = (def.from + def.to) / 2;
-    const x = def.axis === 'x' ? mid : def.at + off;
-    const z = def.axis === 'x' ? def.at + off : mid;
+    const across = vox(def.at + off) / T;
+    const x = def.axis === 'x' ? run.mid : across;
+    const z = def.axis === 'x' ? across : run.mid;
     const y = HOUSE_FLOOR_Y[f] - SLAB;
     const mesh = this.add(f, model(h), x, y, z, rotY);
     // Only the panes take the season; nothing else indoors gets snow or rain.
@@ -197,10 +235,9 @@ export class HouseInterior {
 
   private buildStairs() {
     for (const s of HOUSE_STAIRS) {
-      const w = Math.round((s.x1 - s.x0) * T);
-      const d = Math.round((s.bottomZ - s.topZ) * T);
-      const rise = Math.round((HOUSE_FLOOR_Y[s.from + 1] - HOUSE_FLOOR_Y[s.from]) * T);
-      this.add(s.from, stairs(w, d, rise, s.steps), (s.x0 + s.x1) / 2, HOUSE_FLOOR_Y[s.from], (s.bottomZ + s.topZ) / 2);
+      const [x, z] = [span(s.x0, s.x1), span(s.topZ, s.bottomZ)];
+      const rise = vox(HOUSE_FLOOR_Y[s.from + 1] - HOUSE_FLOOR_Y[s.from]);
+      this.add(s.from, stairs(x.n, z.n, rise, s.steps), x.mid, HOUSE_FLOOR_Y[s.from], z.mid);
     }
   }
 
@@ -214,39 +251,53 @@ export class HouseInterior {
     this.add(0, plantBench(Math.round(F.hallBench.length * T)), F.hallBench.x, g, F.hallBench.z);
     this.add(0, plantStand(Math.round(HOUSE_STAND.low * T), Math.round(HOUSE_STAND.high * T)), F.hallStand.x, g, F.hallStand.z, Math.PI / 2);
     this.add(0, smallTable(Math.round(F.hallTable.top * T)), F.hallTable.x, g, F.hallTable.z);
+    // A garden lantern in the front corner. Its light sits a little out from the head, toward the
+    // room: inside or right against it, it would burn the panes out.
+    this.add(0, gardenLamp(), F.hallLamp.x, g, F.hallLamp.z);
+    this.lamp(0, F.hallLamp.x + 0.4, g + (GARDEN_LAMP_HEAD + 2) * V, F.hallLamp.z - 0.4, 0xffb060, 0.2, 1.2);
     this.lamp(0, -5.0, g + 2.4, 0.2, 0xffc47a, 0.45, 3);
 
-    // Tower hall: a rug at the foot of the stair, a side table by the library doorway.
+    // Tower hall: a rug at the foot of the stair, a side table by the library doorway, a standing
+    // lamp in the back corner (its light just under the shade).
     this.add(0, rug(30, 30, 0x7a4a5e, 0xd2c4a0), 0.2, g, -1.0);
     this.add(0, smallTable(Math.round(F.towerTable.top * T)), F.towerTable.x, g, F.towerTable.z);
+    this.add(0, floorLamp(), F.towerLamp.x, g, F.towerLamp.z);
+    this.lamp(0, F.towerLamp.x, g + FLOOR_LAMP_SHADE * V - 0.15, F.towerLamp.z + 0.15, 0xffb060, 0.3, 1.8);
     this.lamp(0, 0, g + 2.4, -1.0, 0xffc47a, 0.35, 2.5);
     // Vestibule: a lamp inside the door.
     this.lamp(0, 0, g + 2.2, 2.6, 0xffb060, 0.3, 2.5);
 
     // Library: the fireplace under the chimney, a sofa facing it across a coffee table, shelves of books.
     this.add(0, rug(60, 40, 0x3a5029, 0xc49a3a), F.coffee.x, g, -1.0);
-    this.add(0, fireplace(Math.round(HOUSE_WALL_H[0] * T)), F.fire.x, g, F.fire.z, -Math.PI / 2);
+    // Up to the underside of the floor above, not through it.
+    this.add(0, fireplace(vox(HOUSE_FLOOR_Y[1] - SLAB - g)), F.fire.x, g, F.fire.z, -Math.PI / 2);
     this.add(0, sofa(), F.sofa.x, g, F.sofa.z, Math.PI);
     this.add(0, coffeeTable(), F.coffee.x, g, F.coffee.z);
     for (const s of F.shelves) this.add(0, bookshelf(), s.x, g, s.z, -Math.PI / 2);
     this.add(0, lowBookshelf(Math.round(F.lowShelf.length * T)), F.lowShelf.x, g, F.lowShelf.z, Math.PI);
     this.add(0, smallTable(Math.round(F.sideTable.top * T)), F.sideTable.x, g, F.sideTable.z);
     this.add(0, armchair(), F.armchair.x, g, F.armchair.z, Math.atan2(F.fire.x - F.armchair.x, F.fire.z - F.armchair.z));
-    this.add(0, tableLamp(), F.sideTable.x, g + F.sideTable.top, F.sideTable.z + 0.2);
-    this.lamp(0, F.fire.x, g + 0.6, F.fire.z + 0.7, 0xff8a3a, 1.4, 5, true);
-    this.lamp(0, F.sideTable.x, g + 1.0, F.sideTable.z + 0.4, 0xffb060, 0.3, 3);
+    // The reading lamp on the coffee table, beside the book; the side table is left for a plant.
+    this.add(0, tableLamp(), F.coffee.x - 0.3, g + 7 / 16, F.coffee.z);
+    // The fire's glow, at the mouth of the firebox. Softer than the cabin's: the coffee table stands
+    // right at the hearth, and a stronger or nearer light washes it out at night.
+    this.lamp(0, F.fire.x, g + 0.9, F.fire.z + 0.55, 0xff8a3a, 1.0, 2.2, true);
+    // The reading lamp's light sits above its shade: inside it, or close over the table, it burns them out.
+    this.lamp(0, F.coffee.x - 0.3, g + 7 / 16 + 9 / 16 + 0.35, F.coffee.z, 0xffb060, 0.15, 0.7);
 
-    // Plant loft: tiered benches on the back and left walls, a reading chair by the front windows.
-    this.add(1, rug(48, 36, 0x7a6a3a, 0xd2c4a0), -5.0, l, 0.6);
+    // Plant loft: tiered benches on the back and left walls, a reading chair by the front windows facing the rug.
+    const loftRug = { x: -5.0, z: 0.6 };
+    this.add(1, rug(48, 36, 0x7a6a3a, 0xd2c4a0), loftRug.x, l, loftRug.z);
     this.add(1, plantBench(Math.round(F.loftBack.length * T)), F.loftBack.x, l, F.loftBack.z);
     this.add(1, plantBench(Math.round(F.loftLeft.length * T)), F.loftLeft.x, l, F.loftLeft.z, Math.PI / 2);
-    this.add(1, armchair(), F.loftChair.x, l, F.loftChair.z, Math.PI * 0.8);
+    // The chair faces the middle of the rug.
+    this.add(1, armchair(), F.loftChair.x, l, F.loftChair.z, Math.atan2(loftRug.x - F.loftChair.x, loftRug.z - F.loftChair.z));
     this.lamp(1, -5.0, l + 2.3, 0, 0xffc47a, 0.4, 3);
     // Tower landing.
     this.lamp(1, 0, l + 2.2, -1.2, 0xffc47a, 0.3, 2.5);
 
     // Reading room: a desk under the back window, a tall bookshelf and a sideboard on the right wall,
-    // two armchairs round a little table.
+    // two armchairs side by side on the rug, facing a little table.
     this.add(1, rug(44, 36, 0x405d86, 0xd2c4a0), 4.2, l, 0.2);
     this.add(1, table(Math.round(1.5 * T)), F.desk.x, l, F.desk.z);
     this.add(1, chair(), F.desk.x - 0.3, l, F.desk.z + 0.7, Math.PI);
@@ -347,7 +398,7 @@ export class HouseInterior {
       // Plants on furniture sit in plain pots; floor spots can have a stand. Offset the spot number
       // so the house's pots don't simply repeat the cabin's.
       const onFurniture = s.y > HOUSE_FLOOR_Y[s.floor] + 0.01;
-      const style = potStyleFor(i + 7, onFurniture);
+      const style = s.hang !== undefined ? 'planter' : potStyleFor(i + 7, onFurniture);
       const look = plantVariant(i + 101, sp);
       mesh.geometry = this.geo(`plant:${sp}:${style}:${look}`, () => pottedPlant(sp, 3, style, look));
     });

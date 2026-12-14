@@ -455,6 +455,39 @@ export function tableLamp(): VoxelModel {
   return m;
 }
 
+/** A standing lamp: an iron foot and pole under a cream shade, `FLOOR_LAMP_SHADE` voxels up. */
+export const FLOOR_LAMP_SHADE = 22;
+export function floorLamp(): VoxelModel {
+  const m = new VoxelModel(7, FLOOR_LAMP_SHADE + 8, 7);
+  m.box(1, 0, 1, 5, 1, 5, C.iron);
+  m.box(3, 2, 3, 3, FLOOR_LAMP_SHADE - 1, 3, C.iron);
+  m.box(0, FLOOR_LAMP_SHADE, 0, 6, FLOOR_LAMP_SHADE + 7, 6, C.cream);
+  return m;
+}
+
+/**
+ * A garden lantern on a post, for the plant rooms: a verdigris iron post on a stepped foot, a square
+ * lantern head with warm lit panes between dark corner posts, and a stepped cap with a gold finial.
+ * The head's panes span `GARDEN_LAMP_HEAD` voxels up to five above it.
+ */
+export const GARDEN_LAMP_HEAD = 23;
+export function gardenLamp(): VoxelModel {
+  const H = GARDEN_LAMP_HEAD;
+  const m = new VoxelModel(7, H + 9, 7);
+  m.box(1, 0, 1, 5, 1, 5, C.tealDark);
+  m.box(2, 2, 2, 4, 2, 4, C.teal);
+  m.box(3, 3, 3, 3, H - 3, 3, C.teal);
+  m.box(2, H - 2, 2, 4, H - 2, 4, C.tealDark);
+  m.box(1, H - 1, 1, 5, H - 1, 5, C.tealDark);
+  m.box(1, H, 1, 5, H + 4, 5, (x, y, z) => ((x + z + y) % 5 === 0 ? C.fireHot : C.cream));
+  for (const [x, z] of [[1, 1], [5, 1], [1, 5], [5, 5]]) m.box(x, H, z, x, H + 4, z, C.tealDark);
+  m.box(0, H + 5, 0, 6, H + 5, 6, C.tealDark);
+  m.box(1, H + 6, 1, 5, H + 6, 5, C.teal);
+  m.box(2, H + 7, 2, 4, H + 7, 4, C.tealDark);
+  m.set(3, H + 8, 3, C.gold);
+  return m;
+}
+
 /** Empty spot waiting for a plant: a terracotta saucer with a little soil. */
 export function saucer(): VoxelModel {
   const m = new VoxelModel(8, 2, 8);

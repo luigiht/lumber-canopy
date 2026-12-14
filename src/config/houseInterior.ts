@@ -104,8 +104,8 @@ export const HOUSE_WALLS: HouseWall[] = [
   { floor: 0, axis: 'z', at: -8, from: -3, to: 3, out: -1, style: 'stone', openings: [win(-1.4, 0.8), win(1.4, 0.8)] },
   { floor: 0, axis: 'x', at: 3, from: -8 - HOUSE_WT, to: -1.5 - HOUSE_WT, out: 1, style: 'stone', openings: [win(-6.8, 0.8), win(-5.0, 0.8), win(-3.3, 0.7, 1.2, 1.0)] },
   { floor: 0, axis: 'x', at: -3, from: -2, to: 2, out: -1, style: 'stone', openings: [win(0.3, 0.6, 1.3, 1.4)] },
-  { floor: 0, axis: 'z', at: -1.5, from: 1, to: 3.8 + HOUSE_WT, out: -1, style: 'stone', openings: [win(2.6, 0.45, 1.1, 0.9)] },
-  { floor: 0, axis: 'z', at: 1.5, from: 1, to: 3.8 + HOUSE_WT, out: 1, style: 'stone', openings: [win(2.6, 0.45, 1.1, 0.9)] },
+  { floor: 0, axis: 'z', at: -1.5, from: 1, to: 3.8, out: -1, style: 'stone', openings: [] },
+  { floor: 0, axis: 'z', at: 1.5, from: 1, to: 3.8, out: 1, style: 'stone', openings: [] },
   { floor: 0, axis: 'x', at: 3.8, from: -1.5 - HOUSE_WT, to: 1.5 + HOUSE_WT, out: 1, style: 'stone', openings: [door(0, D.front.x1 - D.front.x0, 2.3, true)] },
   { floor: 0, axis: 'x', at: -3, from: 2, to: 8 + HOUSE_WT, out: -1, style: 'stone', openings: [win(3.2, 0.7)] },
   { floor: 0, axis: 'z', at: 8, from: -3, to: 3, out: 1, style: 'stone', openings: [win(-1.0, 0.8), win(1.6, 0.8)] },
@@ -118,9 +118,9 @@ export const HOUSE_WALLS: HouseWall[] = [
   { floor: 1, axis: 'x', at: 3, from: -8 - HOUSE_WT, to: -2 + HOUSE_WT, out: 1, style: 'timber', openings: [win(-6.6, 0.9, 1.0, 1.1, false), win(-5.0, 0.9, 1.0, 1.1, false), win(-3.4, 0.9, 1.0, 1.1, false)] },
   { floor: 1, axis: 'z', at: -2, from: 1, to: 3, out: 1, style: 'timber', openings: [] },
   { floor: 1, axis: 'x', at: -3, from: -2, to: 2, out: -1, style: 'stone', openings: [win(0.3, 0.6, 1.0, 1.4)] },
-  { floor: 1, axis: 'x', at: 1, from: -2, to: 2, out: 1, style: 'stone', openings: [win(-0.4, 0.5, 1.0, 1.2), win(0.8, 0.5, 1.2, 1.0)] },
+  { floor: 1, axis: 'x', at: 1, from: -2 + HOUSE_WT, to: 2 - HOUSE_WT, out: 1, style: 'stone', openings: [win(-0.4, 0.5, 1.0, 1.2), win(0.8, 0.5, 1.2, 1.0)] },
   { floor: 1, axis: 'z', at: 2, from: 1, to: 3, out: -1, style: 'timber', openings: [] },
-  { floor: 1, axis: 'x', at: -3, from: 2 - HOUSE_WT, to: 8 + HOUSE_WT, out: -1, style: 'timber', openings: [win(5.4, 0.9, 1.0, 1.1, false)] },
+  { floor: 1, axis: 'x', at: -3, from: 2, to: 8 + HOUSE_WT, out: -1, style: 'timber', openings: [win(5.4, 0.9, 1.0, 1.1, false)] },
   { floor: 1, axis: 'z', at: 8, from: -3, to: 3, out: 1, style: 'timber', openings: [win(-1.6, 0.9, 1.0, 1.1, false), win(1.4, 0.9, 1.0, 1.1, false)] },
   {
     floor: 1,
@@ -147,26 +147,33 @@ export const HOUSE_WALLS: HouseWall[] = [
  * floor above is open over it.
  */
 export const HOUSE_STAIRS = [
-  { from: 0 as HouseFloor, x0: -2, x1: -1.15, bottomZ: 0.8, topZ: -1.8, steps: 12, bottom: { x: -0.95, z: 1.3 }, top: { x: -1.55, z: -2.4 } },
-  { from: 1 as HouseFloor, x0: 1.15, x1: 2, bottomZ: 0.6, topZ: -2.0, steps: 12, bottom: { x: 0.7, z: 0.6 }, top: { x: 1.575, z: -2.65 } },
+  // In line with the vestibule's left wall, so its foot opens onto the vestibule, not the wall's end.
+  { from: 0 as HouseFloor, x0: -1.5, x1: -0.75, bottomZ: 0.8, topZ: -1.8, steps: 12, bottom: { x: -1.125, z: 1.3 }, top: { x: -1.125, z: -2.4 } },
+  { from: 1 as HouseFloor, x0: 1.15, x1: 2 - HOUSE_WT / 2, bottomZ: 0.6, topZ: -2.0, steps: 12, bottom: { x: 0.7, z: 0.6 }, top: { x: 1.575, z: -2.65 } },
 ];
 
-/** The masonry either side of the vestibule, between the wings and the porch. */
-export const HOUSE_PIERS: Rect[] = [rect(-2, -1.5, 1, 3), rect(1.5, 2, 1, 3)];
+/** The strip between the inside wall and the stair up from the tower hall: floor upstairs, kept clear of. */
+const STAIR_GAP = rect(-2, HOUSE_STAIRS[0].x0, HOUSE_STAIRS[0].topZ, 1);
+
+/** The masonry either side of the vestibule: the gap between the inside wall at x = ±2 and the vestibule's wall. */
+export const HOUSE_PIERS: Rect[] = [rect(-2 + HOUSE_WT / 2, -1.5 - HOUSE_WT, 1, 3), rect(1.5 + HOUSE_WT, 2 - HOUSE_WT / 2, 1, 3)];
 
 /** Furniture placements (shared with world/houseInterior.ts) and what each blocks underfoot. */
 export const HOUSE_FURNITURE = {
-  /** Garden hall: a long plant bench under the back windows, a stepped stand on the left wall, a round table. */
+  /** Garden hall: a long plant bench under the back windows, a stepped stand on the left wall, a round table, a garden lantern in the front corner. */
   hallBench: { x: -5.6, z: -3 + 5 / 16, length: 4.0 },
   hallStand: { x: -8 + 9 / 32, z: 0.1 },
   hallTable: { x: -5.0, z: 0.6, top: 12 / 16 },
-  /** Tower hall: a side table by the library doorway. */
+  hallLamp: { x: -7.55, z: 2.55 },
+  /** Tower hall: a side table by the library doorway, a standing lamp in the back corner. */
   towerTable: { x: 1.55, z: 0.55, top: 12 / 16 },
+  towerLamp: { x: 1.6, z: -2.6 },
   /** Library: the fireplace under the chimney, a sofa facing it, bookshelves on the right wall. */
   fire: { x: 5.6, z: -3 + 8 / 16 },
   sofa: { x: 5.6, z: -0.3 },
   coffee: { x: 5.6, z: -1.55 },
-  shelves: [-1.6, 0.9].map((z) => ({ x: 8 - 7 / 32, z })),
+  /** Between the right wall's windows (at z -1.0 and 1.6): one by the back corner, one between the two. */
+  shelves: [-2.3, 0.3].map((z) => ({ x: 8 - 7 / 32, z })),
   lowShelf: { x: 3.9, z: 3 - 7 / 32, length: 2 },
   sideTable: { x: 3.55, z: -0.3, top: 12 / 16 },
   armchair: { x: 7.0, z: 2.0 },
@@ -174,15 +181,14 @@ export const HOUSE_FURNITURE = {
   loftBack: { x: -5.1, z: -3 + 5 / 16, length: 4.6 },
   loftLeft: { x: -8 + 5 / 16, z: 0.4, length: 3.0 },
   loftChair: { x: -3.2, z: 1.6 },
-  /** Reading room: a desk under the back window, a bookshelf, a sideboard, two armchairs. */
+  /** Reading room: a desk under the back window, a bookshelf, a sideboard, two armchairs facing a little table. */
   desk: { x: 5.4, z: -2.55 },
-  readShelf: { x: 8 - 7 / 32, z: -1.4 },
+  /** Between the right wall's back window (at z -1.6) and the sideboard. */
+  readShelf: { x: 8 - 7 / 32, z: -0.3 },
   readBoard: { x: 8 - 9 / 32, z: 1.2, width: 1.5 },
-  readChairs: [
-    { x: 3.4, z: 0.8, face: Math.PI * 0.75 },
-    { x: 4.6, z: 0.1, face: -Math.PI * 0.85 },
-  ],
   readTable: { x: 3.9, z: -0.2, top: 12 / 16 },
+  /** Side by side on the rug's right edge, either side of the table's line, each turned to face it. */
+  readChairs: [-0.7, 0.5].map((z) => ({ x: 5.15, z, face: Math.atan2(3.9 - 5.15, -0.2 - z) })),
   /** Gallery: a round table and a chair to sit and look out. */
   galleryTable: { x: -0.6, z: -1.2, top: 12 / 16 },
   galleryChair: { x: -1.5, z: -0.3 },
@@ -195,7 +201,11 @@ export const HOUSE_BLOCKS: (Rect & { floor: HouseFloor })[] = [
   { floor: 0, ...rect(F.hallBench.x - F.hallBench.length / 2, F.hallBench.x + F.hallBench.length / 2, -3, -2.3) },
   { floor: 0, ...rect(-8, -7.35, F.hallStand.z - 0.95, F.hallStand.z + 0.95) },
   { floor: 0, ...around(F.hallTable.x, F.hallTable.z, 0.35, 0.35) },
+  { floor: 0, ...around(F.hallLamp.x, F.hallLamp.z, 0.25, 0.25) },
   { floor: 0, ...around(F.towerTable.x, F.towerTable.z, 0.3, 0.3) },
+  { floor: 0, ...STAIR_GAP },
+  { floor: 1, ...STAIR_GAP },
+  { floor: 0, ...around(F.towerLamp.x, F.towerLamp.z, 0.25, 0.25) },
   { floor: 0, ...rect(F.fire.x - 0.95, F.fire.x + 0.95, -3, -2.2) },
   { floor: 0, ...around(F.sofa.x, F.sofa.z, 1.0, 0.45) },
   { floor: 0, ...around(F.coffee.x, F.coffee.z, 0.55, 0.3) },
@@ -242,11 +252,26 @@ export interface HouseSlot {
   y: number;
   z: number;
   spot: [number, number];
+  /**
+   * Hangs in a wooden planter on the outside of a railing, as on the cabin's porch, turned this much
+   * (0 hangs it out toward +z). `x`, `y`, `z` are then the planter's pivot.
+   */
+  hang?: number;
 }
 
 const G = HOUSE_FLOOR_Y[0];
 const L = HOUSE_FLOOR_Y[1];
 const T = HOUSE_FLOOR_Y[2];
+/**
+ * A planter hung on a balcony railing (world/houseInterior.ts puts the railings two voxels deep just
+ * inside the floor's edge, 15 voxels high). The planter's hooks rest on the railing's top, 7 voxels
+ * above the planter's base; its pivot is 5 voxels out from the railing's inner face, which is two
+ * voxels in from the floor's edge (as with CABIN_RAIL_PLANTER on the porch).
+ */
+const RAIL_PLANTER_Y = (15 - 7) / 16;
+const railPlanterOut = (edge: number) => (Math.round(edge * 16) - 2 + 5) / 16;
+const BALCONY = HOUSE_ROOMS.find((r) => r.id === 'balcony')!.r;
+
 /** The stepped stand's two tops (as in the cabin's), in tiles. */
 export const HOUSE_STAND = { low: 8 / 16, high: 16 / 16 };
 const BENCH = 12 / 16;
@@ -276,16 +301,16 @@ export const HOUSE_SLOTS: HouseSlot[] = [
   ...[-0.3, 1.1].map((z): HouseSlot => ({ room: 'plantLoft', floor: 1, x: -7.7, y: L + BENCH, z, spot: [-6.95, z] })),
   { room: 'plantLoft', floor: 1, x: -2.45, y: L, z: 2.55, spot: [-3.0, 2.4] },
   // The tower landing: beside the stair up to the gallery.
-  { room: 'landing', floor: 1, x: -0.55, y: L, z: 0.6, spot: [0.1, 0.35] },
+  { room: 'landing', floor: 1, x: -0.3, y: L, z: 0.6, spot: [0.3, 0.35] },
   // Reading room: the desk, the sideboard, the table between the chairs, a corner.
   { room: 'readingRoom', floor: 1, x: F.desk.x + 0.55, y: L + 12 / 16, z: -2.75, spot: [F.desk.x + 0.55, -1.25] },
   { room: 'readingRoom', floor: 1, x: 7.72, y: L + 12 / 16, z: F.readBoard.z, spot: [6.95, F.readBoard.z] },
   { room: 'readingRoom', floor: 1, x: F.readTable.x, y: L + F.readTable.top, z: F.readTable.z, spot: [F.readTable.x - 0.7, F.readTable.z - 0.4] },
   { room: 'readingRoom', floor: 1, x: 2.45, y: L, z: -2.55, spot: [2.95, -2.0] },
-  // The balcony: along the railing.
-  { room: 'balcony', floor: 1, x: 4.2, y: L, z: 4.1, spot: [4.8, 3.8] },
-  { room: 'balcony', floor: 1, x: 7.25, y: L, z: 4.1, spot: [6.6, 3.8] },
-  { room: 'balcony', floor: 1, x: 7.25, y: L, z: 3.5, spot: [6.6, 3.55] },
+  // The balcony: planters hanging on the outside of the railing, two on the front and one on the right.
+  { room: 'balcony', floor: 1, x: 4.2, y: L + RAIL_PLANTER_Y, z: railPlanterOut(BALCONY.maxZ), hang: 0, spot: [4.8, 3.8] },
+  { room: 'balcony', floor: 1, x: 7.25, y: L + RAIL_PLANTER_Y, z: railPlanterOut(BALCONY.maxZ), hang: 0, spot: [6.6, 3.8] },
+  { room: 'balcony', floor: 1, x: railPlanterOut(BALCONY.maxX), y: L + RAIL_PLANTER_Y, z: 3.65, hang: Math.PI / 2, spot: [6.9, 3.65] },
   // Tower gallery: the corners and the round table.
   { room: 'gallery', floor: 2, x: -2.1, y: T, z: -3.1, spot: [-1.6, -2.6] },
   { room: 'gallery', floor: 2, x: -2.1, y: T, z: 1.1, spot: [-1.6, 0.6] },
