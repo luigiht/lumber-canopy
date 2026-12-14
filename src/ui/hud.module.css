@@ -707,59 +707,6 @@
   image-rendering: pixelated;
 }
 
-.loadingText {
-  font-family: var(--font-title);
-  -webkit-font-smoothing: none;
-  font-size: calc(16px * var(--text-scale, 1));
-  letter-spacing: 0.5px;
-  color: var(--parchment);
-}
-
-/* Pixel spinner: eight squares in a ring; a bright pixel chases around it in steps. */
-.pixelSpinner {
-  display: grid;
-  grid-template-columns: repeat(3, 8px);
-  grid-template-rows: repeat(3, 8px);
-  gap: 3px;
-}
-
-.pixelSpinner span {
-  width: 8px;
-  height: 8px;
-  background: var(--parchment);
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
-  opacity: 0.25;
-  animation: pixelChase 0.96s steps(1, end) infinite;
-}
-
-/* Clockwise around the ring: top row, right column, bottom row reversed, left column. */
-.pixelSpinner span:nth-child(1) { grid-area: 1 / 1; animation-delay: 0s; }
-.pixelSpinner span:nth-child(2) { grid-area: 1 / 2; animation-delay: 0.12s; }
-.pixelSpinner span:nth-child(3) { grid-area: 1 / 3; animation-delay: 0.24s; }
-.pixelSpinner span:nth-child(4) { grid-area: 2 / 3; animation-delay: 0.36s; }
-.pixelSpinner span:nth-child(5) { grid-area: 3 / 3; animation-delay: 0.48s; }
-.pixelSpinner span:nth-child(6) { grid-area: 3 / 2; animation-delay: 0.6s; }
-.pixelSpinner span:nth-child(7) { grid-area: 3 / 1; animation-delay: 0.72s; }
-.pixelSpinner span:nth-child(8) { grid-area: 2 / 1; animation-delay: 0.84s; }
-
-@keyframes pixelChase {
-  0% {
-    opacity: 1;
-  }
-  12.5% {
-    opacity: 0.6;
-  }
-  25% {
-    opacity: 0.25;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pixelSpinner span {
-    animation-duration: 2.4s;
-  }
-}
-
 /*
  * Phones and small tablets. The bottom of the screen is one row: tools bottom-left, rotate
  * bottom-right, side by side even on narrow portrait screens. Panels sit above that row.

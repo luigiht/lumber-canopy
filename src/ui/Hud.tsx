@@ -10,6 +10,7 @@ import { PhotoButton, PhotoPanel } from './PhotoMode';
 import { CANOE } from '@/config/canoe';
 import { Settings } from './Settings';
 import { BuildPrompt } from './BuildPrompt';
+import { LoadingStatus } from './LoadingStatus';
 import { Coach, FishingGame, NewerSaveNotice, OtterHearts, ResourceBar, TaskBar, Toasts, ToolBar, WorldMarkers } from './GameHud';
 import { InventoryPanel } from './panels/InventoryPanel';
 import { PlantsPanel } from './panels/PlantsPanel';
@@ -165,12 +166,7 @@ function LoadingScreen({ worldReady, leaving }: { worldReady: boolean; leaving: 
         height={327}
         priority
       />
-      <span className={styles.pixelSpinner} aria-hidden="true">
-        {Array.from({ length: 8 }, (_, i) => (
-          <span key={i} />
-        ))}
-      </span>
-      <span className={styles.loadingText}>{t('Walking into the woods…')}</span>
+      <LoadingStatus text={t('Walking into the woods…')} />
     </div>
   );
 }

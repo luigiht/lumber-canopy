@@ -833,71 +833,21 @@
 }
 
 /* The canoe trip: fade to black while the scene changes, then fade back in (TRIP.fadeMs in config/lake.ts). */
+/* Laid out like the loading screen (.loading in hud.module.css), without the logo. */
 .tripOverlay {
   position: absolute;
   inset: 0;
   z-index: 30;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 16px;
   color: var(--parchment);
   background: #0b0a09;
   pointer-events: all;
   animation: sleepIn 1s ease-in forwards;
-}
-
-.tripOverlay .heading {
-  font-size: calc(26px * var(--text-scale, 1));
-}
-
-.tripOverlay {
-  grid-auto-flow: row;
-  align-content: center;
-  gap: 18px;
-}
-
-/* Three ripples spreading out, one after another. Only transform and opacity animate, so they keep
-   moving even while the main thread is busy making the lake. */
-.tripLoading {
-  position: relative;
-  justify-self: center;
-  width: 56px;
-  height: 20px;
-}
-
-.tripLoading span {
-  position: absolute;
-  inset: 0;
-  border: 2px solid var(--parchment);
-  border-radius: 50%;
-  opacity: 0;
-  animation: tripRipple 1.8s ease-out infinite;
-}
-
-.tripLoading span:nth-child(2) {
-  animation-delay: 0.6s;
-}
-
-.tripLoading span:nth-child(3) {
-  animation-delay: 1.2s;
-}
-
-@keyframes tripRipple {
-  0% {
-    transform: scale(0.2);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tripLoading span {
-    animation: none;
-    opacity: 0.6;
-    transform: scale(0.6);
-  }
 }
 
 .tripOverlay.clearing {
